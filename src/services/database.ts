@@ -21,10 +21,46 @@ class LocalDeckDatabase extends Dexie {
       settings: '&id,updatedAt',
       importJobs: '&id,status,createdAt',
     });
+    // Where the browser cannot store Blobs, the files are kept as bytes. They are Blobs again for everything else.
+    this.assets.hook('reading', row => row.bytes ? { ...row, blob: new Blob([row.bytes], { type: row.mimeType }), bytes: undefined } : row);
   }
 }
 
 export const db = new LocalDeckDatabase();
+
+/* Safari in a private window refuses Blobs in IndexedDB ("Error preparing Blob/File data to be stored in object
+   store"). Files are then stored as bytes. Found out once by trying, and again when a write fails like that. */
+let bytesOnly = false;
+let blobProbe: Promise<boolean> | undefined;
+function probeBlobs(): Promise<boolean> {
+  return new Promise(resolve => {
+    try {
+      const name = 'localdeck-blob-probe', request = indexedDB.open(name, 1);
+      const done = (ok: boolean) => { try { request.result?.close(); indexedDB.deleteDatabase(name); } catch { /* nothing to clean */ } resolve(ok); };
+      request.onupgradeneeded = () => request.result.createObjectStore('files');
+      request.onerror = () => done(false);
+      request.onsuccess = () => {
+        try {
+          const tx = request.result.transaction('files', 'readwrite');
+          tx.objectStore('files').put(new Blob(['x']), 'probe');
+          tx.oncomplete = () => done(true); tx.onerror = () => done(false); tx.onabort = () => done(false);
+        } catch { done(false); }
+      };
+    } catch { resolve(false); }
+  });
+}
+export const storesBlobs = async () => !bytesOnly && await (blobProbe ??= probeBlobs());
+export const useByteStorage = () => { bytesOnly = true; };
+/** Call before a write, outside of a transaction. */
+export async function storable<T extends { blob: Blob }>(assets: T[]): Promise<T[]> {
+  if (await storesBlobs()) return assets;
+  return Promise.all(assets.map(async asset => { const { blob: _blob, ...rest } = asset; return { ...rest, bytes: await asset.blob.arrayBuffer() } as unknown as T; }));
+}
+const isBlobError = (error: unknown) => /preparing Blob|Blob\/File data/i.test(error instanceof Error ? `${error.message} ${(error as { failures?: unknown[] }).failures?.map(String).join(' ') ?? ''}` : '');
+/** Runs a write that needs `storable`. If the browser refuses Blobs anyway, it runs again with bytes. */
+export async function withByteFallback<T>(run: () => Promise<T>): Promise<T> {
+  try { return await run(); } catch (error) { if (bytesOnly || !isBlobError(error)) throw error; bytesOnly = true; return run(); }
+}
 
 type LegacyProject = {
   id?: string; title?: string; type?: string; description?: string; subject?: string;

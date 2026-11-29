@@ -1,5 +1,5 @@
 import { deleteProjectSave } from './projectSaves';
-import { db } from './database';
+import { db, storable, storesBlobs, withByteFallback } from './database';
 import type { AppSettings, Collection, ContentType, ImportJob, ImportPreview, LibraryAsset, LibraryItem, Subject, UsageRecord } from '../types';
 
 export type ItemFilters = { type?: ContentType; subject?: string; collectionId?: string; favorite?: boolean; query?: string };
@@ -36,7 +36,8 @@ function createItemFromPreview(preview: ImportPreview, itemId = id()): LibraryIt
   };
 }
 
-export async function createItem(preview: ImportPreview): Promise<LibraryItem> {
+export const createItem = (preview: ImportPreview): Promise<LibraryItem> => withByteFallback(() => createItemOnce(preview));
+async function createItemOnce(preview: ImportPreview): Promise<LibraryItem> {
   if (!preview.files.length || !preview.files.some(file => file.path === preview.selectedEntry)) throw new Error('Choose a valid entry file before saving this project.');
   const item = createItemFromPreview(preview);
   const job: ImportJob = {
@@ -45,12 +46,12 @@ export async function createItem(preview: ImportPreview): Promise<LibraryItem> {
   };
   await db.importJobs.put(job);
   try {
+    const assets = await storable<LibraryAsset>(preview.files.map((file, index) => ({
+      id: `${item.id}:${index}`, itemId: item.id, normalizedPath: file.path, mimeType: file.mimeType,
+      fileSize: file.size, contentHash: file.contentHash, blob: file.blob,
+    })));
     await db.transaction('rw', db.items, db.assets, db.importJobs, async () => {
       await db.items.add(item);
-      const assets: LibraryAsset[] = preview.files.map((file, index) => ({
-        id: `${item.id}:${index}`, itemId: item.id, normalizedPath: file.path, mimeType: file.mimeType,
-        fileSize: file.size, contentHash: file.contentHash, blob: file.blob,
-      }));
       await db.assets.bulkAdd(assets);
       job.status = 'complete'; job.progress = 1; job.completionState = 'verified'; job.updatedAt = Date.now();
       await db.importJobs.put(job);
@@ -67,12 +68,13 @@ export async function createItem(preview: ImportPreview): Promise<LibraryItem> {
   }
 }
 
-export async function replaceItemFiles(itemId: string, preview: ImportPreview): Promise<LibraryItem> {
+export const replaceItemFiles = (itemId: string, preview: ImportPreview): Promise<LibraryItem> => withByteFallback(() => replaceItemFilesOnce(itemId, preview));
+async function replaceItemFilesOnce(itemId: string, preview: ImportPreview): Promise<LibraryItem> {
   if (!preview.files.length || !preview.files.some(file => file.path === preview.selectedEntry)) throw new Error('Choose a valid project package before updating this project.');
-  const prepared = preview.files.map((file, index) => ({
+  const prepared = await storable<LibraryAsset>(preview.files.map((file, index) => ({
     id: `${itemId}:${index}`, itemId, normalizedPath: file.path, mimeType: file.mimeType,
     fileSize: file.size, contentHash: file.contentHash, blob: file.blob,
-  }));
+  })));
   let updated: LibraryItem | undefined;
   await db.transaction('rw', db.items, db.assets, async () => {
     const current = await db.items.get(itemId);
@@ -109,9 +111,11 @@ export const hasPhotoCover = (item: LibraryItem) => PHOTO_COVER.test(item.artwor
 
 /** Uses a photo of the running project as its cover. Every photo has a new name, so no old picture stays in a cache.
     The cover that came with the project is kept and can be used again. */
-export async function setPhotoCover(itemId: string, photo: Blob): Promise<LibraryItem> {
+export const setPhotoCover = (itemId: string, photo: Blob): Promise<LibraryItem> => withByteFallback(() => setPhotoCoverOnce(itemId, photo));
+async function setPhotoCoverOnce(itemId: string, photo: Blob): Promise<LibraryItem> {
   const path = `localdeck-cover-${Date.now().toString(36)}.jpg`;
   const contentHash = globalThis.crypto?.subtle ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await photo.arrayBuffer())), byte => byte.toString(16).padStart(2, '0')).join('') : '';
+  const [row] = await storable<LibraryAsset>([{ id: `${itemId}:${path}`, itemId, normalizedPath: path, mimeType: 'image/jpeg', fileSize: photo.size, contentHash, blob: photo }]);
   let updated: LibraryItem | undefined;
   await db.transaction('rw', db.items, db.assets, async () => {
     const current = await db.items.get(itemId);
@@ -119,7 +123,7 @@ export async function setPhotoCover(itemId: string, photo: Blob): Promise<Librar
     const assets = await db.assets.where('itemId').equals(itemId).toArray();
     const old = assets.filter(asset => PHOTO_COVER.test(asset.normalizedPath));
     await db.assets.bulkDelete(old.map(asset => asset.id));
-    await db.assets.add({ id: `${itemId}:${path}`, itemId, normalizedPath: path, mimeType: 'image/jpeg', fileSize: photo.size, contentHash, blob: photo });
+    await db.assets.add(row!);
     const own = hasPhotoCover(current) ? current.artworkReferences.ownCover : current.artworkReferences.cover;
     updated = { ...current, artworkReferences: { ...current.artworkReferences, cover: path, ...(own ? { ownCover: own } : {}) }, fileCount: current.fileCount - old.length + 1, storageSize: current.storageSize - old.reduce((sum, asset) => sum + asset.fileSize, 0) + photo.size };
     await db.items.put(updated);
@@ -149,7 +153,8 @@ export async function getItem(itemId: string): Promise<LibraryItem | undefined> 
 export async function getAllItems(): Promise<LibraryItem[]> { return db.items.toArray(); }
 export async function getAssets(itemId: string): Promise<LibraryAsset[]> { return db.assets.where('itemId').equals(itemId).sortBy('normalizedPath'); }
 
-export async function updateHtmlAsset(itemId: string, path: string, source: string): Promise<void> {
+export const updateHtmlAsset = (itemId: string, path: string, source: string): Promise<void> => withByteFallback(() => updateHtmlAssetOnce(itemId, path, source));
+async function updateHtmlAssetOnce(itemId: string, path: string, source: string): Promise<void> {
   if (!/\.html?$/i.test(path)) throw new Error('Only HTML files can be edited here.');
   const blob = new Blob([source], { type: 'text/html; charset=utf-8' });
   let contentHash = '';
@@ -157,11 +162,14 @@ export async function updateHtmlAsset(itemId: string, path: string, source: stri
     const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
     contentHash = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
   }
+  const keep = await storesBlobs();
+  const bytes = keep ? undefined : await blob.arrayBuffer();
   await db.transaction('rw', db.items, db.assets, async () => {
     const item = await db.items.get(itemId);
     const asset = await db.assets.where('[itemId+normalizedPath]').equals([itemId, path]).first();
     if (!item || !asset) throw new Error('This HTML file is no longer in your library.');
-    await db.assets.put({ ...asset, blob, fileSize: blob.size, mimeType: blob.type, contentHash });
+    const { blob: _old, ...rest } = asset;
+    await db.assets.put((keep ? { ...rest, blob, fileSize: blob.size, mimeType: blob.type, contentHash } : { ...rest, bytes, fileSize: blob.size, mimeType: blob.type, contentHash }) as LibraryAsset);
     await db.items.put({ ...item, storageSize: Math.max(0, item.storageSize + blob.size - asset.fileSize), updatedAt: Date.now() });
   });
 }
@@ -188,14 +196,16 @@ export async function deleteItem(itemId: string): Promise<void> {
   });
 }
 
-export async function duplicateItem(itemId: string): Promise<LibraryItem> {
+export const duplicateItem = (itemId: string): Promise<LibraryItem> => withByteFallback(() => duplicateItemOnce(itemId));
+async function duplicateItemOnce(itemId: string): Promise<LibraryItem> {
   const original = await db.items.get(itemId);
   if (!original) throw new Error('This project is no longer in your library.');
   const assets = await getAssets(itemId), duplicateId = id(), now = Date.now();
   const clone: LibraryItem = { ...original, id: duplicateId, title: `${original.title} copy`, favorite: false, collectionIds: [], packageId: duplicateId, createdAt: now, updatedAt: now, importedAt: now, lastOpenedAt: null, openCount: 0 };
+  const copies = await storable(assets.map((asset, index) => ({ ...asset, id: `${duplicateId}:${index}`, itemId: duplicateId })));
   await db.transaction('rw', db.items, db.assets, async () => {
     await db.items.add(clone);
-    await db.assets.bulkAdd(assets.map((asset, index) => ({ ...asset, id: `${duplicateId}:${index}`, itemId: duplicateId })));
+    await db.assets.bulkAdd(copies);
   });
   return clone;
 }

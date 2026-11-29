@@ -1,4 +1,4 @@
-import { db } from './database';
+import { db, storable, withByteFallback } from './database';
 import { getAssets, hasPhotoCover } from './library';
 import { normalizePackagePath, readZip, createStoredZip, ZIP_LIMITS } from './zip';
 import type { AppSettings, Collection, LibraryAsset, LibraryItem, ProjectManifest, Subject } from '../types';
@@ -70,7 +70,8 @@ async function sha256(blob: Blob): Promise<string> {
 
 function newId(): string { return crypto.randomUUID(); }
 
-export async function restoreLibrary(file: File, conflictMode: RestoreConflictMode = 'keep-both'): Promise<{ restored: number; skipped: number; remapped: number }> {
+export const restoreLibrary = (file: File, conflictMode: RestoreConflictMode = 'keep-both') => withByteFallback(() => restoreLibraryOnce(file, conflictMode));
+async function restoreLibraryOnce(file: File, conflictMode: RestoreConflictMode): Promise<{ restored: number; skipped: number; remapped: number }> {
   if (file.size > ZIP_LIMITS.maxArchiveBytes) throw new Error('Backups are limited to 140 MB for safe browser restoration.');
   const entries = await readZip(file);
   const manifestFile = entries.find(x => x.path === 'localdeck-backup.json');
@@ -113,6 +114,7 @@ export async function restoreLibrary(file: File, conflictMode: RestoreConflictMo
     itemWrites.push(item); assetWrites.push(...localAssets);
   }
 
+  const storedAssets = await storable(assetWrites);
   // The entire archive is checked before this transaction. A failed write rolls back all imported rows.
   await db.transaction('rw', db.items, db.assets, db.collections, db.subjects, db.settings, async () => {
     if (conflictMode === 'replace') {
@@ -125,7 +127,7 @@ export async function restoreLibrary(file: File, conflictMode: RestoreConflictMo
       if (assetRows.length !== item.fileCount) throw new Error(`Project “${item.title}” has inconsistent file metadata.`);
     }
     await db.items.bulkPut(itemWrites);
-    await db.assets.bulkPut(assetWrites);
+    await db.assets.bulkPut(storedAssets);
     for (const collection of manifest.collections) {
       const mappedItems = collection.orderedItemIds.map(x => idMap.get(x)).filter((x): x is string => Boolean(x));
       const collectionId = collectionMap.get(collection.id) ?? collection.id;

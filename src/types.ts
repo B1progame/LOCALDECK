@@ -49,6 +49,8 @@ export interface LibraryAsset {
   fileSize: number;
   contentHash: string;
   blob: Blob;
+  /** Only in the database, where the browser cannot keep Blobs (Safari in a private window). `blob` is made from it when read. */
+  bytes?: ArrayBuffer;
 }
 
 export interface Collection {
