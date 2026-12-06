@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pomodoro Focus</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Pomodoro Focus","type":"app","genre":"Productivity","description":"A calm focus timer with 25/5 minute cycles, a progress ring and a small task list.","tags":["demo","productivity","timer"],"controls":["mouse","touch","keyboard"]}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Pomodoro Focus","type":"app","genre":"Productivity","description":"A calm focus timer under northern lights, with rain, waves or campfire sounds, 25/5 cycles and a task list that is saved.","tags":["demo","productivity","timer"],"controls":["mouse","touch","keyboard"]}</script>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 30% 20%, #312e81, #0b0b1a 70%); color: #eef2ff; font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; transition: background .8s; }
@@ -33,36 +33,89 @@
   .tasks form { display: flex; gap: 8px; } .tasks input { flex: 1; padding: 10px 12px; border: 1px solid #ffffff26; border-radius: 12px; background: #0003; color: #fff; font: inherit; }
   .tasks ul { list-style: none; margin: 12px 0 0; padding: 0; } .tasks li { display: flex; gap: 10px; align-items: center; padding: 8px 2px; border-bottom: 1px solid #ffffff10; }
   .tasks li.done span { text-decoration: line-through; opacity: .5; } .tasks li button { margin-left: auto; border: 0; background: none; color: #a5b4fc; cursor: pointer; }
+  canvas#sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  html { background: #070818; } body, body.break { background: transparent; }
+  .ambient { display: flex; justify-content: center; gap: 8px; margin-top: 22px; flex-wrap: wrap; }
+  .ambient button { padding: 8px 14px; border: 1px solid #ffffff26; border-radius: 99px; background: #ffffff10; color: #e0e7ff; font: 600 13px system-ui; cursor: pointer; }
+  .ambient button.on { background: #a5b4fc; color: #1e1b4b; border-color: transparent; }
   .count { margin-top: 12px; color: #a5b4fc; font-size: 14px; }
 </style>
 </head>
 <body>
+<canvas id="sky" aria-hidden="true"></canvas>
 <div class="app">
   <div class="modes"><button data-m="25" class="on">Focus 25</button><button data-m="5">Break 5</button><button data-m="15">Long 15</button></div>
   <div class="ring"><svg width="280" height="280"><defs><linearGradient id="g"><stop offset="0" stop-color="#a5b4fc"/><stop offset="1" stop-color="#f0abfc"/></linearGradient></defs><circle class="track" cx="140" cy="140" r="126"/><circle class="prog" id="prog" cx="140" cy="140" r="126"/></svg><div class="time"><b id="t">25:00</b><small id="label">Ready to focus</small></div></div>
   <div class="actions"><button id="go">Start</button><button class="ghost" id="reset" aria-label="Reset">↺</button></div>
+  <div class="ambient" id="ambient" role="group" aria-label="Ambient sound"><button data-s="rain">🌧 Rain</button><button data-s="waves">🌊 Waves</button><button data-s="fire">🔥 Campfire</button></div>
   <div class="tasks"><form id="f"><input id="task" placeholder="What are you working on?" maxlength="80"><button class="ghost" style="padding:0 14px;border:0;border-radius:12px;background:#fff;color:#1e1b4b;font-weight:700">Add</button></form><ul id="list"></ul></div>
   <div class="count" id="count">0 focus sessions today</div>
 </div>
 <script>
 const $ = id => document.getElementById(id), C = 2 * Math.PI * 126;
 $('prog').style.strokeDasharray = C;
-let total = 25 * 60, left = total, timer = null, sessions = 0, tasks = [];
+let total = 25 * 60, left = total, timer = null, sessions = 0, tasks = [], endsAt = 0;
+const today = new Date().toDateString();
+try { const saved = JSON.parse(localStorage.getItem('pomodoro') || '{}'); tasks = saved.tasks || []; if (saved.day === today) sessions = saved.sessions || 0; } catch {}
+const save = () => { try { localStorage.setItem('pomodoro', JSON.stringify({ tasks, sessions, day: today })); } catch {} };
+const counted = () => $('count').textContent = `${sessions} focus session${sessions === 1 ? '' : 's'} today`;
+
+// northern lights: slow curtains of colour and a few stars
+const sky = $('sky'), paint = sky.getContext('2d');
+function aurora(ms) {
+  const t = ms / 1000, W = sky.width = Math.ceil(innerWidth / 3), H = sky.height = Math.ceil(innerHeight / 3), rest = document.body.classList.contains('break');
+  for (let i = 0; i < 70; i++) { paint.fillStyle = `rgba(255,255,255,${.15 + .35 * Math.abs(Math.sin(t * .6 + i * 1.7))})`; paint.fillRect((i * 97.3) % W, (i * 53.9) % H, 1, 1); }
+  paint.globalCompositeOperation = 'lighter';
+  const hues = rest ? [140, 165, 190] : [230, 270, 310];
+  for (let band = 0; band < 3; band++) for (let px = 0; px < W; px += 2) {
+    const y = H * (.2 + band * .14) + Math.sin(px * .021 + t * .35 + band * 2) * H * .08 + Math.sin(px * .063 - t * .22) * H * .03;
+    const tall = H * (.2 + .14 * Math.abs(Math.sin(px * .037 + t * .5 + band)));
+    const fade = paint.createLinearGradient(0, y - tall, 0, y + 14);
+    fade.addColorStop(0, `hsla(${hues[band]},90%,60%,0)`); fade.addColorStop(.86, `hsla(${hues[band]},90%,60%,.17)`); fade.addColorStop(1, `hsla(${hues[band]},90%,60%,0)`);
+    paint.fillStyle = fade; paint.fillRect(px, y - tall, 2, tall + 14);
+  }
+  paint.globalCompositeOperation = 'source-over';
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(() => requestAnimationFrame(aurora), 40);
+}
+requestAnimationFrame(aurora);
+
+// ambient sounds, made from noise
+let ac, playing = null;
+const wake = () => { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); };
+function ambient(kind) {
+  wake();
+  playing?.stop(); playing = null;
+  if (!kind) return;
+  const buffer = ac.createBuffer(1, ac.sampleRate * 6, ac.sampleRate), data = buffer.getChannelData(0);
+  let low = 0, crack = 0;
+  for (let i = 0; i < data.length; i++) {
+    const white = Math.random() * 2 - 1; low = (low + .02 * white) / 1.02;
+    if (kind === 'rain') data[i] = white * .2 + (Math.random() < .0006 ? white * 2 : 0);
+    else if (kind === 'waves') data[i] = low * 5 * (.2 + .8 * Math.pow(Math.sin(i / data.length * Math.PI), 2));
+    else { if (Math.random() < .0002) crack = 1.2; crack *= .985; data[i] = low * 2 + white * crack; }
+  }
+  const source = ac.createBufferSource(), filter = ac.createBiquadFilter(), volume = ac.createGain();
+  source.buffer = buffer; source.loop = true; filter.type = 'lowpass'; filter.frequency.value = kind === 'rain' ? 5200 : kind === 'waves' ? 900 : 3600;
+  volume.gain.setValueAtTime(0, ac.currentTime); volume.gain.linearRampToValueAtTime(.5, ac.currentTime + 1.2);
+  source.connect(filter); filter.connect(volume); volume.connect(ac.destination); source.start(); playing = source;
+}
+$('ambient').onclick = e => { const b = e.target.closest('button'); if (!b) return; const on = !b.classList.contains('on'); for (const o of $('ambient').children) o.classList.toggle('on', on && o === b); ambient(on ? b.dataset.s : null); };
 function draw() { const m = String(Math.floor(left / 60)).padStart(2, '0'), s = String(left % 60).padStart(2, '0'); $('t').textContent = `${m}:${s}`; $('prog').style.strokeDashoffset = C * (1 - left / total); document.title = `${m}:${s} · Pomodoro Focus`; }
 function setMode(min) { clearInterval(timer); timer = null; document.body.classList.remove('running'); total = left = min * 60; $('go').textContent = 'Start'; document.body.classList.toggle('break', min !== 25); $('label').textContent = min === 25 ? 'Ready to focus' : 'Time for a break'; document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', +b.dataset.m === min)); draw(); }
-function beep() { try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.setValueAtTime(.2, a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .8); o.start(); o.stop(a.currentTime + .8); } catch {} }
+function beep() { try { wake(); [523, 659, 784, 1047].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), at = ac.currentTime + i * .16; o.frequency.value = f; g.gain.setValueAtTime(.18, at); g.gain.exponentialRampToValueAtTime(.001, at + 1.6); o.connect(g); g.connect(ac.destination); o.start(at); o.stop(at + 1.7); }); } catch {} }
 $('go').onclick = () => {
   if (timer) { document.body.classList.remove('running'); clearInterval(timer); timer = null; $('go').textContent = 'Resume'; $('label').textContent = 'Paused'; return; }
+  wake(); endsAt = Date.now() + left * 1000;
   document.body.classList.add('running'); $('go').textContent = 'Pause'; $('label').textContent = total === 25 * 60 ? 'Focusing…' : 'Relax…';
-  timer = setInterval(() => { left--; draw(); if (left <= 0) { clearInterval(timer); timer = null; beep(); document.body.classList.remove('running'); const r = document.querySelector('.ring'); r.classList.remove('done-pulse'); void r.offsetWidth; r.classList.add('done-pulse'); if (total === 25 * 60) { sessions++; $('count').textContent = `${sessions} focus session${sessions === 1 ? '' : 's'} today`; setMode(5); } else setMode(25); } }, 1000);
+  timer = setInterval(() => { left = Math.max(0, Math.round((endsAt - Date.now()) / 1000)); draw(); if (left <= 0) { clearInterval(timer); timer = null; beep(); document.body.classList.remove('running'); const r = document.querySelector('.ring'); r.classList.remove('done-pulse'); void r.offsetWidth; r.classList.add('done-pulse'); if (total === 25 * 60) { sessions++; counted(); save(); setMode(5); } else setMode(25); } }, 500);
 };
 $('reset').onclick = () => setMode(total / 60);
 document.querySelector('.modes').onclick = e => { const m = e.target.dataset?.m; if (m) setMode(+m); };
-function renderTasks() { $('list').innerHTML = tasks.map((t, i) => `<li class="${t.done ? 'done' : ''}"><input type="checkbox" data-i="${i}" ${t.done ? 'checked' : ''}><span></span><button data-del="${i}" aria-label="Remove">✕</button></li>`).join(''); [...$('list').querySelectorAll('span')].forEach((s, i) => s.textContent = tasks[i].text); }
+function renderTasks() { save(); $('list').innerHTML = tasks.map((t, i) => `<li class="${t.done ? 'done' : ''}"><input type="checkbox" data-i="${i}" ${t.done ? 'checked' : ''}><span></span><button data-del="${i}" aria-label="Remove">✕</button></li>`).join(''); [...$('list').querySelectorAll('span')].forEach((s, i) => s.textContent = tasks[i].text); }
 $('f').onsubmit = e => { e.preventDefault(); const v = $('task').value.trim(); if (v) { tasks.push({ text: v, done: false }); $('task').value = ''; renderTasks(); } };
 $('list').onclick = e => { if (e.target.dataset.i !== undefined) { tasks[e.target.dataset.i].done = e.target.checked; renderTasks(); } if (e.target.dataset.del !== undefined) { tasks.splice(e.target.dataset.del, 1); renderTasks(); } };
 addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); $('go').click(); } });
-draw();
+draw(); counted(); renderTasks();
 </script>
 </body>
 </html>

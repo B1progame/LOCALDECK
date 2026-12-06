@@ -1,0 +1,27 @@
+/* Builds each game into one self-contained HTML file in src/demos, with three.js inside, so it runs offline.
+   Run after changing something in games/: npm run games */
+import { rolldown } from 'rolldown';
+import { readFile, writeFile } from 'node:fs/promises';
+
+export async function bundle(entry) {
+  const build = await rolldown({ input: entry, logLevel: 'warn', treeshake: true });
+  const { output } = await build.generate({ format: 'iife', minify: true });
+  await build.close();
+  return output[0].code;
+}
+
+const GAMES = { downhill: 'summit-line.html', chase: 'night-pursuit.html' };
+if (/games[\\/]build\.mjs$/.test(process.argv[1] ?? '')) {
+  const only = process.argv.slice(2);
+  // the MIT license of three.js goes with every copy
+  const notice = `/*! three.js\n${(await readFile('node_modules/three/LICENSE', 'utf8')).replace(/\r\n/g, '\n').trim()}\n*/`;
+  for (const [name, file] of Object.entries(GAMES)) {
+    if (only.length && !only.includes(name)) continue;
+    const [page, css, code] = await Promise.all([
+      readFile(`games/${name}/index.html`, 'utf8'), readFile('games/shared/ui.css', 'utf8'), bundle(`games/${name}/main.js`),
+    ]);
+    const html = page.replace('/*CSS*/', () => css).replace('/*SCRIPT*/', () => `${notice}\n${code.replace(/<\/script/gi, '<\\/script')}`);
+    await writeFile(`src/demos/${file}`, html);
+    console.log(file, Math.round(html.length / 1024), 'KB');
+  }
+}

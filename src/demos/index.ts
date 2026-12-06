@@ -12,7 +12,8 @@ import { analyzeFiles } from '../services/importer';
 import { createItem, deleteItem, getSettings, replaceItemFiles, setSettings } from '../services/library';
 import { db } from '../services/database';
 
-export const DEMO_FILES: Array<{ file: string; html: string }> = [
+/** The 3D games are large (three.js inside), so their code is only loaded when demos are added. */
+export const DEMO_FILES: Array<{ file: string; html: string | (() => Promise<{ default: string }>) }> = [
   { file: 'neon-drift.html', html: neonDrift },
   { file: 'ableitungen-verstehen.html', html: ableitungen },
   { file: 'photosynthese-quiz.html', html: photosynthese },
@@ -21,6 +22,8 @@ export const DEMO_FILES: Array<{ file: string; html: string }> = [
   { file: 'franzoesische-revolution.html', html: revolution },
   { file: 'pomodoro-focus.html', html: pomodoro },
   { file: 'sorting-visualizer.html', html: sorting },
+  { file: 'night-pursuit.html', html: () => import('./night-pursuit.html?raw') },
+  { file: 'summit-line.html', html: () => import('./summit-line.html?raw') },
 ];
 
 const KEY = 'demo-item-ids';
@@ -38,13 +41,14 @@ export async function installDemos(): Promise<number> {
   const ids = items.map(item => item.id);
   let added = 0;
   for (const demo of DEMO_FILES) {
-    const [preview] = await analyzeFiles([new File([demo.html], demo.file, { type: 'text/html' })]);
+    const html = typeof demo.html === 'string' ? demo.html : (await demo.html()).default;
+    const [preview] = await analyzeFiles([new File([html], demo.file, { type: 'text/html' })]);
     if (!preview) continue;
     const current = byFile.get(demo.file);
     if (current) {
       // Refresh demos whose code changed in a newer LocalDeck version; the user's favorites and collections stay.
       const entry = await db.assets.where('[itemId+normalizedPath]').equals([current.id, current.entryFile]).first();
-      if (entry && await entry.blob.text() !== demo.html) await replaceItemFiles(current.id, preview);
+      if (entry && await entry.blob.text() !== html) await replaceItemFiles(current.id, preview);
       continue;
     }
     const item = await createItem(preview);

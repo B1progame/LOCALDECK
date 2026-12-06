@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Photosynthese Quiz</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Photosynthese Quiz","type":"quiz","subject":"Biologie","topic":"Zellbiologie","description":"Acht Fragen zur Photosynthese mit sofortigem Feedback und Erklärungen.","tags":["demo","quiz","biologie"],"language":"de"}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Photosynthese Quiz","type":"quiz","subject":"Biologie","topic":"Zellbiologie","description":"Acht Fragen zur Photosynthese. Jede richtige Antwort lässt die Pflanze wachsen und Sauerstoff aufsteigen.","tags":["demo","quiz","biologie"],"language":"de"}</script>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; background: linear-gradient(160deg, #0f3d2e, #14532d 50%, #1a2e05); color: #f0fdf4; font: 16px/1.55 system-ui, -apple-system, Segoe UI, sans-serif; }
@@ -28,6 +28,13 @@
   .swap { animation: swap .4s cubic-bezier(.2,.8,.2,1); } @keyframes swap { from { opacity: 0; transform: translateX(26px); } }
   .answers button.wrong { animation: shake .4s; } @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
   .answers button.right { animation: glow 1s; } @keyframes glow { 30% { box-shadow: 0 0 0 6px #4ade8040; } }
+  .scene { display: block; width: 100%; height: 132px; margin-bottom: 14px; border-radius: 18px; background: linear-gradient(180deg, #38bdf833, #14532d00); }
+  .sun { transform-origin: 54px 40px; animation: spin 24s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+  .plant { transform-origin: 300px 128px; transform: scale(var(--grow, .45)); transition: transform .8s cubic-bezier(.2,1.5,.4,1); }
+  .sway { transform-origin: 300px 128px; animation: sway 4s ease-in-out infinite; } @keyframes sway { 50% { transform: rotate(2.2deg); } }
+  .ray { stroke-dasharray: 6 12; animation: ray 1.2s linear infinite; } @keyframes ray { to { stroke-dashoffset: -36; } }
+  .o2 { animation: rise2 2.2s ease-out forwards; } @keyframes rise2 { from { opacity: 1; } to { opacity: 0; transform: translate(60px, -90px); } }
+  .streak { color: #fde047; }
   .leaf { position: fixed; top: -40px; font-size: 22px; opacity: .35; pointer-events: none; animation: fall linear infinite; } @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
   .big { animation: rise .7s cubic-bezier(.2,1.4,.4,1); }
   @media (prefers-reduced-motion: reduce) { .leaf { display: none; } }
@@ -35,6 +42,18 @@
 </head>
 <body>
 <div class="card">
+  <svg class="scene" id="scene" viewBox="0 0 600 132" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <g class="sun"><circle cx="54" cy="40" r="20" fill="#fde047"/><g stroke="#fde047" stroke-width="4" stroke-linecap="round"><path d="M54 6v8M54 66v8M20 40h8M80 40h8M30 16l6 6M72 58l6 6M78 16l-6 6M36 58l-6 6"/></g></g>
+    <g stroke="#fde047" stroke-width="2.5" fill="none" opacity=".7"><path class="ray" d="M86 44 260 62"/><path class="ray" d="M84 56 262 90"/></g>
+    <text x="470" y="46" fill="#bae6fd" font-size="17" font-weight="700">CO₂ + H₂O</text><path class="ray" d="M462 52 350 78" stroke="#bae6fd" stroke-width="2.5" fill="none"/>
+    <path d="M200 128q100-16 200 0z" fill="#5b3a1e"/>
+    <g class="plant" id="plant"><g class="sway">
+      <path d="M300 128C298 92 304 66 300 30" stroke="#65a30d" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M300 98C262 102 244 82 242 62c30-4 54 10 58 36z" fill="#22c55e"/><path d="M301 80c36 4 56-14 60-36-32-6-56 8-60 36z" fill="#4ade80"/>
+      <path d="M300 56c-30 0-42-20-42-38 26 0 42 14 42 38z" fill="#4ade80"/><path d="M300 46c28-2 40-20 40-38-26 2-40 16-40 38z" fill="#22c55e"/>
+      <circle cx="300" cy="24" r="9" fill="#f472b6"/><circle cx="300" cy="24" r="4" fill="#fde047"/>
+    </g></g>
+  </svg>
   <div id="quiz">
     <div class="top"><span id="count"></span><span id="pts"></span></div>
     <div class="bar"><i id="bar"></i></div>
@@ -70,7 +89,20 @@ const Q = [
   ['Welches Produkt dient der Pflanze als Energiespeicher?', ['Glucose', 'Sauerstoff', 'Wasser', 'Chlorophyll'], 0, 'Glucose wird oft zu Stärke umgebaut und gespeichert.'],
   ['Durch welche Öffnungen gelangt CO₂ ins Blatt?', ['Wurzelhaare', 'Spaltöffnungen (Stomata)', 'Leitbündel', 'Kutikula'], 1, 'Die Stomata auf der Blattunterseite regeln den Gasaustausch.'],
 ];
-let i = 0, score = 0;
+let i = 0, score = 0, streak = 0, ac;
+function notes(list) {
+  ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
+  list.forEach((f, k) => { const o = ac.createOscillator(), v = ac.createGain(), at = ac.currentTime + k * .09; o.type = 'triangle'; o.frequency.value = f; v.gain.setValueAtTime(.14, at); v.gain.exponentialRampToValueAtTime(.001, at + .35); o.connect(v); v.connect(ac.destination); o.start(at); o.stop(at + .4); });
+}
+const grow = () => document.getElementById('plant').style.setProperty('--grow', .45 + score / Q.length * .62);
+function oxygen() {
+  const svg = document.getElementById('scene'), ns = 'http://www.w3.org/2000/svg';
+  for (let k = 0; k < 5; k++) {
+    const t = document.createElementNS(ns, 'text');
+    t.textContent = 'O₂'; t.setAttribute('x', 320 + Math.random() * 60); t.setAttribute('y', 60 + Math.random() * 50); t.setAttribute('fill', '#fff'); t.setAttribute('font-size', 13 + Math.random() * 9); t.setAttribute('font-weight', 800); t.setAttribute('class', 'o2'); t.style.animationDelay = `${k * .12}s`;
+    svg.appendChild(t); setTimeout(() => t.remove(), 3000);
+  }
+}
 const $ = id => document.getElementById(id);
 function show() {
   const [q, a] = Q[i];
@@ -84,9 +116,9 @@ $('answers').onclick = e => {
   const k = e.target.dataset?.k; if (k === undefined) return;
   const right = Q[i][2], buttons = [...$('answers').children];
   buttons.forEach((b, n) => { b.disabled = true; if (n === right) b.classList.add('right'); });
-  if (+k === right) score++; else e.target.classList.add('wrong');
+  if (+k === right) { score++; streak++; oxygen(); grow(); notes([523, 659, 784]); } else { streak = 0; e.target.classList.add('wrong'); notes([220, 165]); }
   $('explain').textContent = (+k === right ? '✓ Richtig! ' : '✗ Leider falsch. ') + Q[i][3];
-  $('explain').classList.remove('hidden'); $('next').classList.remove('hidden'); $('pts').textContent = `${score} Punkte`;
+  $('explain').classList.remove('hidden'); $('next').classList.remove('hidden'); $('pts').innerHTML = `${score} Punkte${streak > 1 ? ` <span class="streak">🔥 ${streak}</span>` : ''}`;
   $('next').textContent = i === Q.length - 1 ? 'Ergebnis anzeigen' : 'Weiter';
 };
 $('next').onclick = () => { i++; if (i < Q.length) show(); else finish(); };
@@ -95,7 +127,7 @@ function finish() {
   $('final').textContent = `${score}/${Q.length}`; if (score >= Q.length - 1) confetti(score === Q.length ? 200 : 90);
   $('verdict').textContent = score === Q.length ? 'Perfekt – du hast die Photosynthese voll verstanden! 🌱' : score >= 5 ? 'Gut gemacht! Schau dir die falschen Fragen noch einmal an.' : 'Noch ein Durchgang? Die Erklärungen helfen dir dabei.';
 }
-$('again').onclick = () => { i = 0; score = 0; $('result').classList.add('hidden'); $('quiz').classList.remove('hidden'); show(); };
+$('again').onclick = () => { i = 0; score = 0; streak = 0; grow(); $('result').classList.add('hidden'); $('quiz').classList.remove('hidden'); show(); };
 show();
 </script>
 </body>

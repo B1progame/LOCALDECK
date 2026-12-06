@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>Summit Line</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Summit Line","type":"game","genre":"Sport","description":"3D downhill mountain biking: from the snowy summit through the forest to the village. Free steering, jumps and tricks. Keyboard, touch, tilt or gamepad.","tags":["demo","3d","mountain bike","racing","touch"],"controls":["keyboard","touch","gamepad"],"preferredOrientation":"landscape"}</script>
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<div class="hud" id="hud" hidden>
+  <div class="chip top-left"><small data-de="Zeit" data-en="Time">Time</small><b id="time">0:00.0</b></div>
+  <div class="chip top-mid"><small id="togo"></small><div class="bar"><i id="progress"></i></div></div>
+  <div class="chip top-right"><small data-de="Punkte" data-en="Score">Score</small><b id="score">0</b></div>
+  <div class="chip speed"><b id="speed">0</b><small>km/h · <span id="alt"></span></small></div>
+  <div class="popup" id="popup"></div>
+  <div class="corner">
+    <button id="pauseButton" aria-label="Pause">⏸</button>
+    <button id="camButton" aria-label="Camera">🎥</button>
+    <button id="soundButton" aria-label="Sound">🔊</button>
+  </div>
+</div>
+
+<div class="screen" id="menu">
+  <div class="card">
+    <h1>Summit<br>Line</h1>
+    <p data-de="Vom verschneiten Gipfel durch den Wald bis ins Dorf. Folge dem Pfad oder fahr querfeldein, nimm die Rampen und zeig Tricks." data-en="From the snowy summit through the forest down to the village. Follow the trail or cut across, hit the ramps and show tricks."></p>
+    <button class="go" id="start" data-de="Abfahrt starten" data-en="Drop in">Drop in</button>
+    <div class="row">
+      <button class="ghost" id="tiltButton" hidden data-de="Mit Neigen lenken" data-en="Steer by tilting"></button>
+      <button class="ghost" id="menuSound" aria-label="Sound">🔊</button>
+      <button class="ghost" id="fullButton" data-de="Vollbild" data-en="Full screen"></button>
+    </div>
+    <div class="keys" data-de="<span><kbd>A</kbd> <kbd>D</kbd> lenken</span><span><kbd>W</kbd> treten</span><span><kbd>S</kbd> bremsen</span><span><kbd>Leertaste</kbd> springen</span><span>In der Luft <kbd>Shift</kbd> halten: Trick, mit <kbd>W</kbd><kbd>S</kbd> Flip, mit <kbd>A</kbd><kbd>D</kbd> Drehung</span><span><kbd>C</kbd> Kamera</span><span>Gamepad: R2 treten, L2 bremsen, ✕ springen, ○ Trick</span>" data-en="<span><kbd>A</kbd> <kbd>D</kbd> steer</span><span><kbd>W</kbd> pedal</span><span><kbd>S</kbd> brake</span><span><kbd>Space</kbd> jump</span><span>In the air hold <kbd>Shift</kbd>: trick, with <kbd>W</kbd><kbd>S</kbd> flip, with <kbd>A</kbd><kbd>D</kbd> spin</span><span><kbd>C</kbd> camera</span><span>Gamepad: R2 pedal, L2 brake, ✕ jump, ○ trick</span>"></div>
+    <div class="keys touch-hint" data-de="<span>Links ziehen: lenken</span><span>Rechts: treten, bremsen, springen</span><span>In der Luft <kbd>TRICK</kbd> halten</span>" data-en="<span>Drag on the left: steer</span><span>Right: pedal, brake, jump</span><span>In the air hold <kbd>TRICK</kbd></span>"></div>
+    <p id="menuBest"></p>
+  </div>
+</div>
+
+<div class="screen" id="pause" hidden>
+  <div class="card">
+    <h2>Pause</h2>
+    <button class="go" id="resume" data-de="Weiter" data-en="Resume"></button>
+    <button class="ghost" id="restart" data-de="Von oben neu starten" data-en="Restart from the top"></button>
+  </div>
+</div>
+
+<div class="screen" id="end" hidden>
+  <div class="card">
+    <h2 id="endTitle"></h2>
+    <div class="stats">
+      <div><small data-de="Zeit" data-en="Time"></small><b id="endTime"></b></div>
+      <div><small data-de="Punkte" data-en="Score"></small><b id="endScore"></b></div>
+      <div><small data-de="Rekord" data-en="Best"></small><b id="endBest"></b></div>
+    </div>
+    <button class="go" id="again" data-de="Nochmal" data-en="Ride again"></button>
+    <button class="ghost" id="roam" data-de="Frei weiterfahren" data-en="Keep riding"></button>
+  </div>
+</div>
+<script>
+/*SCRIPT*/
+</script>
+</body>
+</html>

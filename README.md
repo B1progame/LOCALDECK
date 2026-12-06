@@ -41,20 +41,22 @@ Your library lives **in your browser**. Nothing is uploaded unless you create an
 
 ## 🕹️ Try the demos
 
-Turn on **Settings → Library → Demo projects** (or tap *Try the demo projects* on an empty Home screen). Eight real, offline examples are added, and turning the switch off removes only them:
+Turn on **Settings → Library → Demo projects** (or tap *Try the demo projects* on an empty Home screen). Ten real, offline examples are added, and turning the switch off removes only them:
 
 | Demo | Type | What it shows |
 |---|---|---|
-| **Neon Drift** | Game | Canvas lane-dodger with keyboard and swipe controls and a best score |
+| **Summit Line** | 3D game | Low-poly mountain bike descent with free steering, jumps and tricks. Keyboard, touch, tilt or gamepad |
+| **Night Pursuit** | 3D game | Police chase through a rainy city at night, with drifting, nitro, roadblocks and a helicopter |
+| **Neon Drift** | Game | Synthwave lane dodger with sound, close calls and a best score |
 | **Ableitungen verstehen** | Lernzettel | Rules, a live tangent explorer and self-checking exercises |
 | **Photosynthese Quiz** | Quiz | Eight questions with instant feedback and explanations |
-| **Pendulum Lab** | Simulation | Damped pendulum with live energy bars. Drag the bob |
+| **Pendulum Lab** | Simulation | Damped and double pendulum with glowing trails and planets. Drag the bob |
 | **Pixel Palette** | Tool | Color harmonies, lock and copy, export as CSS variables |
 | **Die Französische Revolution** | Presentation | Eight slides with keyboard and swipe navigation |
-| **Pomodoro Focus** | App | 25/5 timer with progress ring and task list |
-| **Sorting Visualized** | Simulation | Bubble, insertion, merge and quick sort, step by step |
+| **Pomodoro Focus** | App | 25/5 timer under northern lights, ambient sounds and a saved task list |
+| **Sorting Visualized** | Simulation | Six algorithms with sound, alone or as a race, as bars or a colour wheel |
 
-The demos live in [`src/demos`](src/demos). Each is a single HTML file with an embedded manifest, and they are good templates for your own projects.
+The demos live in [`src/demos`](src/demos). Each is a single HTML file with an embedded manifest, and they are good templates for your own projects. The two 3D games are built from [`games`](games) with `npm run games` ([three.js](https://threejs.org), models written for [Forma](https://github.com/wrong-nebula/forma)).
 
 ## ✦ From AI chat to library in three steps
 

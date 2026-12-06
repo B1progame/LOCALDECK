@@ -38,6 +38,8 @@ for (const [key, info] of [...packages].sort(([a], [b]) => a.localeCompare(b))) 
   add(found.length ? found.join('\n\n') : license === 'MIT' ? MIT(owner) : license === 'ISC' ? ISC(owner) : license === 'Apache-2.0' && APACHE ? APACHE : `This package is under the license ${license}. Its text: https://spdx.org/licenses/${license}.html`, who);
 }
 add(MIT('2023-2026 The ggml authors'), 'llama.cpp, part of @wllama/wllama (MIT)');
+// built into the 3D demo games (src/demos), although it is only a development dependency of the app
+add(readFileSync('node_modules/three/LICENSE', 'utf8').replace(/\r\n/g, '\n').trim(), 'three.js (MIT), part of the 3D demo games');
 
 const line = '='.repeat(78);
 const head = `LocalDeck: licenses of the software it is built with\n\nLocalDeck itself: Copyright (c) 2026 B1progame, all rights reserved.\nhttps://github.com/B1progame/LOCALDECK/blob/main/LICENSE.md\n\nThe parts below belong to their authors and are used under their licenses.\nThe AI models are loaded from Hugging Face and listed at\nhttps://github.com/B1progame/LOCALDECK/blob/main/docs/LICENSES.md\n`;

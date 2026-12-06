@@ -605,7 +605,7 @@ function SettingsPage({notify,appearance,setAppearance,demosOn,busy,onDemos,redu
     </div></section>
     <section className="settings-section"><h2>{t('Language')}</h2><div className="settings-list"><LanguageSettings/></div></section>
     <section className="settings-section"><h2>{t('Library')}</h2><div className="settings-list">
-      <label className="setting-row"><span><b>{t('Demo projects')}</b><small>{t('Adds 8 working examples: a game, a study sheet, a quiz, a simulation, a palette tool, a presentation, a focus timer and a sorting visualizer. Turning this off removes only the demos.')}</small></span><input type="checkbox" checked={demosOn} disabled={busy} onChange={event=>onDemos(event.target.checked)}/></label>
+      <label className="setting-row"><span><b>{t('Demo projects')}</b><small>{t('Adds 10 working examples: two 3D games and an arcade game, a study sheet, a quiz, a simulation, a palette tool, a presentation, a focus timer and a sorting visualizer. Turning this off removes only the demos.')}</small></span><input type="checkbox" checked={demosOn} disabled={busy} onChange={event=>onDemos(event.target.checked)}/></label>
     </div></section>
     <section className="settings-section" id="local-ai"><h2>{t('Local AI')}</h2><div className="settings-list"><LocalAiSettings/></div></section>
     {import.meta.env.VITE_SHARE_API_BASE && <section className="settings-section" id="connect-ai"><h2>{t('Connect an AI')}</h2><div className="settings-list"><AiConnect api={import.meta.env.VITE_SHARE_API_BASE.replace(/\/$/,'')} token={getShareSession()?.email ?? null} notify={notify}/></div></section>}

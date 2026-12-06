@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>Night Pursuit</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Night Pursuit","type":"game","genre":"Racing","description":"3D police chase through a city at night. Drift, use nitro, shake off patrol cars, roadblocks and a helicopter. Keyboard, touch, tilt or gamepad.","tags":["demo","3d","police","driving","touch"],"controls":["keyboard","touch","gamepad"],"preferredOrientation":"landscape"}</script>
+<style>
+/*CSS*/
+.stars { font-size: 24px; letter-spacing: 3px; color: #ffd23f; line-height: 1; text-shadow: 0 0 12px rgba(255,200,40,.7); }
+.stars i { color: rgba(255,255,255,.2); font-style: normal; text-shadow: none; }
+.status { top: calc(66px + env(safe-area-inset-top, 0px)); left: 12px; width: 150px; }
+.status .bar { margin: 3px 0 7px; height: 8px; }
+.status .bar:last-child { margin-bottom: 0; }
+#hp { background: linear-gradient(90deg, #2fbf6a, #7dffa8); }
+#hp.low { background: linear-gradient(90deg, #d92b1f, #ff7a4a); }
+#boost { background: linear-gradient(90deg, #1e7bff, #5ff0ff); }
+.map { position: absolute; right: 12px; top: calc(10px + env(safe-area-inset-top, 0px)); width: 160px; height: 160px; border-radius: 50%; background: var(--glass); border: 2px solid rgba(255,255,255,.2); box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+.corner { top: calc(182px + env(safe-area-inset-top, 0px)); }
+.top-left { min-width: 150px; display: flex; justify-content: space-between; gap: 14px; }
+.bust { position: absolute; left: 50%; top: 36%; transform: translateX(-50%); width: min(240px, 60vw); text-align: center; font-weight: 900; font-style: italic; color: #ff6a5a; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+.bust .bar i { background: #ff3b30; }
+.cool { position: absolute; left: 50%; top: calc(76px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); font-size: 13px; font-weight: 800; color: #8fe3ff; white-space: nowrap; }
+.card h1 { background: linear-gradient(180deg, #fff 30%, #7fb8ff 60%, #ff5aa8); -webkit-background-clip: text; background-clip: text; }
+@media (max-width: 620px) {
+  .map { width: 100px; height: 100px; }
+  .corner { top: calc(118px + env(safe-area-inset-top, 0px)); }
+  .speed { top: calc(130px + env(safe-area-inset-top, 0px)); }
+  .status { top: calc(60px + env(safe-area-inset-top, 0px)); width: 112px; }
+  .top-left { min-width: 112px; }
+  .top-mid { top: calc(122px + env(safe-area-inset-top, 0px)); }
+  .stars { font-size: 17px; }
+  .cool { top: calc(168px + env(safe-area-inset-top, 0px)); }
+}
+</style>
+</head>
+<body>
+<div class="hud" id="hud" hidden>
+  <div class="chip top-left"><span><small data-de="Punkte" data-en="Score">Score</small><b id="score">0</b></span><span><small data-de="Zeit" data-en="Time">Time</small><b id="time">0:00</b></span></div>
+  <div class="chip status"><small data-de="Auto" data-en="Car">Car</small><div class="bar"><i id="hp"></i></div><small>Nitro</small><div class="bar"><i id="boost"></i></div></div>
+  <div class="chip top-mid"><div class="stars" id="stars"></div></div>
+  <div class="cool" id="cool"></div>
+  <canvas class="map" id="map" width="200" height="200"></canvas>
+  <div class="chip speed"><b id="speed">0</b><small>km/h</small></div>
+  <div class="bust" id="bust" hidden><span data-de="GLEICH ERWISCHT" data-en="ABOUT TO BE CAUGHT"></span><div class="bar"><i id="bustBar"></i></div></div>
+  <div class="popup" id="popup"></div>
+  <div class="corner">
+    <button id="pauseButton" aria-label="Pause">⏸</button>
+    <button id="camButton" aria-label="Camera">🎥</button>
+    <button id="soundButton" aria-label="Sound">🔊</button>
+  </div>
+</div>
+
+<div class="screen" id="menu">
+  <div class="card">
+    <h1>Night<br>Pursuit</h1>
+    <p data-de="Die Polizei ist hinter dir her. Drifte durch die nasse Stadt, häng die Streifen ab und lass dich nicht festsetzen." data-en="The police are after you. Drift through the wet city, shake off the patrols and do not get boxed in."></p>
+    <button class="go" id="start" data-de="Flucht starten" data-en="Start the getaway">Start</button>
+    <div class="row">
+      <button class="ghost" id="tiltButton" hidden data-de="Mit Neigen lenken" data-en="Steer by tilting"></button>
+      <button class="ghost" id="menuSound" aria-label="Sound">🔊</button>
+      <button class="ghost" id="fullButton" data-de="Vollbild" data-en="Full screen"></button>
+    </div>
+    <div class="keys" data-de="<span><kbd>W</kbd> Gas</span><span><kbd>S</kbd> Bremse</span><span><kbd>A</kbd> <kbd>D</kbd> lenken</span><span><kbd>Leertaste</kbd> Handbremse</span><span><kbd>Shift</kbd> Nitro</span><span><kbd>R</kbd> auf die Straße</span><span><kbd>C</kbd> Kamera</span><span>Gamepad: R2 Gas, L2 Bremse, ✕ Handbremse, ○ Nitro</span>" data-en="<span><kbd>W</kbd> throttle</span><span><kbd>S</kbd> brake</span><span><kbd>A</kbd> <kbd>D</kbd> steer</span><span><kbd>Space</kbd> handbrake</span><span><kbd>Shift</kbd> nitro</span><span><kbd>R</kbd> back to the road</span><span><kbd>C</kbd> camera</span><span>Gamepad: R2 throttle, L2 brake, ✕ handbrake, ○ nitro</span>"></div>
+    <div class="keys touch-hint" data-de="<span>Links ziehen: lenken</span><span>Rechts: Gas, Bremse, Drift, Nitro</span>" data-en="<span>Drag on the left: steer</span><span>Right: throttle, brake, drift, nitro</span>"></div>
+    <p id="menuBest"></p>
+  </div>
+</div>
+
+<div class="screen" id="pause" hidden>
+  <div class="card">
+    <h2>Pause</h2>
+    <button class="go" id="resume" data-de="Weiter" data-en="Resume"></button>
+    <button class="ghost" id="restart" data-de="Neu starten" data-en="Restart"></button>
+  </div>
+</div>
+
+<div class="screen" id="end" hidden>
+  <div class="card">
+    <h2 id="endTitle"></h2>
+    <div class="stats">
+      <div><small data-de="Zeit" data-en="Time"></small><b id="endTime"></b></div>
+      <div><small data-de="Punkte" data-en="Score"></small><b id="endScore"></b></div>
+      <div><small data-de="Rekord" data-en="Best"></small><b id="endBest"></b></div>
+    </div>
+    <button class="go" id="again" data-de="Nochmal" data-en="Try again"></button>
+  </div>
+</div>
+<script>
+/*SCRIPT*/
+</script>
+</body>
+</html>

@@ -17,3 +17,6 @@ dist/
 *service-account*.json
 login-localdeck-*.json
 .dev.vars
+
+# built by games/preview/build.mjs, only for looking at models
+games/preview/index.html
