@@ -49,7 +49,7 @@ export function createGarage() {
   const spend = price => { if (save.cash < price) return false; save.cash -= price; keep(); return true; };
 
   /** Fills the dealer panel. onChange is called after anything was bought or picked. */
-  function render(container, de, money, onChange) {
+  function render(container, de, money, onChange, onPreview) {
     const t = (a, b) => (de ? a : b);
     const again = () => { onChange(); render(container, de, money, onChange); };
     const scroll = container.scrollTop;
@@ -88,6 +88,8 @@ export function createGarage() {
         if (!owned) { if (!spend(c.price)) return; save.owned.push(c.id); }
         save.car = c.id; keep(); again();
       }, active || (!owned && save.cash < c.price));
+      // TEST: Night Pursuit car preview: a visual preview never purchases a car.
+      if (onPreview) button(tile, `<span>${t('Vorschau', 'Preview')}</span>`, () => onPreview(c), false, 'quiet').dataset.previewCar = c.id;
       cards.append(tile);
     }
     container.append(cards);

@@ -162,12 +162,36 @@ async function boot() {
     const q = car.vehicle.body.rotation(), p = car.vehicle.body.translation(), r = turn({ x, y, z }, q);
     return out.set(p.x + r.x, p.y + r.y, p.z + r.z);
   }
+  // TEST: Night Pursuit physics lifecycle: never use or destroy a retired Rapier vehicle again.
+  const retiredCars = new WeakSet();
   function removeCar(car) {
+    if (retiredCars.has(car)) return;
+    retiredCars.add(car);
     car.vehicle.remove();
     scene.remove(car.model.root);
     car.model.dispose();
   }
 
+  // TEST: Night Pursuit car preview: purely graphical model, never registered with Rapier or the save.
+  let dealerPreview = null;
+  function clearDealerPreview() {
+    if (!dealerPreview) return;
+    scene.remove(dealerPreview.root);
+    dealerPreview.dispose();
+    dealerPreview = null;
+  }
+  function previewDealerCar(spec) {
+    clearDealerPreview();
+    const model = createCarModel(spec.shape, garage.save.colors[spec.id] ?? spec.color);
+    model.root.name = 'night-pursuit-dealer-preview';
+    model.root.userData.previewCar = spec.id;
+    model.root.position.copy(player.model.root.position);
+    model.root.quaternion.copy(player.model.root.quaternion);
+    model.lights(0, true);
+    scene.add(model.root);
+    dealerPreview = model;
+    $('panelTitle').textContent = t('Vorschau', 'Preview') + ': ' + spec.name;
+  }
   const garage = createGarage();
   const bought = garage.current();
   let player = makeCar(bought.shape, bought.color, { x: HIDEOUT.x, z: HIDEOUT.z + 4, yaw: 0 }, { mass: bought.mass, power: bought.power, top: bought.top });
@@ -718,7 +742,9 @@ async function boot() {
   };
 
   const sensed = keys => ({ ...keys, steer: clamp(keys.steer * set.steering / 100, -1, 1) });
+  let frameStage = 'initialization';
   function step(dt, raw) {
+    frameStage = 'physics: read bodies';
     const keys = sensed(raw);
     const driving = !game.over;
     read(player);
@@ -749,10 +775,12 @@ async function boot() {
       ? { throttle: keys.up, brake: keys.down, steer: keys.steer, handbrake: keys.jumpHeld, boost: boosting }
       : { throttle: 0, brake: driving ? 0 : 0.25, steer: 0, handbrake: driving, boost: false };
     const gearBefore = state.gear;
+    frameStage = "physics: player vehicle controller";
     player.vehicle.step(player.controls, dt);
     if (state.gear !== gearBefore && seated) sound.shift();
     if (seated && keys.fireHeld) fire();
 
+    frameStage = "physics: NPC vehicle controllers";
     // the police
     const ctx = { player: playerView, known: game.known, stars: Math.max(1, game.stars), sight, feel, units: cops, random: Math.random };
     game.dispatchIn -= dt;
@@ -792,18 +820,25 @@ async function boot() {
     for (const item of traffic) driveTraffic(item, dt, others);
     stepHazards(dt);
 
+    frameStage = 'physics: capture live vehicle state';
     velocityBefore.clear();
     for (const car of [player, ...cops, ...jobs.racers]) {
+      if (retiredCars.has(car)) continue;
       poles(car);
+      if (retiredCars.has(car)) continue;
       velocityBefore.set(car, car.vehicle.body.linvel());
       const p = car.vehicle.body.translation(), q = car.vehicle.body.rotation();
       car.prevPos.set(p.x, p.y, p.z); car.prevRot.set(q.x, q.y, q.z, q.w);
     }
+    frameStage = 'physics: Rapier world.step';
     physics.step();
+    frameStage = 'physics: collision processing';
     for (const [car, before] of velocityBefore) {
+      if (retiredCars.has(car)) continue;
       const after = car.vehicle.body.linvel();
       car.cooldown = Math.max(0, car.cooldown - dt);
       impact(car, { x: after.x - before.x, y: after.y - before.y, z: after.z - before.z });
+      if (retiredCars.has(car)) continue;
       read(car);
       checkStrips(car);
     }
@@ -818,6 +853,7 @@ async function boot() {
     const speed = Math.hypot(here.vx, here.vz);
     game.top = Math.max(game.top, speed);
 
+    frameStage = "physics: wanted state and vehicle removal";
     // stars
     const previousLevel = game.stars;
     const level = stars(dt);
@@ -868,6 +904,7 @@ async function boot() {
     game.bust = clamp(game.bust + (holding ? dt / hard().bust : -dt / 1.5));
     if (game.bust >= 1) end('busted');
 
+    frameStage = "physics: garage and objective update";
     heists(dt, speed);
     game.job = jobs.update(dt, { x: here.x, y: here.y, z: here.z, speed });
 
@@ -1017,13 +1054,15 @@ async function boot() {
     const speed = Math.hypot(self.vx, self.vz);
     const onFoot = game.on === 'foot', inCraft = game.on !== 'car' && !onFoot;
     if (onFoot) figure.set(walker.x, walker.y, walker.z, walker.yaw, Math.abs(walker.speed), dt);
-    const at = onFoot ? figure.root.position : inCraft ? crafts[game.on].root.position : root.position;
+    const previewActive = game.mode === 'panel' && game.panel === 'dealer' && dealerPreview !== null;
+    const at = previewActive ? dealerPreview.root.position : onFoot ? figure.root.position : inCraft ? crafts[game.on].root.position : root.position;
     const view = (onFoot ? FOOT_VIEWS : VIEWS)[game.cam];
     const showroom = game.mode === 'menu' || game.mode === 'panel';
     const inside = !showroom && game.cam === 2;
     const cab = inside && game.on === 'car';
     figure.root.visible = onFoot && !inside;
-    player.model.root.visible = !cab;
+    player.model.root.visible = !cab && !previewActive;
+    if (dealerPreview) dealerPreview.root.visible = previewActive;
     cockpit.group.visible = cab;
     for (const [name, craft] of Object.entries(crafts)) if (craft.canopy) craft.canopy.visible = !(inside && game.on === name);
     const stretch = game.cam < 2 ? set.distance / 100 : 1;
@@ -1233,6 +1272,7 @@ async function boot() {
 
   // ---------- screens ----------
   function show(name) {
+    if (name !== 'panel') clearDealerPreview();
     for (const id of ['menu', 'end', 'pause', 'bigmap', 'panel']) $(id).hidden = id !== name;
     $('hud').hidden = Boolean(name);
     game.mode = name === null ? 'play' : name;
@@ -1264,6 +1304,7 @@ async function boot() {
     ['Gamepad', t('R2 Gas, L2 Bremse, A Handbremse, B Nitro, LB aussteigen, RB schießen', 'R2 throttle, L2 brake, A handbrake, B nitro, LB get out, RB fire')],
   ];
   function openPanel(name) {
+    clearDealerPreview();
     if (game.mode !== 'panel') game.from = game.mode === 'pause' ? 'pause' : 'menu';
     game.panel = name;
     const body = $('panelBody');
@@ -1274,7 +1315,7 @@ async function boot() {
     cash();
     $('panel').classList.toggle('see-through', name === 'dealer');
     if (name === 'settings') settings.render(body, { on: t('An', 'On'), off: t('Aus', 'Off'), text: t('Auf Standard zurücksetzen', 'Reset to defaults') });
-    else if (name === 'dealer') garage.render(body, de, money, () => { applyCar(); cash(); });
+    else if (name === 'dealer') garage.render(body, de, money, () => { clearDealerPreview(); $('panelTitle').textContent = TITLES.dealer; applyCar(); cash(); }, previewDealerCar);
     else if (name === 'jobs') {
       const cards = document.createElement('div');
       cards.className = 'cards';
@@ -1532,10 +1573,11 @@ async function boot() {
         if (game.mode === 'play') step(STEP, keys);
         bank -= STEP;
       }
+      frameStage = "draw: scene and vehicles";
       draw(dt, game.mode === 'play' ? bank / STEP : 1, game.mode === 'play' ? keys : still);
-      noises(dt);
-      if (game.mode === 'play') hud(dt);
-      renderPicture();
+      frameStage = 'audio'; noises(dt);
+      frameStage = 'HUD and navigation'; if (game.mode === 'play') hud(dt);
+      frameStage = 'WebGL rendering'; renderPicture();
     }
     // a weak device gets the plain picture
     slow = real > 0.034 && real < 0.5 ? slow + 1 : Math.max(0, slow - 1);
@@ -1547,7 +1589,12 @@ async function boot() {
   }
   // Safari test: report frame failures instead of leaving a frozen canvas.
   function frame(time) {
-    try { updateFrame(time); markGameReady(); } catch (error) { reportGameFailure(error, 'Night Pursuit animation'); return; }
+    frameStage = 'input and frame setup';
+    try { updateFrame(time); markGameReady(); } catch (error) {
+      console.error('[Night Pursuit physics test]', frameStage, error?.stack || error);
+      reportGameFailure(error, 'Night Pursuit: ' + frameStage);
+      return;
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
