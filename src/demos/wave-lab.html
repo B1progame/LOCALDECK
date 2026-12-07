@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wave Lab</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Wave Lab","type":"simulation","subject":"Physik","topic":"Wellen","description":"Mix two sine waves, watch interference, beats and standing waves, see the spectrum and listen to the result. Includes presets for beats, octaves and a square wave.","tags":["demo","physics","waves","sound"],"controls":["mouse","touch"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: radial-gradient(circle at 70% 0, #0e2a47, #050b16 70%); color: #e0f2fe; font: 14px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
+  body { display: flex; flex-direction: column; height: 100dvh; }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 14px; }
+  h1 { margin-right: auto; font-size: 19px; font-weight: 850; color: #7dd3fc; letter-spacing: .04em; }
+  button, select { height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #ffffff2b; background: #ffffff14; color: #fff; font: 600 13px system-ui; cursor: pointer; }
+  option { background: #0b1d33; } button.primary { background: linear-gradient(90deg, #0284c7, #6366f1); border: 0; } button[aria-pressed="true"] { background: #0ea5e9aa; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 290px 1fr; gap: 12px; padding: 0 14px 14px; }
+  .panel { background: #ffffff0d; border: 1px solid #ffffff1c; border-radius: 14px; padding: 12px; overflow: auto; }
+  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: #7dd3fc; margin: 4px 0 8px; }
+  label { display: block; font-size: 12px; color: #9fd5f1; margin-top: 8px; } label b { float: right; color: #fff; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #38bdf8; height: 28px; }
+  .plots { display: grid; grid-template-rows: 1.2fr 1.2fr 1fr; gap: 10px; min-height: 0; }
+  canvas { width: 100%; height: 100%; border-radius: 12px; background: #04101e; border: 1px solid #ffffff1c; display: block; }
+  .tag { position: absolute; left: 10px; top: 6px; font-size: 11px; color: #7dd3fc; text-transform: uppercase; letter-spacing: .1em; pointer-events: none; }
+  .cell { position: relative; min-height: 0; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; overflow: auto; } .plots { min-height: 480px; } }
+</style>
+</head>
+<body>
+<header><h1>WAVE LAB</h1><select id="preset" aria-label="Preset"><option value="">Presets</option><option value="beats">Beats</option><option value="octave">Octave</option><option value="fifth">Perfect fifth</option><option value="square">Square wave</option><option value="stand">Standing wave</option></select><button id="play" class="primary" type="button">Play sound</button><button id="freeze" type="button" aria-pressed="false">Freeze</button></header>
+<main>
+<div class="panel">
+<h2>Wave A</h2><label>Frequency <b id="fa-v"></b><input id="fa" type="range" min="1" max="12" step="0.05" value="3"></label><label>Amplitude <b id="aa-v"></b><input id="aa" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+<h2>Wave B</h2><label>Frequency <b id="fb-v"></b><input id="fb" type="range" min="1" max="12" step="0.05" value="3.5"></label><label>Amplitude <b id="ab-v"></b><input id="ab" type="range" min="0" max="1" step="0.01" value="0.8"></label><label>Phase <b id="pb-v"></b><input id="pb" type="range" min="0" max="6.283" step="0.01" value="0"></label>
+<h2>Medium</h2><label>Speed <b id="sp-v"></b><input id="sp" type="range" min="0" max="3" step="0.05" value="1"></label>
+<label><input type="checkbox" id="rev"> Wave B travels backwards (standing wave)</label>
+<p style="margin-top:12px;font-size:12px;color:#8bb8d0">Two waves of similar frequency produce beats: the sum grows and shrinks at the difference frequency. Same frequency and opposite directions give a standing wave with fixed nodes.</p>
+</div>
+<div class="plots"><div class="cell"><canvas id="wa"></canvas><span class="tag">Waves A and B</span></div><div class="cell"><canvas id="ws"></canvas><span class="tag">Sum</span></div><div class="cell"><canvas id="sp2"></canvas><span class="tag">Spectrum</span></div></div>
+</main>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id), P = { fa: 3, aa: .8, fb: 3.5, ab: .8, pb: 0, sp: 1, rev: false };
+const ids = ['fa', 'aa', 'fb', 'ab', 'pb', 'sp'];
+function sync() { for (const k of ids) { P[k] = +$(k).value; $(k + '-v').textContent = k.startsWith('f') ? P[k].toFixed(2) + ' Hz' : k === 'pb' ? (P[k] / Math.PI).toFixed(2) + ' pi' : P[k].toFixed(2); } P.rev = $('rev').checked; if (osc) { osc[0].frequency.value = 110 * P.fa; osc[1].frequency.value = 110 * P.fb; gains[0].gain.value = P.aa * .12; gains[1].gain.value = P.ab * .12; } }
+ids.forEach(k => $(k).oninput = sync); $('rev').onchange = sync;
+const PRE = { beats: { fa: 4, fb: 4.4, aa: .8, ab: .8, rev: false }, octave: { fa: 3, fb: 6, aa: .8, ab: .6, rev: false }, fifth: { fa: 4, fb: 6, aa: .8, ab: .8, rev: false }, square: { fa: 2, fb: 6, aa: .8, ab: .27, rev: false }, stand: { fa: 3, fb: 3, aa: .7, ab: .7, rev: true } };
+$('preset').onchange = e => { const p = PRE[e.target.value]; if (!p) return; for (const k of Object.keys(p)) { if (k === 'rev') $('rev').checked = p.rev; else $(k).value = p[k]; } sync(); };
+let ac, osc, gains, frozen = false; $('freeze').onclick = () => { frozen = !frozen; $('freeze').setAttribute('aria-pressed', frozen); };
+$('play').onclick = () => { if (osc) { osc.forEach(o => o.stop()); osc = null; $('play').textContent = 'Play sound'; return; } ac = ac || new (window.AudioContext || window.webkitAudioContext)(); gains = [ac.createGain(), ac.createGain()]; osc = [ac.createOscillator(), ac.createOscillator()]; osc.forEach((o, i) => { o.connect(gains[i]); gains[i].connect(ac.destination); o.start(); }); sync(); $('play').textContent = 'Stop sound'; };
+const cw = $('wa'), cs = $('ws'), cf = $('sp2');
+function fit(c) { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1; c.width = Math.max(10, r.width * d); c.height = Math.max(10, r.height * d); }
+function fitAll() { [cw, cs, cf].forEach(fit); } addEventListener('resize', fitAll); fitAll();
+let t = 0, last = performance.now();
+const ya = (x, tt) => P.aa * Math.sin(2 * Math.PI * (P.fa * x - P.fa * tt * .25));
+const yb = (x, tt) => P.ab * Math.sin(2 * Math.PI * (P.fb * x + (P.rev ? 1 : -1) * P.fb * tt * .25) + P.pb);
+function grid(g, w, h) { g.strokeStyle = '#ffffff12'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i <= 10; i++) { g.moveTo(w * i / 10, 0); g.lineTo(w * i / 10, h); } for (let i = 0; i <= 4; i++) { g.moveTo(0, h * i / 4); g.lineTo(w, h * i / 4); } g.stroke(); g.strokeStyle = '#ffffff30'; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke(); }
+function trace(g, w, h, fn, color, width = 2, scale = .42) { g.strokeStyle = color; g.lineWidth = width * (devicePixelRatio || 1); g.beginPath(); for (let i = 0; i <= w; i += 2) { const y = h / 2 - fn(i / w) * h * scale; if (i) g.lineTo(i, y); else g.moveTo(i, y); } g.stroke(); }
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; if (!frozen) t += dt * P.sp;
+  let g = cw.getContext('2d'), w = cw.width, h = cw.height; g.clearRect(0, 0, w, h); grid(g, w, h); g.shadowBlur = 8; g.shadowColor = '#38bdf8'; trace(g, w, h, x => ya(x * 2, t), '#38bdf8'); g.shadowColor = '#f472b6'; trace(g, w, h, x => yb(x * 2, t), '#f472b6'); g.shadowBlur = 0;
+  g = cs.getContext('2d'); w = cs.width; h = cs.height; g.clearRect(0, 0, w, h); grid(g, w, h); g.shadowBlur = 10; g.shadowColor = '#facc15';
+  const sum = x => ya(x * 2, t) + yb(x * 2, t);
+  const env = x => Math.abs(P.aa + P.ab) > 0 ? 1 : 0; trace(g, w, h, sum, '#facc15', 2.4, .3);
+  if (Math.abs(P.fa - P.fb) < 2 && !P.rev) { g.shadowBlur = 0; g.setLineDash([6, 6]); trace(g, w, h, x => Math.abs(2 * Math.cos(Math.PI * (P.fa - P.fb) * (x * 2 - t * .25 * 0)) * (P.aa + P.ab) / 2), '#ffffff55', 1, .3); trace(g, w, h, x => -Math.abs(2 * Math.cos(Math.PI * (P.fa - P.fb) * (x * 2)) * (P.aa + P.ab) / 2), '#ffffff55', 1, .3); g.setLineDash([]); }
+  g.shadowBlur = 0;
+  g = cf.getContext('2d'); w = cf.width; h = cf.height; g.clearRect(0, 0, w, h); const maxF = 12, bw = Math.max(3, w / 120);
+  g.strokeStyle = '#ffffff22'; g.fillStyle = '#7dd3fc'; g.font = `${11 * (devicePixelRatio || 1)}px system-ui`; for (let f = 0; f <= maxF; f += 2) { const x = f / maxF * w; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h - 16); g.stroke(); g.fillText(f + ' Hz', x + 2, h - 3); }
+  for (const [f, a, c] of [[P.fa, P.aa, '#38bdf8'], [P.fb, P.ab, '#f472b6']]) { const x = f / maxF * w, bh = a * (h - 30); g.fillStyle = c; g.fillRect(x - bw / 2, h - 16 - bh, bw, bh); }
+  requestAnimationFrame(frame);
+}
+sync(); requestAnimationFrame(frame);
+window.__wave = { P, sync };
+})();
+</script>
+</body>
+</html>

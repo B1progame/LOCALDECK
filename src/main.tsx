@@ -6,7 +6,7 @@ import {
   Activity, Archive, Bot, ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, Clock3,
   Cloud, Code2, Copy, Eye, FileText, Gamepad2, Heart, Home, Image, Info, Library,
   LoaderCircle, Mail, Menu, PackageOpen, Plus, Save, Search, Settings, ShieldCheck,
-  Sparkles, Upload, X, Sun, Moon, Pipette,
+  Sparkles, Upload, X, Sun, Moon, Pipette, FlaskConical,
 } from 'lucide-react';
 import { ACCENTS, THEMES, applyAppearance, readAppearance, useAppearance, type Appearance } from './theme';
 import { openLibrary, db } from './services/database';
@@ -28,7 +28,8 @@ import type { Collection, ContentType, ImportPreview, LibraryAsset, LibraryItem 
 import { cacheCover, hasCachedCover, CountUp, EmptyState, ItemActionsContext, PageHeading, PreviewIcon, TYPE_LABEL, base, bytes, coverBackground, go, matchesQuery, type ItemActions, type Page } from './shared';
 import { CollectionsPage, HomePage, ItemDetailsPage, LibraryView } from './views';
 import { AuthActionPage, readAuthAction } from './authAction';
-import { demosEnabled, installDemos, removeDemos, syncDemos } from './demos';
+import { installDemo, installDemos, installedDemos, removeDemo, removeDemos, syncDemos } from './demos';
+import { DemosPage } from './demosPage';
 import { PackageBuilder } from './packageBuilder';
 import { Brand } from './brand';
 import { disco, manyClicks } from './fx';
@@ -65,7 +66,7 @@ declare global { interface Window { google?:GoogleIdentity; LanguageModel?:Local
 const NAV: Array<{ page: Page; label: string; icon: React.ComponentType<{ size?: number; strokeWidth?: number }> }> = [
   { page: 'home', label: t('Home'), icon: Home }, { page: 'library', label: t('All items'), icon: Library },
   { page: 'favorites', label: t('Favorites'), icon: Heart }, { page: 'recent', label: t('Recently opened'), icon: Clock3 },
-  { page: 'learning', label: t('Learning hub'), icon: BookOpen }, { page: 'games', label: t('Games & apps'), icon: Gamepad2 },
+  { page: 'learning', label: t('Learning hub'), icon: BookOpen }, { page: 'games', label: t('Games & apps'), icon: Gamepad2 }, { page: 'demos', label: t('Demos'), icon: FlaskConical },
   { page: 'collections', label: t('Collections'), icon: Archive }, { page: 'sharing', label: t('Shared links'), icon: Cloud },
 ];
 /** Seven quick clicks on the light switch. */
@@ -79,7 +80,7 @@ function routeFromHash(): AppRoute {
   const [path, query = ''] = raw.split('?');
   if (path.startsWith('shared/')) return { page: 'shared', sharedHash: raw };
   if (path.startsWith('item/')) { try { return { page: 'item', itemId: decodeURIComponent(path.slice(5)) }; } catch { return { page: 'library' }; } }
-  const valid = new Set<Page>(['home','library','favorites','recent','learning','games','collections','import','studio','storage','sharing','admin','login','settings','privacy']);
+  const valid = new Set<Page>(['home','library','favorites','recent','learning','games','demos','collections','import','studio','storage','sharing','admin','login','settings','privacy']);
   return { page: valid.has(path as Page) ? path as Page : 'home', ...(path === 'collections' && new URLSearchParams(query).has('collection') ? { collectionId: new URLSearchParams(query).get('collection') ?? undefined } : {}) };
 }
 
@@ -91,7 +92,8 @@ function App() {
   const [route, setRoute] = useState(routeFromHash);
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [demosOn, setDemosOn] = useState(false);
+  const [demoFiles, setDemoFiles] = useState<Set<string>>(new Set());
+  const demosOn = demoFiles.size > 0;
   const [collections, setCollections] = useState<Collection[]>([]);
   const [, setSubjects] = useState<Awaited<ReturnType<typeof getSubjects>>>([]);
   useSession();
@@ -232,16 +234,20 @@ function App() {
     return result;
   }, [items, currentPage, query, route.collectionId, sort]);
 
-  const pageTitle = currentPage === 'item' ? items.find(x => x.id === route.itemId)?.title ?? t('Project') : currentPage === 'collections' && route.collectionId ? collections.find(x => x.id === route.collectionId)?.name ?? t('Collection') : ({ home:t('Home'), library:t('All items'), favorites:t('Favorites'), recent:t('Recently opened'), learning:t('Learning hub'), games:t('Games & apps'), collections:t('Collections'), import:t('Import center'), studio:t('AI studio'), storage:t('Storage & backups'), sharing:t('Shared links'), admin:t('Admin'), login:t('Sign in'), settings:t('Settings'), privacy:t('Privacy'), shared:t('Shared project') } as Record<string,string>)[currentPage];
+  const pageTitle = currentPage === 'item' ? items.find(x => x.id === route.itemId)?.title ?? t('Project') : currentPage === 'collections' && route.collectionId ? collections.find(x => x.id === route.collectionId)?.name ?? t('Collection') : ({ home:t('Home'), library:t('All items'), favorites:t('Favorites'), recent:t('Recently opened'), learning:t('Learning hub'), games:t('Games & apps'), demos:t('Demos'), collections:t('Collections'), import:t('Import center'), studio:t('AI studio'), storage:t('Storage & backups'), sharing:t('Shared links'), admin:t('Admin'), login:t('Sign in'), settings:t('Settings'), privacy:t('Privacy'), shared:t('Shared project') } as Record<string,string>)[currentPage];
 
   const openProject = (item: LibraryItem) => { if (asksFirst(item.contentCheck) && !window.confirm(t('“{0}” may be for adults only (18+). Open it anyway?', item.title))) return; setPlaying(item); };
-  useEffect(() => { void demosEnabled().then(async on => { setDemosOn(on); if (on) { await syncDemos(); await refresh(); } }).catch(() => undefined); }, [refresh]);
-  const toggleDemos = async (on: boolean) => {
+  useEffect(() => { void installedDemos().then(async files => { setDemoFiles(files); if (files.size) { await syncDemos(); await refresh(); } }).catch(() => undefined); }, [refresh]);
+  const demoAction = async (job: () => Promise<string>) => {
     setBusy(true);
-    try { const count = on ? await installDemos() : await removeDemos(); setDemosOn(on); await refresh(); notify(on ? (count ? plural(count, 'Added {0} demo project to your library.', 'Added {0} demo projects to your library.', count) : t('The demo projects are already in your library.')) : plural(count, 'Removed {0} demo project. Your own projects were not touched.', 'Removed {0} demo projects. Your own projects were not touched.', count)); }
+    try { const message = await job(); setDemoFiles(await installedDemos()); await refresh(); notify(message); }
     catch (error) { notify(safeError(error), true); }
     finally { setBusy(false); }
   };
+  const addDemo = (file: string) => void demoAction(async () => { await installDemo(file); return t('Added to your library.'); });
+  const dropDemo = (file: string) => void demoAction(async () => { await removeDemo(file); return t('Removed. Your own projects were not touched.'); });
+  const addAllDemos = () => void demoAction(async () => { const count = await installDemos(); return count ? plural(count, 'Added {0} demo project to your library.', 'Added {0} demo projects to your library.', count) : t('The demo projects are already in your library.'); });
+  const dropAllDemos = () => void demoAction(async () => { const count = await removeDemos(); return plural(count, 'Removed {0} demo project. Your own projects were not touched.', 'Removed {0} demo projects. Your own projects were not touched.', count); });
   const runSafely = (fn: () => Promise<void>) => { void fn().catch(error => notify(safeError(error), true)); };
   const itemActions: ItemActions = {
     open: openProject,
@@ -417,7 +423,7 @@ function App() {
       <div className="nav-heading">{t('Library')}</div>
       <nav className="nav-list" aria-label={t('Library navigation')}>{NAV.slice(0,4).map(({ page,label,icon:Icon }) => <NavItem key={page} page={page} active={currentPage === page} label={label} icon={Icon} count={page === 'library' ? items.length : undefined} onNavigate={() => setMobileNav(false)} />)}</nav>
       <div className="nav-heading">{t('Explore')}</div>
-      <nav className="nav-list" aria-label={t('Explore navigation')}>{NAV.slice(4,7).map(({ page,label,icon:Icon }) => <NavItem key={page} page={page} active={currentPage === page} label={label} icon={Icon} onNavigate={() => setMobileNav(false)} />)}</nav>
+      <nav className="nav-list" aria-label={t('Explore navigation')}>{NAV.slice(4,8).map(({ page,label,icon:Icon }) => <NavItem key={page} page={page} active={currentPage === page} label={label} icon={Icon} onNavigate={() => setMobileNav(false)} />)}</nav>
       <div className="nav-heading nav-heading-spaced">{t('Make it yours')}</div>
       <nav className="nav-list" aria-label={t('Tools navigation')}>
         <NavItem page="import" active={currentPage === 'import'} label={t('Import center')} icon={Upload} onNavigate={() => setMobileNav(false)} />
@@ -441,7 +447,8 @@ function App() {
       <ItemActionsContext.Provider value={itemActions}><AnimatePresence initial={false}>
         <motion.div key={`${currentPage}-${route.sharedHash ?? ''}`} className="page-content" {...routeMotion}>
           {!loaded && ['home','library','favorites','recent','learning','games','collections','item'].includes(currentPage) ? <LibrarySkeleton /> : <>
-          {currentPage === 'home' && <HomePage items={items} collections={collections} add={() => fileInput.current?.click()} tryDemos={demosOn ? undefined : () => void toggleDemos(true)} />}
+          {currentPage === 'home' && <HomePage items={items} collections={collections} add={() => fileInput.current?.click()} tryDemos={demosOn ? undefined : () => { location.hash = '#/demos'; }} />}
+          {currentPage === 'demos' && <DemosPage items={items} busy={busy} add={addDemo} remove={dropDemo} addAll={addAllDemos} removeAll={dropAllDemos} open={openProject} />}
           {currentPage === 'item' && <ItemDetailsPage item={items.find(x => x.id === route.itemId)} collections={collections} />}
           {(['library','favorites','recent','learning','games'] as const).map(p => currentPage === p && <LibraryView key={p} page={p} items={items} query={query} setQuery={setQuery} sort={sort} setSort={setSort} />)}
           {currentPage === 'collections' && (route.collectionId ? <CollectionDetail collection={collections.find(x=>x.id===route.collectionId)} items={pageItems} onBack={()=>go('collections')} open={openProject} favorite={async item=>{try{await toggleFavorite(item.id);await refresh();}catch(error){notify(safeError(error),true);}}} onChange={async (collectionId,ordered)=>{await updateCollection(collectionId,{orderedItemIds:ordered});await refresh();}} onRemove={async item=>{if(!route.collectionId)return;await removeFromCollection(item.id,route.collectionId);await refresh();notify(t('Project removed from this collection.'));}} /> : <CollectionsPage collections={collections} items={items} add={() => setModal({ kind:'collection' })} remove={async collection => { if (!window.confirm(t('Delete the “{0}” collection? Projects stay in your library.', collection.name))) return; await deleteCollection(collection.id); await refresh(); notify(t('Collection deleted.')); }} />)}
@@ -452,13 +459,13 @@ function App() {
           {currentPage === 'privacy' && <PrivacyPage/>}
           {currentPage === 'admin' && <Suspense fallback={<LibrarySkeleton/>}><AdminPage api={(import.meta.env.VITE_SHARE_API_BASE??'').replace(/\/$/,'')} session={getShareSession()} notify={notify} /></Suspense>}
           {currentPage === 'login' && <SharingPage notify={notify} loginOnly />}
-          {currentPage === 'settings' && <SettingsPage notify={notify} appearance={appearance} setAppearance={setAppearance} demosOn={demosOn} busy={busy} onDemos={value => void toggleDemos(value)} reducedMotion={reducedMotion} onMotion={async value => { setReducedMotion(value); await db.settings.put({ id:'reduced-motion', value, updatedAt:Date.now() }); }} />}
+          {currentPage === 'settings' && <SettingsPage notify={notify} appearance={appearance} setAppearance={setAppearance} reducedMotion={reducedMotion} onMotion={async value => { setReducedMotion(value); await db.settings.put({ id:'reduced-motion', value, updatedAt:Date.now() }); }} />}
           </>}
           {currentPage === 'shared' && <SharedPage hash={route.sharedHash ?? ''} notify={notify} />}
         </motion.div>
       </AnimatePresence></ItemActionsContext.Provider>
     </main>
-    {!isLoginPage && <nav inert={behindSheet} className="tabbar" aria-label={t('Quick navigation')}>{([['home',t('Home'),Home],['library',t('Library'),Library],['learning',t('Learn'),BookOpen],['import',t('Import'),Upload]] as const).map(([page,label,Icon]) => <a key={page} href={`#/${page}`} className={currentPage === page ? 'active' : ''} aria-current={currentPage === page ? 'page' : undefined}>{currentPage === page && <motion.span layoutId="tab-pill" className="tab-pill" transition={{ type: 'spring', bounce: .25, visualDuration: .4 }}/>}<Icon size={21} strokeWidth={currentPage === page ? 2.2 : 1.8}/>{label}</a>)}<button type="button" onClick={() => setMobileNav(true)} aria-label={t('More destinations')}><Menu size={21} strokeWidth={1.8}/>{t('More')}</button></nav>}
+    {!isLoginPage && <nav inert={behindSheet} className="tabbar" aria-label={t('Quick navigation')}>{([['home',t('Home'),Home],['library',t('Library'),Library],['demos',t('Demos'),FlaskConical],['import',t('Import'),Upload]] as const).map(([page,label,Icon]) => <a key={page} href={`#/${page}`} className={currentPage === page ? 'active' : ''} aria-current={currentPage === page ? 'page' : undefined}>{currentPage === page && <motion.span layoutId="tab-pill" className="tab-pill" transition={{ type: 'spring', bounce: .25, visualDuration: .4 }}/>}<Icon size={21} strokeWidth={currentPage === page ? 2.2 : 1.8}/>{label}</a>)}<button type="button" onClick={() => setMobileNav(true)} aria-label={t('More destinations')}><Menu size={21} strokeWidth={1.8}/>{t('More')}</button></nav>}
     <AnimatePresence>{toast && <motion.div className={`toast ${toast.error ? 'toast-error' : ''}`} role={toast.error ? 'alert' : 'status'} initial={{ opacity:0, y:10 }} animate={{ opacity:1, y:0 }} exit={{ opacity:0, y:6 }}><span className="toast-icon">{toast.error ? '!' : '✓'}</span>{toast.message}</motion.div>}</AnimatePresence>
     <SearchOverlay open={searchOpen && !playing} onClose={() => { setSearchOpen(false); setGlobalQuery(''); }} value={globalQuery} onChange={setGlobalQuery} items={items} onOpen={item => { setSearchOpen(false); setGlobalQuery(''); go('item', `/${encodeURIComponent(item.id)}`); }} />
     {photoItem && <PhotoStudio title={photoItem.title} game={photoItem.type === 'game'} load={async () => ({ files: (await getAssets(photoItem.id)).map(asset => ({ path: asset.normalizedPath, blob: asset.blob })), entry: photoItem.entryFile })} onUse={async photo => { try { await setPhotoCover(photoItem.id, photo); await refresh(); notify(t('The photo is the new cover.')); } catch (error) { notify(safeError(error), true); throw error; } }} onClose={() => setPhotoItem(null)}/>}
@@ -586,7 +593,7 @@ function StoragePage({items,storage,integrity,busy,backup,restore,requestPersist
   </>;
 }
 
-function SettingsPage({notify,appearance,setAppearance,demosOn,busy,onDemos,reducedMotion,onMotion}:{notify:(message:string,error?:boolean)=>void;appearance:Appearance;setAppearance:(next:Partial<Appearance>)=>void;demosOn:boolean;busy:boolean;onDemos:(value:boolean)=>void;reducedMotion:boolean;onMotion:(value:boolean)=>void}) {
+function SettingsPage({notify,appearance,setAppearance,reducedMotion,onMotion}:{notify:(message:string,error?:boolean)=>void;appearance:Appearance;setAppearance:(next:Partial<Appearance>)=>void;reducedMotion:boolean;onMotion:(value:boolean)=>void}) {
   const [backgroundMotion, setBackgroundMotion] = useBackgroundMotion();
   const { on: contentMarks } = useContentMarks();
   const [counting, setCounting] = useState(countsVisits);
@@ -605,7 +612,6 @@ function SettingsPage({notify,appearance,setAppearance,demosOn,busy,onDemos,redu
     </div></section>
     <section className="settings-section"><h2>{t('Language')}</h2><div className="settings-list"><LanguageSettings/></div></section>
     <section className="settings-section"><h2>{t('Library')}</h2><div className="settings-list">
-      <label className="setting-row"><span><b>{t('Demo projects')}</b><small>{t('Adds 13 working examples: two 3D games, an arcade game, a sandbox, a music studio, two physics labs, a study sheet, a quiz, a palette tool, a presentation, a focus timer and a sorting visualizer. Turning this off removes only the demos.')}</small></span><input type="checkbox" checked={demosOn} disabled={busy} onChange={event=>onDemos(event.target.checked)}/></label>
     </div></section>
     <section className="settings-section" id="local-ai"><h2>{t('Local AI')}</h2><div className="settings-list"><LocalAiSettings/></div></section>
     {import.meta.env.VITE_SHARE_API_BASE && <section className="settings-section" id="connect-ai"><h2>{t('Connect an AI')}</h2><div className="settings-list"><AiConnect api={import.meta.env.VITE_SHARE_API_BASE.replace(/\/$/,'')} token={getShareSession()?.email ?? null} notify={notify}/></div></section>}

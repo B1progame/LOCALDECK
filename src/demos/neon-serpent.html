@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Neon Serpent</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Neon Serpent","type":"game","genre":"arcade","description":"A glowing snake that grows with every bite. Portals through the walls, speed levels, power-ups and a saved high score.","tags":["demo","arcade","snake"],"controls":["keyboard","touch"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: radial-gradient(circle at 50% 30%, #1b0c3a, #05030c 75%); color: #e8e1ff; font: 15px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; overflow: hidden; touch-action: none; user-select: none; }
+  body { display: flex; flex-direction: column; align-items: center; }
+  header { width: 100%; max-width: 640px; display: flex; gap: 14px; align-items: center; padding: 10px 14px; }
+  h1 { margin-right: auto; font-size: 19px; font-weight: 850; letter-spacing: .04em; background: linear-gradient(90deg, #22d3ee, #a78bfa, #f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .stat { font-size: 13px; color: #b9a9f5; } .stat b { color: #fff; font-size: 17px; margin-left: 4px; }
+  #wrap { position: relative; flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; padding: 0 10px 10px; }
+  canvas { max-width: 100%; max-height: 100%; border-radius: 16px; box-shadow: 0 0 60px #7c3aed55, 0 0 0 1px #ffffff1a; background: #0a0618; }
+  .over { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: #05030ccc; }
+  .over[hidden] { display: none; }
+  .over h2 { font-size: 32px; margin-bottom: 6px; } .over p { opacity: .8; margin-bottom: 16px; }
+  button { height: 44px; padding: 0 26px; border: 0; border-radius: 12px; font: 700 15px system-ui; color: #fff; background: linear-gradient(90deg, #8b5cf6, #ec4899); cursor: pointer; box-shadow: 0 8px 24px #a855f755; }
+  .chips { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; }
+  .chips button { height: 36px; padding: 0 16px; background: #ffffff14; box-shadow: none; border: 1px solid #ffffff26; }
+  .chips button[aria-pressed="true"] { background: #8b5cf6aa; }
+</style>
+</head>
+<body>
+<header><h1>NEON SERPENT</h1><span class="stat">Score<b id="score">0</b></span><span class="stat">Best<b id="best">0</b></span></header>
+<div id="wrap"><canvas id="c" width="600" height="600" aria-label="Snake playing field"></canvas>
+<div class="over" id="over"><div><h2 id="title">Neon Serpent</h2><p id="sub">Arrow keys, WASD or swipe. Eat the glowing orbs. The walls are portals.</p><div class="chips" id="speeds"><button type="button" data-s="0">Calm</button><button type="button" data-s="1" aria-pressed="true">Normal</button><button type="button" data-s="2">Fast</button></div><button id="start" type="button">Play</button></div></div></div>
+<script>
+(() => {
+'use strict';
+const N = 24, cv = document.getElementById('c'), g = cv.getContext('2d'), cell = cv.width / N;
+const SPEEDS = [150, 115, 85]; let speedIdx = 1;
+let snake, dir, queue, food, bonus, score, best = +(localStorage.getItem('serpent-best') || 0), over = true, acc = 0, tick = 0, particles = [], level, walls;
+document.getElementById('best').textContent = best;
+document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => { speedIdx = +b.dataset.s; document.querySelectorAll('#speeds button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+const rnd = n => Math.floor(Math.random() * n);
+function free() { for (;;) { const p = { x: rnd(N), y: rnd(N) }; if (!snake.some(s => s.x === p.x && s.y === p.y) && !walls.some(w => w.x === p.x && w.y === p.y)) return p; } }
+function reset() { snake = [{ x: 12, y: 12 }, { x: 11, y: 12 }, { x: 10, y: 12 }]; dir = { x: 1, y: 0 }; queue = []; score = 0; level = 1; walls = []; food = free(); bonus = null; over = false; particles = []; document.getElementById('score').textContent = 0; }
+function steer(x, y) { const last = queue.length ? queue[queue.length - 1] : dir; if (last.x === -x && last.y === -y || last.x === x && last.y === y) return; if (queue.length < 3) queue.push({ x, y }); }
+addEventListener('keydown', e => { const m = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }[e.code]; if (m) { e.preventDefault(); steer(...m); } if (e.code === 'Space' && over) start(); });
+let t0 = null; addEventListener('pointerdown', e => { t0 = [e.clientX, e.clientY]; }); addEventListener('pointerup', e => { if (!t0) return; const dx = e.clientX - t0[0], dy = e.clientY - t0[1]; t0 = null; if (Math.hypot(dx, dy) < 24) return; if (Math.abs(dx) > Math.abs(dy)) steer(Math.sign(dx), 0); else steer(0, Math.sign(dy)); });
+let ac; function beep(f, d = .08, type = 'square', v = .05) { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.value = f; gn.gain.setValueAtTime(v, ac.currentTime); gn.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch {} }
+function burst(x, y, color) { for (let i = 0; i < 14; i++) { const a = Math.random() * 7, s = 40 + Math.random() * 120; particles.push({ x: (x + .5) * cell, y: (y + .5) * cell, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, color }); } }
+function step() {
+  if (queue.length) dir = queue.shift();
+  const h = snake[0]; const n = { x: (h.x + dir.x + N) % N, y: (h.y + dir.y + N) % N };
+  if (snake.some((s, i) => i < snake.length - 1 && s.x === n.x && s.y === n.y) || walls.some(w => w.x === n.x && w.y === n.y)) return die();
+  snake.unshift(n);
+  if (n.x === food.x && n.y === food.y) { score += 10 * level; burst(n.x, n.y, '#22d3ee'); beep(660 + Math.min(snake.length, 20) * 15); food = free(); if (snake.length % 5 === 0) { level++; walls.push(free(), free()); beep(990, .2, 'sawtooth'); } if (!bonus && Math.random() < .3) bonus = { ...free(), life: 60 }; }
+  else if (bonus && n.x === bonus.x && n.y === bonus.y) { score += 50; burst(n.x, n.y, '#f472b6'); beep(1200, .2, 'triangle'); bonus = null; snake.pop(); snake.pop(); if (snake.length < 3) snake.push({ ...snake[snake.length - 1] }); }
+  else snake.pop();
+  if (bonus && --bonus.life < 0) bonus = null;
+  document.getElementById('score').textContent = score;
+}
+function die() { over = true; beep(120, .5, 'sawtooth', .12); for (const s of snake) burst(s.x, s.y, '#a78bfa'); if (score > best) { best = score; localStorage.setItem('serpent-best', best); document.getElementById('best').textContent = best; } document.getElementById('title').textContent = 'Game over'; document.getElementById('sub').textContent = `Score ${score}. Level ${level}. Length ${snake.length}.`; document.getElementById('start').textContent = 'Again'; document.getElementById('over').hidden = false; }
+function start() { reset(); document.getElementById('over').hidden = true; }
+document.getElementById('start').onclick = start;
+function draw(dt) {
+  g.fillStyle = '#0a0618'; g.fillRect(0, 0, cv.width, cv.height);
+  g.strokeStyle = '#ffffff0d'; g.lineWidth = 1; for (let i = 1; i < N; i++) { g.beginPath(); g.moveTo(i * cell, 0); g.lineTo(i * cell, cv.height); g.moveTo(0, i * cell); g.lineTo(cv.width, i * cell); g.stroke(); }
+  if (!snake) return;
+  g.shadowBlur = 16; for (const w of walls) { g.shadowColor = '#ef4444'; g.fillStyle = '#7f1d1d'; g.fillRect(w.x * cell + 3, w.y * cell + 3, cell - 6, cell - 6); }
+  const pulse = 1 + Math.sin(tick * 6) * .12; g.shadowColor = '#22d3ee'; g.fillStyle = '#22d3ee'; g.beginPath(); g.arc((food.x + .5) * cell, (food.y + .5) * cell, cell * .3 * pulse, 0, 7); g.fill();
+  if (bonus) { g.shadowColor = '#f472b6'; g.fillStyle = bonus.life < 15 && Math.floor(tick * 8) % 2 ? '#ffffff55' : '#f472b6'; g.beginPath(); g.moveTo((bonus.x + .5) * cell, bonus.y * cell + 3); g.lineTo((bonus.x + 1) * cell - 3, (bonus.y + .5) * cell); g.lineTo((bonus.x + .5) * cell, (bonus.y + 1) * cell - 3); g.lineTo(bonus.x * cell + 3, (bonus.y + .5) * cell); g.fill(); }
+  snake.forEach((s, i) => { const k = i / snake.length, hue = 270 - k * 90; g.shadowColor = `hsl(${hue},95%,60%)`; g.fillStyle = `hsl(${hue},90%,${62 - k * 18}%)`; const r = i === 0 ? 8 : 6; g.beginPath(); g.roundRect(s.x * cell + 2, s.y * cell + 2, cell - 4, cell - 4, r); g.fill(); });
+  const h = snake[0]; g.shadowBlur = 0; g.fillStyle = '#fff'; const ex = dir.y ? 6 : 0, ey = dir.x ? 6 : 0; for (const sg of [-1, 1]) { g.beginPath(); g.arc((h.x + .5) * cell + dir.x * 5 + sg * ex, (h.y + .5) * cell + dir.y * 5 + sg * ey, 2.4, 0, 7); g.fill(); }
+  for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * 1.6; g.globalAlpha = Math.max(0, p.life); g.fillStyle = p.color; g.fillRect(p.x - 2, p.y - 2, 4, 4); } g.globalAlpha = 1; particles = particles.filter(p => p.life > 0);
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; tick += dt; if (!over) { acc += dt * 1000; const iv = Math.max(45, SPEEDS[speedIdx] - (level - 1) * 6); while (acc >= iv) { acc -= iv; if (!over) step(); } } draw(dt); requestAnimationFrame(loop); }
+function fit() { const s = Math.min(innerWidth - 20, innerHeight - 90); cv.style.width = cv.style.height = Math.max(200, s) + 'px'; } fit(); addEventListener('resize', fit);
+requestAnimationFrame(loop);
+window.__serpent = { step, get snake() { return snake; }, start };
+})();
+</script>
+</body>
+</html>

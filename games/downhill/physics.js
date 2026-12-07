@@ -8,11 +8,14 @@ const SPRING = 7000, DAMP_IN = 700, DAMP_OUT = 900, STOP = 52000, TRAVEL = 0.17;
 export const SAG = MASS * G / 2 / SPRING;
 const SUB = 1 / 240;
 
-export function createRider(terrain, z = -2) {
+/** What bike and difficulty change: pedalling, top speed, nimbleness, tyre grip, how hard a landing may be. */
+export const KIT = { power: 1, top: 22, agility: 1, grip: 1, landing: 12.5, angle: 0.88, level: 1, assist: true, motor: false };
+
+export function createRider(terrain, z = -2, kit = KIT) {
   const x = terrain.trailX(z), yaw = Math.atan2(terrain.trailX(z + 6) - x, 6);
   const pitch = Math.atan((terrain.height(x, z + WHEEL) - terrain.height(x, z - WHEEL)) / (WHEEL * 2));
   return {
-    x, z, y: terrain.height(x, z) + COM - SAG, vy: 0, pitch, omega: 0, yaw, course: yaw, speed: 0,
+    kit, x, z, y: terrain.height(x, z) + COM - SAG, vy: 0, pitch, omega: 0, yaw, course: yaw, speed: 0,
     front: true, rear: true, air: false, ref: pitch, airTime: 0, lean: 0, shift: 0, roll: 0, preload: 0, hopHeld: false,
     stamina: 1, sprinting: false, squashF: 0, squashR: 0, trick: 0, spin: 0, wheelie: 0, stoppie: 0, drift: 0,
     skid: 0, surface: terrain.surface(x, z), crashed: false,
@@ -57,11 +60,12 @@ function substep(s, input, terrain, dt, events) {
 
   // pedalling, brakes, rolling resistance: forces along the ground, limited by what each wheel can grip
   const v = s.speed;
-  const power = s.sprinting ? 1150 : 700;
-  const drive = s.rear ? input.pedal * Math.min(s.sprinting ? 560 : 420, power / Math.max(v, 1)) * clamp((19 - v) / 4) : 0;
+  const k = s.kit;
+  const power = (s.sprinting ? 1500 : 900) * k.power;
+  const drive = s.rear ? input.pedal * Math.min((s.sprinting ? 680 : 500) * k.power, power / Math.max(v, 1)) * clamp((k.top - v) / 4) : 0;
   const weight = MASS * G;
   let brakeRear = input.brake * 560, brakeFront = input.brake * 420 + input.front * 800;
-  if (!input.front && rear.force < weight * 0.2) brakeFront = 0;          // the automatic front brake never throws you over
+  if (k.assist && !input.front && rear.force < weight * 0.2) brakeFront = 0;          // the automatic front brake never throws you over
   // weight back: the rider eases off as soon as the rear wheel gets light
   if (input.lean < -0.3) brakeFront *= clamp(1 + (s.pitch - slopeAngle(terrain, s) + 0.1) * 7) * (rear.force < weight * 0.1 ? 0.5 : 1);
   brakeRear = Math.min(brakeRear, surface.grip * rear.force);
@@ -81,7 +85,7 @@ function substep(s, input, terrain, dt, events) {
     torque += w.rx * Fy - w.ry * Fx;
   });
   // air drag, much less when crouched
-  ax -= Math.sign(v) * v * v * (input.hop ? 0.3 : 0.44) / MASS;
+  ax -= Math.sign(v) * v * v * (input.hop ? 0.25 : 0.35) / MASS;
   // pumping: pressing down on the back of a bump gains speed
   if (input.hop && !s.air) ax += Math.max(0, -(front.grade + rear.grade) / 2) * 1.1;
 
@@ -90,13 +94,13 @@ function substep(s, input, terrain, dt, events) {
   const rel = angleDiff(s.pitch, ground);
   torque += -(s.shift - before) / dt * 0.9 * INERTIA * (s.air ? 0 : 1);   // a quick pull or push on the bars
   if (s.air) {
-    if (input.trick && Math.abs(input.lean) > 0.2) torque += -input.lean * INERTIA * 15;
+    if (input.trick && Math.abs(input.lean) > 0.2) torque += -input.lean * INERTIA * 15 * k.agility;
     else {
-      torque += -input.lean * INERTIA * 4.5;
+      torque += -input.lean * INERTIA * 4.5 * k.agility;
       if (Math.abs(input.lean) < 0.2) {
         // without input the rider levels the bike for the landing
         const aim = Math.atan(clamp((s.vy / Math.max(6, v)) * 0.45 + Math.tan(clamp(ground, -1, 1)) * 0.55, -1.2, 1.2));
-        torque += INERTIA * (angleDiff(aim, s.pitch) * 11 - s.omega * 4.2);
+        torque += INERTIA * (angleDiff(aim, s.pitch) * 11 - s.omega * 4.2) * k.level;
       } else torque -= INERTIA * s.omega * 1.5;
     }
   } else {
@@ -116,7 +120,7 @@ function substep(s, input, terrain, dt, events) {
   s.speed = Math.max(0, v + ax * dt * (Math.cos(angleDiff(s.course, s.yaw)) < 0 ? -1 : 1));
 
   // steering: the nose turns at once, the direction of travel only as fast as the tyres can grip
-  const rate = 2.5 / (1 + s.speed * 0.075) * clamp(s.speed / 2.2, 0.25, 1);
+  const rate = 2.5 * s.kit.agility / (1 + s.speed * 0.065) * clamp(s.speed / 2.2, 0.25, 1);
   const oldCourse = s.course;
   if (!s.air) {
     s.yaw -= s.lean * rate * (s.front ? 1 : 0.35) * dt;
@@ -128,7 +132,7 @@ function substep(s, input, terrain, dt, events) {
     s.speed = Math.max(0, s.speed - Math.abs(Math.sin(slip)) * surface.grip * G * 0.5 * dt);
     s.skid = Math.abs(angleDiff(s.yaw, s.course));
   } else {
-    if (input.trick && Math.abs(input.steer) > 0.5) { s.spin -= Math.sign(input.steer) * 7.4 * dt; s.yaw -= Math.sign(input.steer) * 7.4 * dt; }
+    if (input.trick && Math.abs(input.steer) > 0.5) { const turn = Math.sign(input.steer) * 7.4 * s.kit.agility * dt; s.spin -= turn; s.yaw -= turn; }
     else {
       s.yaw -= input.steer * 0.5 * dt; s.course -= input.steer * 0.5 * dt;
       const back = angleDiff(s.course, s.yaw) * Math.min(1, dt * 2.6);
@@ -186,9 +190,9 @@ function land(s, terrain, wheels, events) {
   s.yaw += spins * Math.PI * 2;
   const slip = Math.abs(angleDiff(s.yaw, s.course));
   events.push({ type: 'land', impact, air: s.airTime, flips, spins: Math.abs(spins), trick: s.trick });
-  if (Math.abs(angleDiff(s.pitch, ground)) > 0.85) crash(s, events, 'angle');
-  else if (slip > 0.9 && s.speed > 4) crash(s, events, 'angle');
-  else if (impact > 11.5) crash(s, events, 'hard');
+  if (Math.abs(angleDiff(s.pitch, ground)) > s.kit.angle) crash(s, events, 'angle');
+  else if (slip > s.kit.angle + 0.05 && s.speed > 4) crash(s, events, 'angle');
+  else if (impact > s.kit.landing) crash(s, events, 'hard');
   else {
     // legs and suspension take the rest of the blow
     s.omega *= 0.4;
@@ -206,10 +210,11 @@ function land(s, terrain, wheels, events) {
 export function stepRider(s, input, terrain, dt) {
   const events = [];
   if (s.crashed) return events;
-  s.surface = terrain.surface(s.x, s.z);
+  const ground = terrain.surface(s.x, s.z);
+  s.surface = s.kit.grip === 1 ? ground : { ...ground, grip: ground.grip * s.kit.grip };
   s.lean = damp(s.lean, input.steer, 9, dt);
   s.sprinting = Boolean(input.sprint && input.pedal > 0 && s.stamina > 0.02 && !s.air);
-  s.stamina = clamp(s.stamina + (s.sprinting ? -0.28 : 0.11) * dt);
+  s.stamina = clamp(s.stamina + (s.sprinting ? (s.kit.motor ? -0.07 : -0.24) : 0.13) * dt);
 
   // bunny hop: crouch while held, spring up on release
   if (input.hop) s.preload = Math.min(1, s.preload + dt * 3.2);

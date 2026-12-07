@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Brick Echo</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Brick Echo","type":"game","genre":"arcade","description":"Break the bricks with a bouncing ball. Catch power-ups for a wide paddle, multi-ball and slow motion, and clear twelve levels. Mouse, touch or keyboard.","tags":["demo","arcade","breakout"],"controls":["mouse","touch","keyboard"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: radial-gradient(circle at 50% 0, #2a0f3f, #07030f 70%); color: #f3e8ff; font: 15px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; overflow: hidden; touch-action: none; user-select: none; }
+  body { display: flex; flex-direction: column; align-items: center; }
+  header { width: 100%; max-width: 760px; display: flex; gap: 16px; align-items: center; padding: 8px 14px; font-size: 13px; color: #d8b4fe; }
+  h1 { margin-right: auto; font-size: 19px; font-weight: 850; letter-spacing: .06em; color: #f0abfc; } b { color: #fff; font-size: 16px; margin-left: 4px; }
+  #wrap { flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; padding: 0 8px 8px; position: relative; }
+  canvas { max-width: 100%; max-height: 100%; border-radius: 14px; box-shadow: 0 0 60px #c026d355, 0 0 0 1px #ffffff1c; background: #0b0518; }
+  #ov { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: #07030fd0; }
+  #ov[hidden] { display: none; } #ov h2 { font-size: 30px; margin-bottom: 6px; } #ov p { opacity: .8; margin-bottom: 14px; max-width: 340px; }
+  button { height: 44px; padding: 0 28px; border: 0; border-radius: 12px; font: 700 15px system-ui; color: #fff; background: linear-gradient(90deg, #c026d3, #6366f1); cursor: pointer; }
+</style>
+</head>
+<body>
+<header><h1>BRICK ECHO</h1><span>Level<b id="lv">1</b></span><span>Score<b id="sc">0</b></span><span>Lives<b id="li">3</b></span><span>Best<b id="bs">0</b></span></header>
+<div id="wrap"><canvas id="c" width="720" height="560" aria-label="Brick breaker field"></canvas><div id="ov"><div><h2 id="t">Brick Echo</h2><p id="p">Move the mouse or finger, or use the arrow keys. Press Space or tap to launch the ball.</p><button id="go" type="button">Play</button></div></div></div>
+<script>
+(() => {
+'use strict';
+const cv = document.getElementById('c'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+const COLS = 12, BW = W / COLS, BH = 26, TOP = 50;
+const PATTERNS = [
+  r => 1, (r, c) => (r + c) % 2 === 0, (r, c) => c % 2 === 0, (r, c) => Math.abs(c - 5.5) <= r + .5, (r, c) => c > 0 && c < 11 && r > 0, (r, c) => r % 2 === 0 || c === 0 || c === 11,
+  (r, c) => (r * c) % 3 !== 1, (r, c) => Math.abs(c - 5.5) + r < 7, (r, c) => (c + r) % 3 !== 0, (r, c) => (r % 3 === 2 ? c % 2 === 0 : true), (r, c) => c % 3 !== 2 || r < 3, () => 1 ];
+let bricks, balls, paddle, level, score, lives, over = true, best = +(localStorage.getItem('brick-best') || 0), drops, effects, particles, keys = new Set(), serve;
+document.getElementById('bs').textContent = best;
+function build(n) { bricks = []; const rows = Math.min(10, 4 + Math.floor(n / 2)); for (let r = 0; r < rows; r++) for (let c = 0; c < COLS; c++) if (PATTERNS[(n - 1) % PATTERNS.length](r, c)) bricks.push({ x: c * BW, y: TOP + r * BH, hp: 1 + (r < Math.floor(n / 3) ? 1 : 0) + (n > 8 && r === 0 ? 1 : 0), hue: (r * 34 + n * 20) % 360 }); }
+function newBall(x, y, vx, vy) { return { x, y, vx, vy, r: 8, trail: [] }; }
+function reset(n) { level = n; build(n); paddle = { x: W / 2, w: 110, y: H - 34 }; balls = []; drops = []; effects = { wide: 0, slow: 0, fire: 0 }; particles = []; serve = true; document.getElementById('lv').textContent = n; }
+function start() { score = 0; lives = 3; over = false; reset(1); hud(); document.getElementById('ov').hidden = true; }
+function hud() { document.getElementById('sc').textContent = score; document.getElementById('li').textContent = lives; }
+function launch() { if (!serve) return; serve = false; const a = -Math.PI / 2 + (Math.random() - .5) * .6, sp = 380 + level * 14; balls.push(newBall(paddle.x, paddle.y - 12, Math.cos(a) * sp, Math.sin(a) * sp)); }
+document.getElementById('go').onclick = start;
+const rect = () => cv.getBoundingClientRect();
+const toX = cx => (cx - rect().left) / rect().width * W;
+addEventListener('pointermove', e => { if (!over) paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, toX(e.clientX))); });
+addEventListener('pointerdown', e => { if (!over && e.target === cv) { paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, toX(e.clientX))); launch(); } });
+addEventListener('keydown', e => { keys.add(e.code); if (e.code === 'Space') { e.preventDefault(); if (over) start(); else launch(); } });
+addEventListener('keyup', e => keys.delete(e.code));
+let ac; function beep(f, d = .06, type = 'square') { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.value = f; gn.gain.setValueAtTime(.05, ac.currentTime); gn.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch {} }
+function pop(b) { for (let i = 0; i < 8; i++) particles.push({ x: b.x + BW / 2, y: b.y + BH / 2, vx: (Math.random() - .5) * 260, vy: (Math.random() - .5) * 260, l: 1, h: b.hue }); }
+function endGame(won) { over = true; if (score > best) { best = score; localStorage.setItem('brick-best', best); document.getElementById('bs').textContent = best; } document.getElementById('t').textContent = won ? 'All twelve levels cleared' : 'Game over'; document.getElementById('p').textContent = `Score ${score}.`; document.getElementById('go').textContent = 'Again'; document.getElementById('ov').hidden = false; }
+function update(dt) {
+  const k = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0); paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, paddle.x + k * 620 * dt));
+  const target = effects.wide > 0 ? 190 : 110; paddle.w += (target - paddle.w) * Math.min(1, dt * 8);
+  for (const e of Object.keys(effects)) effects[e] = Math.max(0, effects[e] - dt);
+  const slow = effects.slow > 0 ? .55 : 1;
+  if (serve) return;
+  for (const b of balls) {
+    b.trail.push([b.x, b.y]); if (b.trail.length > 9) b.trail.shift();
+    b.x += b.vx * dt * slow; b.y += b.vy * dt * slow;
+    if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); beep(300); } if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx); beep(300); } if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy); beep(300); }
+    if (b.vy > 0 && b.y + b.r > paddle.y && b.y - b.r < paddle.y + 12 && Math.abs(b.x - paddle.x) < paddle.w / 2 + b.r) { const off = (b.x - paddle.x) / (paddle.w / 2), sp = Math.min(760, Math.hypot(b.vx, b.vy) * 1.012), a = -Math.PI / 2 + off * 1.1; b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; b.y = paddle.y - b.r; beep(220, .05, 'triangle'); }
+    for (const br of bricks) {
+      if (br.dead) continue; if (b.x + b.r < br.x || b.x - b.r > br.x + BW || b.y + b.r < br.y || b.y - b.r > br.y + BH) continue;
+      const ox = Math.min(b.x + b.r - br.x, br.x + BW - (b.x - b.r)), oy = Math.min(b.y + b.r - br.y, br.y + BH - (b.y - b.r));
+      if (effects.fire <= 0) { if (ox < oy) b.vx = (b.x < br.x + BW / 2 ? -1 : 1) * Math.abs(b.vx); else b.vy = (b.y < br.y + BH / 2 ? -1 : 1) * Math.abs(b.vy); }
+      br.hp -= effects.fire > 0 ? 3 : 1; beep(500 + br.hp * 60);
+      if (br.hp <= 0) { br.dead = true; score += 10 * level; pop(br); if (Math.random() < .16) drops.push({ x: br.x + BW / 2, y: br.y, t: ['wide', 'multi', 'slow', 'fire', 'life'][Math.floor(Math.random() * 5)] }); hud(); }
+      if (effects.fire <= 0) break;
+    }
+  }
+  bricks = bricks.filter(b => !b.dead);
+  balls = balls.filter(b => b.y < H + 20);
+  if (!balls.length) { lives--; hud(); beep(110, .4, 'sawtooth'); if (lives <= 0) return endGame(false); serve = true; effects = { wide: 0, slow: 0, fire: 0 }; }
+  if (!bricks.length) { score += 100 * level; if (level >= 12) return endGame(true); reset(level + 1); hud(); }
+  for (const d of drops) { d.y += 150 * dt; if (d.y > paddle.y - 8 && d.y < paddle.y + 16 && Math.abs(d.x - paddle.x) < paddle.w / 2 + 10) { d.got = true; beep(880, .15, 'triangle'); if (d.t === 'multi') { const b = balls[0]; if (b) for (const a of [-.4, .4]) { const c = Math.cos(a), s = Math.sin(a); balls.push(newBall(b.x, b.y, b.vx * c - b.vy * s, b.vx * s + b.vy * c)); } } else if (d.t === 'life') { lives = Math.min(6, lives + 1); hud(); } else effects[d.t] = 12; } }
+  drops = drops.filter(d => !d.got && d.y < H + 20);
+  for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.l -= dt * 2; } particles = particles.filter(p => p.l > 0);
+}
+const LABEL = { wide: 'W', multi: 'M', slow: 'S', fire: 'F', life: '+' }, DROPC = { wide: '#38bdf8', multi: '#facc15', slow: '#4ade80', fire: '#fb923c', life: '#f472b6' };
+function draw() {
+  g.fillStyle = '#0b0518'; g.fillRect(0, 0, W, H);
+  if (!bricks) return;
+  for (const b of bricks) { g.fillStyle = `hsl(${b.hue},80%,${b.hp > 1 ? 70 : 55}%)`; g.fillRect(b.x + 2, b.y + 2, BW - 4, BH - 4); g.fillStyle = '#ffffff30'; g.fillRect(b.x + 2, b.y + 2, BW - 4, 5); if (b.hp > 2) { g.strokeStyle = '#fff'; g.strokeRect(b.x + 4, b.y + 4, BW - 8, BH - 8); } }
+  for (const p of particles) { g.globalAlpha = p.l; g.fillStyle = `hsl(${p.h},90%,65%)`; g.fillRect(p.x - 2, p.y - 2, 4, 4); } g.globalAlpha = 1;
+  for (const d of drops) { g.fillStyle = DROPC[d.t]; g.beginPath(); g.roundRect(d.x - 14, d.y - 10, 28, 20, 6); g.fill(); g.fillStyle = '#000'; g.font = '700 13px system-ui'; g.textAlign = 'center'; g.fillText(LABEL[d.t], d.x, d.y + 5); }
+  g.shadowColor = '#a78bfa'; g.shadowBlur = 14; g.fillStyle = effects.fire > 0 ? '#fb923c' : '#e9d5ff'; g.beginPath(); g.roundRect(paddle.x - paddle.w / 2, paddle.y, paddle.w, 12, 6); g.fill();
+  if (serve) { g.fillStyle = '#fff'; g.beginPath(); g.arc(paddle.x, paddle.y - 12, 8, 0, 7); g.fill(); }
+  for (const b of balls) { b.trail.forEach(([x, y], i) => { g.globalAlpha = i / b.trail.length * .4; g.fillStyle = effects.fire > 0 ? '#fb923c' : '#c4b5fd'; g.beginPath(); g.arc(x, y, b.r * i / b.trail.length, 0, 7); g.fill(); }); g.globalAlpha = 1; g.fillStyle = effects.fire > 0 ? '#fdba74' : '#fff'; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill(); }
+  g.shadowBlur = 0; g.fillStyle = '#d8b4fe'; g.font = '12px system-ui'; g.textAlign = 'left'; let y = H - 8; for (const [k, v] of Object.entries(effects)) if (v > 0) { g.fillText(`${k} ${Math.ceil(v)}s`, 10, y); y -= 14; }
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(.033, (now - last) / 1000); last = now; if (!over) update(dt); draw(); requestAnimationFrame(loop); }
+function fit() { const s = Math.min((innerWidth - 16) / W, (innerHeight - 70) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } fit(); addEventListener('resize', fit);
+reset(1); requestAnimationFrame(loop);
+window.__brick = { start, get bricks() { return bricks; } };
+})();
+</script>
+</body>
+</html>

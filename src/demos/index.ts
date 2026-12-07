@@ -15,22 +15,34 @@ import { analyzeFiles } from '../services/importer';
 import { createItem, deleteItem, getSettings, hasPhotoCover, replaceItemFiles, setSettings } from '../services/library';
 import { db } from '../services/database';
 
-/** The 3D games are large (three.js inside), so their code is only loaded when demos are added. */
-export const DEMO_FILES: Array<{ file: string; html: string | (() => Promise<{ default: string }>) }> = [
-  { file: 'neon-drift.html', html: neonDrift },
-  { file: 'ableitungen-verstehen.html', html: ableitungen },
-  { file: 'photosynthese-quiz.html', html: photosynthese },
-  { file: 'pendulum-lab.html', html: pendulum },
-  { file: 'pixel-palette.html', html: palette },
-  { file: 'franzoesische-revolution.html', html: revolution },
-  { file: 'pomodoro-focus.html', html: pomodoro },
-  { file: 'sorting-visualizer.html', html: sorting },
-  { file: 'gravity-lab.html', html: gravity },
-  { file: 'sand-studio.html', html: sand },
-  { file: 'beat-studio.html', html: beat },
-  { file: 'night-pursuit.html', html: () => import('./night-pursuit.html?raw') },
-  { file: 'summit-line.html', html: () => import('./summit-line.html?raw') },
+export type DemoKind = 'game' | 'horror' | 'learn' | 'tool' | 'physics' | 'music';
+type Loader = string | (() => Promise<{ default: string }>);
+/** The catalogue of the Demos page. The big and the new demos are only downloaded when they are added. */
+export const DEMOS: Array<{ file: string; title: string; kind: DemoKind; en: string; de: string; html: Loader }> = [
+  { file: 'night-pursuit.html', title: 'Night Pursuit', kind: 'game', en: 'Open world driving in 3D: three towns, heists, police, taxi jobs, races, a car dealer, planes, a helicopter and a boat.', de: '3D-Open-World: drei Städte, Überfälle, Polizei, Taxi-Jobs, Rennen, Autohaus, Flugzeug, Hubschrauber und Boot.', html: () => import('./night-pursuit.html?raw') },
+  { file: 'summit-line.html', title: 'Summit Line', kind: 'game', en: 'Downhill mountain biking on ten trails with real riding physics, a bike shop and difficulty levels.', de: 'Mountainbike-Abfahrt auf zehn Strecken mit echter Fahrphysik, Bike-Shop und Schwierigkeitsstufen.', html: () => import('./summit-line.html?raw') },
+  { file: 'hollow-hall.html', title: 'Hollow Hall', kind: 'horror', en: 'Horror: find three keys in a dark house with a flashlight. Something hears every step you take.', de: 'Horror: Finde drei Schlüssel in einem dunklen Haus mit der Taschenlampe. Etwas hört jeden deiner Schritte.', html: () => import('./hollow-hall.html?raw') },
+  { file: 'neon-drift.html', title: 'Neon Drift', kind: 'game', en: 'An arcade driving game with neon lights.', de: 'Ein Arcade-Fahrspiel mit Neonlicht.', html: neonDrift },
+  { file: 'neon-serpent.html', title: 'Neon Serpent', kind: 'game', en: 'A glowing snake that grows. Portals, speed levels and a high score.', de: 'Eine leuchtende Schlange, die wächst. Portale, Tempostufen und Highscore.', html: () => import('./neon-serpent.html?raw') },
+  { file: 'stack-rush.html', title: 'Stack Rush', kind: 'game', en: 'Drop falling blocks into clean rows. Tilt-free, fast and on every screen.', de: 'Lass Blöcke fallen und schließe saubere Reihen. Schnell und auf jedem Bildschirm.', html: () => import('./stack-rush.html?raw') },
+  { file: 'brick-echo.html', title: 'Brick Echo', kind: 'game', en: 'Break the bricks with a bouncing ball, catch power-ups and clear twelve levels.', de: 'Zerstöre Steine mit dem Ball, fang Power-ups und schaffe zwölf Level.', html: () => import('./brick-echo.html?raw') },
+  { file: 'memory-match.html', title: 'Memory Match', kind: 'game', en: 'Find the pairs of symbols. Three board sizes and your best number of moves.', de: 'Finde die Symbolpaare. Drei Spielfeldgrößen und deine beste Zugzahl.', html: () => import('./memory-match.html?raw') },
+  { file: 'pendulum-lab.html', title: 'Pendulum Lab', kind: 'physics', en: 'Single, double and triple pendulums with trails, chaos, energy and an AI that swings them upright.', de: 'Ein-, Doppel- und Dreifachpendel mit Spuren, Chaos, Energie und einer KI, die sie aufrichtet.', html: pendulum },
+  { file: 'gravity-lab.html', title: 'Gravity Lab', kind: 'physics', en: 'Planets and orbits you can throw around.', de: 'Planeten und Umlaufbahnen zum Ausprobieren.', html: gravity },
+  { file: 'wave-lab.html', title: 'Wave Lab', kind: 'physics', en: 'Mix sine waves, see interference and hear them. Includes beats and standing waves.', de: 'Mische Sinuswellen, sieh Interferenz und hör sie. Mit Schwebungen und stehenden Wellen.', html: () => import('./wave-lab.html?raw') },
+  { file: 'fractal-explorer.html', title: 'Fractal Explorer', kind: 'tool', en: 'Zoom into the Mandelbrot and Julia sets with smooth colours. Works with touch.', de: 'Zoome in die Mandelbrot- und Julia-Menge mit weichen Farben. Funktioniert per Touch.', html: () => import('./fractal-explorer.html?raw') },
+  { file: 'maze-lab.html', title: 'Maze Lab', kind: 'tool', en: 'Watch three maze algorithms build a maze and two solvers find the way out.', de: 'Sieh drei Algorithmen ein Labyrinth bauen und zwei Löser den Ausgang finden.', html: () => import('./maze-lab.html?raw') },
+  { file: 'sorting-visualizer.html', title: 'Sorting Visualizer', kind: 'tool', en: 'See how sorting algorithms work.', de: 'Sieh, wie Sortieralgorithmen arbeiten.', html: sorting },
+  { file: 'pixel-palette.html', title: 'Pixel Palette', kind: 'tool', en: 'A small palette and pixel art tool.', de: 'Ein kleines Farbpaletten- und Pixelart-Werkzeug.', html: palette },
+  { file: 'pomodoro-focus.html', title: 'Pomodoro Focus', kind: 'tool', en: 'A focus timer with breaks.', de: 'Ein Fokus-Timer mit Pausen.', html: pomodoro },
+  { file: 'sand-studio.html', title: 'Sand Studio', kind: 'tool', en: 'A falling sand sandbox.', de: 'Eine Fallsand-Sandbox.', html: sand },
+  { file: 'beat-studio.html', title: 'Beat Studio', kind: 'music', en: 'Make beats in the browser.', de: 'Mach Beats im Browser.', html: beat },
+  { file: 'element-quiz.html', title: 'Element Quiz', kind: 'learn', en: 'Learn the periodic table: find elements by symbol, number and group.', de: 'Lerne das Periodensystem: Finde Elemente nach Symbol, Ordnungszahl und Gruppe.', html: () => import('./element-quiz.html?raw') },
+  { file: 'ableitungen-verstehen.html', title: 'Ableitungen verstehen', kind: 'learn', en: 'A study sheet on derivatives.', de: 'Ein Lernblatt zu Ableitungen.', html: ableitungen },
+  { file: 'photosynthese-quiz.html', title: 'Photosynthese Quiz', kind: 'learn', en: 'A quiz about photosynthesis.', de: 'Ein Quiz zur Photosynthese.', html: photosynthese },
+  { file: 'franzoesische-revolution.html', title: 'Französische Revolution', kind: 'learn', en: 'A presentation about the French Revolution.', de: 'Eine Präsentation zur Französischen Revolution.', html: revolution },
 ];
+export const DEMO_FILES = DEMOS.map(({ file, html }) => ({ file, html }));
 
 const KEY = 'demo-item-ids';
 const COVER = 'cover.svg';
@@ -38,51 +50,68 @@ const covers = import.meta.glob<string>('./covers/*.svg', { query: '?raw', impor
 /** Cover pictures are named after the demo's source file, which differs from its library name in one case. */
 const coverFor = (file: string) => covers[`./covers/${file.replace('ableitungen-verstehen', 'ableitungen').replace('.html', '.svg')}`]?.();
 
-export async function demosEnabled(): Promise<boolean> {
+/** Files of the demos that are in the library right now. */
+export async function installedDemos(): Promise<Set<string>> {
   const ids = await getSettings<string[]>(KEY, []);
-  return ids.length > 0;
+  const items = (await db.items.bulkGet(ids)).filter((item): item is NonNullable<typeof item> => Boolean(item));
+  return new Set(items.map(item => item.originalFilename));
+}
+
+export async function demosEnabled(): Promise<boolean> {
+  return (await installedDemos()).size > 0;
+}
+
+/** Adds one demo, or brings the installed copy up to date. Resolves with true when it was added new. */
+export async function installDemo(file: string): Promise<boolean> {
+  const demo = DEMOS.find(d => d.file === file);
+  if (!demo) return false;
+  const existing = await getSettings<string[]>(KEY, []);
+  const items = (await db.items.bulkGet(existing)).filter((item): item is NonNullable<typeof item> => Boolean(item));
+  const current = items.find(item => item.originalFilename === file);
+  // A large demo may not be downloaded yet when there is no internet: leave it for next time.
+  const html = typeof demo.html === 'string' ? demo.html : await demo.html().then(module => module.default, () => null);
+  if (!html) return false;
+  const [preview] = await analyzeFiles([new File([html], file, { type: 'text/html' })]);
+  if (!preview) return false;
+  const art = await coverFor(file)?.catch(() => undefined);
+  if (art) {
+    const blob = new Blob([art], { type: 'image/svg+xml' });
+    preview.files.push({ path: COVER, blob, mimeType: blob.type, size: blob.size, contentHash: '' });
+    preview.storageSize += blob.size;
+    if (preview.manifest) preview.manifest.cover = COVER;
+  }
+  if (current) {
+    // Refresh demos whose code changed in a newer LocalDeck version; the user's favorites and collections stay.
+    const entry = await db.assets.where('[itemId+normalizedPath]').equals([current.id, current.entryFile]).first();
+    const cover = await db.assets.where('[itemId+normalizedPath]').equals([current.id, COVER]).first();
+    const newArt = Boolean(art) && !hasPhotoCover(current) && (!cover || await cover.blob.text() !== art);
+    if (entry && (newArt || await entry.blob.text() !== html)) await replaceItemFiles(current.id, preview);
+    return false;
+  }
+  const item = await createItem(preview);
+  await setSettings(KEY, [...items.map(i => i.id), item.id]);
+  return true;
 }
 
 /** Adds every demo that is not already in the library. Resolves with the number added. */
 export async function installDemos(): Promise<number> {
-  const existing = await getSettings<string[]>(KEY, []);
-  const items = (await db.items.bulkGet(existing)).filter((item): item is NonNullable<typeof item> => Boolean(item));
-  const byFile = new Map(items.map(item => [item.originalFilename, item]));
-  const ids = items.map(item => item.id);
   let added = 0;
-  for (const demo of DEMO_FILES) {
-    // A large demo may not be downloaded yet when there is no internet: leave it for next time.
-    const html = typeof demo.html === 'string' ? demo.html : await demo.html().then(module => module.default, () => null);
-    if (!html) continue;
-    const [preview] = await analyzeFiles([new File([html], demo.file, { type: 'text/html' })]);
-    if (!preview) continue;
-    const art = await coverFor(demo.file)?.catch(() => undefined);
-    if (art) {
-      const blob = new Blob([art], { type: 'image/svg+xml' });
-      preview.files.push({ path: COVER, blob, mimeType: blob.type, size: blob.size, contentHash: '' });
-      preview.storageSize += blob.size;
-      if (preview.manifest) preview.manifest.cover = COVER;
-    }
-    const current = byFile.get(demo.file);
-    if (current) {
-      // Refresh demos whose code changed in a newer LocalDeck version; the user's favorites and collections stay.
-      const entry = await db.assets.where('[itemId+normalizedPath]').equals([current.id, current.entryFile]).first();
-      const cover = await db.assets.where('[itemId+normalizedPath]').equals([current.id, COVER]).first();
-      const newArt = Boolean(art) && !hasPhotoCover(current) && (!cover || await cover.blob.text() !== art);
-      if (entry && (newArt || await entry.blob.text() !== html)) await replaceItemFiles(current.id, preview);
-      continue;
-    }
-    const item = await createItem(preview);
-    ids.push(item.id);
-    added++;
-  }
-  await setSettings(KEY, ids);
+  for (const demo of DEMOS) if (await installDemo(demo.file)) added++;
   return added;
 }
 
-/** Keeps installed demos up to date. Safe to call on every start. */
+/** Keeps the installed demos up to date. Safe to call on every start. Adds nothing new. */
 export async function syncDemos(): Promise<void> {
-  if (await demosEnabled()) await installDemos();
+  for (const file of await installedDemos()) await installDemo(file);
+}
+
+/** Removes one demo again. Projects the user imported stay. */
+export async function removeDemo(file: string): Promise<void> {
+  const ids = await getSettings<string[]>(KEY, []);
+  const items = (await db.items.bulkGet(ids)).filter((item): item is NonNullable<typeof item> => Boolean(item));
+  const item = items.find(i => i.originalFilename === file);
+  if (item) await deleteItem(item.id);
+  await setSettings(KEY, items.filter(i => i !== item).map(i => i.id));
 }
 
 /** Removes the demo projects that were added by installDemos. Projects the user imported stay. */
@@ -93,3 +122,6 @@ export async function removeDemos(): Promise<number> {
   await setSettings(KEY, []);
   return removed;
 }
+
+/** The cover picture (SVG text) of a demo, or undefined. */
+export const demoCover = (file: string): Promise<string | undefined> => Promise.resolve(coverFor(file)).catch(() => undefined);

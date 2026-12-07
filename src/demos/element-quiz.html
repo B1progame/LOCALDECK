@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Element Quiz</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Element Quiz","type":"quiz","subject":"Chemie","topic":"Periodensystem","description":"Learn the first 36 elements of the periodic table. Explore the table, then quiz yourself on symbols, names, atomic numbers and groups with streaks and a saved best score.","tags":["demo","chemistry","quiz","chemie"],"controls":["mouse","touch","keyboard"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { min-height: 100%; background: linear-gradient(160deg, #0f2a1e, #07111a 70%); color: #e6fbef; font: 15px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+  body { padding: 12px; max-width: 980px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  h1 { margin-right: auto; font-size: 20px; font-weight: 850; letter-spacing: .04em; color: #6ee7b7; }
+  .tabs button, .opt, .btn { height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid #ffffff2b; background: #ffffff12; color: #fff; font: 600 14px system-ui; cursor: pointer; }
+  .tabs button[aria-pressed="true"] { background: #10b981; border-color: #10b981; color: #052e1f; }
+  #table { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 3px; }
+  .el { aspect-ratio: 1; border-radius: 6px; padding: 2px 3px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; border: 1px solid #0003; color: #0b1a14; font-size: clamp(7px, 1.6vw, 11px); }
+  .el b { font-size: clamp(10px, 2.6vw, 17px); text-align: center; } .el:hover, .el:focus-visible { outline: 2px solid #fff; z-index: 2; }
+  .detail { margin-top: 12px; padding: 14px; border-radius: 14px; background: #ffffff10; border: 1px solid #ffffff1c; min-height: 82px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: 12px; color: #a5d8c0; } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+  #quiz { max-width: 640px; margin: 0 auto; } #quiz[hidden], #explore[hidden] { display: none; }
+  .q { font-size: clamp(20px, 5vw, 28px); font-weight: 750; margin: 18px 0; text-align: center; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .opt { height: 54px; font-size: 16px; }
+  .opt.good { background: #16a34a; border-color: #16a34a; } .opt.bad { background: #dc2626; border-color: #dc2626; }
+  .bar { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: #a5d8c0; } .bar b { color: #fff; }
+  .prog { height: 6px; background: #ffffff1a; border-radius: 3px; margin: 8px 0; overflow: hidden; } .prog i { display: block; height: 100%; background: #34d399; transition: width .3s; }
+  .fb { text-align: center; min-height: 48px; margin-top: 14px; color: #bbf7d0; }
+  .btn.primary { background: linear-gradient(90deg, #059669, #0d9488); border: 0; }
+  select { height: 40px; border-radius: 10px; border: 1px solid #ffffff2b; background: #ffffff12; color: #fff; padding: 0 10px; font: 600 14px system-ui; } option { background: #0b231a; }
+  @media (max-width: 560px) { body { padding: 8px; } #table { gap: 2px; } .opts { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header><h1>ELEMENT QUIZ</h1><div class="tabs"><button type="button" id="tabX" aria-pressed="true">Explore</button> <button type="button" id="tabQ" aria-pressed="false">Quiz</button></div></header>
+<section id="explore"><div id="table" role="grid" aria-label="Periodic table, first 36 elements"></div><div class="legend" id="legend"></div><div class="detail" id="detail">Tap an element to learn about it.</div></section>
+<section id="quiz" hidden>
+<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><select id="mode" aria-label="Question type"><option value="mixed">All question types</option><option value="symbol">Symbol of an element</option><option value="name">Name from a symbol</option><option value="num">Atomic number</option><option value="group">Group of an element</option></select><button class="btn primary" id="start" type="button">Start 10 questions</button></div>
+<div class="bar" style="margin-top:14px"><span>Question <b id="qn">0</b> / 10</span><span>Streak <b id="st">0</b></span><span>Score <b id="sc">0</b></span><span>Best <b id="bs">0</b></span></div><div class="prog"><i id="pg"></i></div>
+<div class="q" id="q">Press start.</div><div class="opts" id="opts"></div><div class="fb" id="fb" aria-live="polite"></div>
+</section>
+<script>
+(() => {
+'use strict';
+// symbol, name, number, row, column in the 18 column table, group name, atomic mass
+const E = [['H','Hydrogen',1,1,1,'Nonmetal','1.008'],['He','Helium',2,1,18,'Noble gas','4.003'],['Li','Lithium',3,2,1,'Alkali metal','6.94'],['Be','Beryllium',4,2,2,'Alkaline earth metal','9.012'],['B','Boron',5,2,13,'Metalloid','10.81'],['C','Carbon',6,2,14,'Nonmetal','12.011'],['N','Nitrogen',7,2,15,'Nonmetal','14.007'],['O','Oxygen',8,2,16,'Nonmetal','15.999'],['F','Fluorine',9,2,17,'Halogen','18.998'],['Ne','Neon',10,2,18,'Noble gas','20.18'],['Na','Sodium',11,3,1,'Alkali metal','22.99'],['Mg','Magnesium',12,3,2,'Alkaline earth metal','24.305'],['Al','Aluminium',13,3,13,'Post-transition metal','26.982'],['Si','Silicon',14,3,14,'Metalloid','28.085'],['P','Phosphorus',15,3,15,'Nonmetal','30.974'],['S','Sulfur',16,3,16,'Nonmetal','32.06'],['Cl','Chlorine',17,3,17,'Halogen','35.45'],['Ar','Argon',18,3,18,'Noble gas','39.948'],['K','Potassium',19,4,1,'Alkali metal','39.098'],['Ca','Calcium',20,4,2,'Alkaline earth metal','40.078'],['Sc','Scandium',21,4,3,'Transition metal','44.956'],['Ti','Titanium',22,4,4,'Transition metal','47.867'],['V','Vanadium',23,4,5,'Transition metal','50.942'],['Cr','Chromium',24,4,6,'Transition metal','51.996'],['Mn','Manganese',25,4,7,'Transition metal','54.938'],['Fe','Iron',26,4,8,'Transition metal','55.845'],['Co','Cobalt',27,4,9,'Transition metal','58.933'],['Ni','Nickel',28,4,10,'Transition metal','58.693'],['Cu','Copper',29,4,11,'Transition metal','63.546'],['Zn','Zinc',30,4,12,'Transition metal','65.38'],['Ga','Gallium',31,4,13,'Post-transition metal','69.723'],['Ge','Germanium',32,4,14,'Metalloid','72.630'],['As','Arsenic',33,4,15,'Metalloid','74.922'],['Se','Selenium',34,4,16,'Nonmetal','78.971'],['Br','Bromine',35,4,17,'Halogen','79.904'],['Kr','Krypton',36,4,18,'Noble gas','83.798']];
+const COL = { 'Nonmetal': '#86efac', 'Noble gas': '#c4b5fd', 'Alkali metal': '#fca5a5', 'Alkaline earth metal': '#fdba74', 'Metalloid': '#5eead4', 'Halogen': '#fde047', 'Transition metal': '#93c5fd', 'Post-transition metal': '#cbd5e1' };
+const GROUPS = Object.keys(COL), $ = id => document.getElementById(id), rnd = a => a[Math.floor(Math.random() * a.length)], shuffle = a => [...a].sort(() => Math.random() - .5);
+const table = $('table');
+for (let r = 1; r <= 4; r++) for (let c = 1; c <= 18; c++) { const e = E.find(x => x[3] === r && x[4] === c); if (!e) { const s = document.createElement('div'); table.append(s); continue; } const b = document.createElement('button'); b.className = 'el'; b.type = 'button'; b.style.background = COL[e[5]]; b.setAttribute('aria-label', `${e[1]}, number ${e[2]}`); b.innerHTML = `<span>${e[2]}</span><b>${e[0]}</b><span style="text-align:center;opacity:.7"></span>`; b.onclick = () => show(e); table.append(b); }
+$('legend').innerHTML = GROUPS.map(k => `<span><i style="background:${COL[k]}"></i>${k}</span>`).join('');
+function show(e) { const side = e[4] === 1 ? 'left edge' : e[4] === 18 ? 'right edge' : `column ${e[4]}`; $('detail').innerHTML = `<b style="font-size:22px">${e[1]} (${e[0]})</b><br>Atomic number ${e[2]}, atomic mass ${e[6]} u. ${e[5]}. Period ${e[3]}, ${side}.<br><span style="color:#a5d8c0">The atomic number is the number of protons. Period = number of electron shells.</span>`; }
+$('tabX').onclick = () => tab(false); $('tabQ').onclick = () => tab(true);
+function tab(q) { $('explore').hidden = q; $('quiz').hidden = !q; $('tabX').setAttribute('aria-pressed', !q); $('tabQ').setAttribute('aria-pressed', q); }
+let n = 0, score = 0, streak = 0, cur, locked = false, best = +(localStorage.getItem('element-best') || 0); $('bs').textContent = best;
+function question() {
+  if (n >= 10) return finish(); n++; locked = false; $('qn').textContent = n; $('pg').style.width = (n - 1) * 10 + '%'; $('fb').textContent = '';
+  const mode = $('mode').value === 'mixed' ? rnd(['symbol', 'name', 'num', 'group']) : $('mode').value, e = rnd(E); let text, correct, pool;
+  if (mode === 'symbol') { text = `Which symbol belongs to ${e[1]}?`; correct = e[0]; pool = E.map(x => x[0]); }
+  else if (mode === 'name') { text = `Which element has the symbol ${e[0]}?`; correct = e[1]; pool = E.map(x => x[1]); }
+  else if (mode === 'num') { text = `What is the atomic number of ${e[1]}?`; correct = String(e[2]); pool = E.map(x => String(x[2])); }
+  else { text = `Which group is ${e[1]} in?`; correct = e[5]; pool = GROUPS; }
+  const opts = shuffle([correct, ...shuffle(pool.filter(p => p !== correct)).slice(0, 3)]); cur = { correct, e };
+  $('q').textContent = text; $('opts').innerHTML = ''; opts.forEach(o => { const b = document.createElement('button'); b.className = 'opt'; b.type = 'button'; b.textContent = o; b.onclick = () => answer(b, o); $('opts').append(b); });
+}
+function answer(b, o) {
+  if (locked) return; locked = true; const ok = o === cur.correct; if (ok) { streak++; score += 10 + Math.min(streak, 5) * 2; } else streak = 0;
+  [...$('opts').children].forEach(x => { if (x.textContent === cur.correct) x.classList.add('good'); else if (x === b) x.classList.add('bad'); });
+  $('fb').textContent = ok ? 'Correct!' : `Not quite. ${cur.e[1]} is ${cur.e[0]}, number ${cur.e[2]}, ${cur.e[5].toLowerCase()}.`; $('st').textContent = streak; $('sc').textContent = score; setTimeout(question, ok ? 800 : 1800);
+}
+function finish() { $('pg').style.width = '100%'; if (score > best) { best = score; localStorage.setItem('element-best', best); $('bs').textContent = best; } $('q').textContent = `Done: ${score} points`; $('opts').innerHTML = ''; $('fb').textContent = score >= best && score > 0 ? 'A new best!' : 'Start again to beat your best.'; }
+$('start').onclick = () => { n = 0; score = 0; streak = 0; $('sc').textContent = 0; $('st').textContent = 0; question(); };
+window.__elements = { E };
+})();
+</script>
+</body>
+</html>

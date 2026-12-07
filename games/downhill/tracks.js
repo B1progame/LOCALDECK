@@ -81,6 +81,33 @@ export const TRACKS = [
     colors: { ...FOREST, grass: 0x3f6a4a, grass2: 0x4d7c50, moss: 0x2c503a, dry: 0x55704a, dirt: 0x8a6c50, dirt2: 0x765a42 },
     sky: { ...DAY, top: 0x050a1e, horizon: 0x1c2c54, warm: 0x33406e, sunDir: [-0.45, 0.6, 0.65], sun: 0x9db8ff, sunPower: 1.15, skyLight: 0x5a72b0, groundLight: 0x182030, ambient: 0.85, fog: [30, 200], exposure: 1, peaks: [0x0e1834, 0x1c2a50], peakSnow: 0.7, clouds: 0x2a3860, cloudGlow: 0x0c1228 },
   },
+  {
+    id: 'devil', name: ['Teufelskante', 'Devil Drop'], text: ['Steil, riesige Stufen und Sprünge ohne Pause. Nur für Könner.', 'Steep, huge steps and one jump after another. Experts only.'],
+    level: 5, length: 2400, slope: 0.29, waves: [[6, 0.012], [2.2, 0.033]], curves: [[30, 0.0098, 2], [13, 0.027, 0.7], [4, 0.066, 1]],
+    gates: [480, 960, 1440, 1920], jumps: [130, 270, 420, 560, 720, 880, 1040, 1200, 1360, 1540, 1700, 1870, 2040, 2200], logs: [], rollers: [[630, 5], [1620, 5]], drops: [[350, 2.2], [800, 2.6], [1120, 2.4], [1450, 2.8], [1780, 2.4], [2120, 2.2]],
+    medals: [120, 135, 160], ground: 'rock', side: 'sand', hills: 5, valley: 0.24, walls: 30, trees: [['cactus', 0.3, 0, 9999], ['dead', 0.3, 0, 9999], ['bush', 0.4, 0, 9999]], density: 0.5,
+    finish: 'camp', weather: 'dust',
+    colors: { ...FOREST, grass: 0x8a4a3a, grass2: 0xa55e48, moss: 0x6e3428, dry: 0xb87a58, dirt: 0x5e2c24, dirt2: 0x4a201c, rock: 0x7a342c, rock2: 0x5a2422, cobble: 0x96685a },
+    sky: { ...DAY, top: 0x241a4a, horizon: 0xe8744a, warm: 0xff7a3c, sunDir: [-0.75, 0.2, 0.5], sun: 0xff8a4c, sunPower: 3, skyLight: 0xd89ab0, groundLight: 0x4a201c, ambient: 1.1, fog: [80, 330], peaks: [0x4a2248, 0x8a4660], peakSnow: 9, clouds: 0xff9a7a, cloudGlow: 0x5a2048 },
+  },
+  {
+    id: 'serpent', name: ['Schlangengrat', 'Serpent Ridge'], text: ['Kurve an Kurve direkt am Abgrund. Bremse oder flieg.', 'Corner after corner at the edge. Brake or fly.'],
+    level: 5, length: 2100, slope: 0.19, waves: [[3, 0.017], [1.5, 0.047]], curves: [[20, 0.021, 1], [12, 0.045, 0.3], [4, 0.092, 2]],
+    gates: [420, 840, 1260, 1680], jumps: [240, 640, 1070, 1480, 1880], logs: [350, 760, 930, 1310, 1650], rollers: [[470, 6], [1160, 7], [1760, 5]], drops: [[560, 1.6], [1390, 1.8]],
+    medals: [138, 155, 182], ground: 'dirt', side: 'grass', sea: true, hills: 8, valley: 0.34, trees: [['pine', 0.6, 0, 9999], ['bush', 0.4, 0, 9999]], density: 0.9,
+    finish: 'village', weather: 'leaves',
+    colors: { ...FOREST, grass: 0x4f7a56, grass2: 0x67905e, moss: 0x35604a, dry: 0x8a9a62, dirt: 0x8c6a4c, dirt2: 0x73543a, rock: 0x6c7482, rock2: 0x505867 },
+    sky: { ...DAY, top: 0x39506e, horizon: 0xaebfcc, warm: 0xd8d2c4, sunDir: [-0.5, 0.45, 0.55], sun: 0xe4e8ee, sunPower: 1.9, skyLight: 0xc2d2e4, groundLight: 0x44503a, ambient: 1.25, fog: [45, 250], peaks: [0x46586e, 0x74889c], peakSnow: 0.7, clouds: 0xb8c4d2, cloudGlow: 0x56667a },
+  },
+  {
+    id: 'blizzard', name: ['Eisnacht', 'Black Ice'], text: ['Nachts im Schneesturm, Eisplatten und Baumstämme. Das Schwerste hier.', 'A snowstorm at night, sheet ice and logs. The hardest of all.'],
+    level: 5, length: 2200, slope: 0.22, waves: [[5, 0.013], [2.2, 0.035]], curves: [[28, 0.0115, 0.4], [13, 0.029, 1.8], [4, 0.07, 0]],
+    gates: [440, 880, 1320, 1760], jumps: [220, 500, 800, 1130, 1450, 1760, 2030], logs: [360, 960, 1290, 1610, 1900], rollers: [[650, 5], [1010, 5]], drops: [[560, 1.5], [1560, 1.8]],
+    medals: [135, 152, 180], ground: 'snow', side: 'snow', snow: [9000, 9900], ice: true, hills: 10, valley: 0.4, lanterns: true, trees: [['snowPine', 1, 0, 9999]], density: 0.6,
+    finish: 'village', weather: 'snow', night: true,
+    colors: { ...FOREST, dirt: 0x9fb6de, dirt2: 0x8ca4d0, rock: 0x4a5678, rock2: 0x353f5e },
+    sky: { ...DAY, top: 0x04081a, horizon: 0x24345e, warm: 0x3c4c7e, sunDir: [-0.45, 0.6, 0.65], sun: 0xa8c0ff, sunPower: 1.3, skyLight: 0x6a82c0, groundLight: 0x2a3452, ambient: 1, fog: [25, 180], exposure: 1, peaks: [0x121c3a, 0x24325a], peakSnow: 0.4, clouds: 0x303e68, cloudGlow: 0x0c1228 },
+  },
 ];
 
 /** Height, surface and features of one track. */

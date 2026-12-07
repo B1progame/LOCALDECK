@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maze Lab</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Maze Lab","type":"simulation","subject":"Informatik","topic":"Algorithmen","description":"Watch three maze algorithms carve a maze, then let breadth first search or A star find the way out and compare how many cells each one visits. You can also walk the maze yourself.","tags":["demo","algorithms","informatik","maze"],"controls":["mouse","touch","keyboard"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: radial-gradient(circle at 20% 0, #1c1a45, #07060f 70%); color: #e9e7ff; font: 14px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
+  body { display: flex; flex-direction: column; height: 100dvh; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; }
+  h1 { margin-right: auto; font-size: 19px; font-weight: 850; letter-spacing: .04em; color: #c4b5fd; }
+  select, button { height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #ffffff2b; background: #ffffff14; color: #fff; font: 600 13px system-ui; cursor: pointer; } option { background: #17142e; }
+  button.primary { border: 0; background: linear-gradient(90deg, #7c3aed, #db2777); }
+  label { display: flex; gap: 6px; align-items: center; color: #b8aef0; font-size: 12px; } input[type=range] { width: 90px; accent-color: #a78bfa; }
+  #stage { flex: 1; min-height: 0; display: grid; place-items: center; padding: 0 12px; } canvas { max-width: 100%; max-height: 100%; border-radius: 12px; background: #0a0818; box-shadow: 0 0 0 1px #ffffff1a, 0 0 50px #7c3aed33; touch-action: none; }
+  footer { display: flex; flex-wrap: wrap; gap: 18px; justify-content: center; padding: 10px; font-size: 13px; color: #b8aef0; } footer b { color: #fff; margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+</style>
+</head>
+<body>
+<header><h1>MAZE LAB</h1>
+<select id="gen" aria-label="Maze algorithm"><option value="dfs">Depth first (long corridors)</option><option value="prim">Randomized Prim (many branches)</option><option value="kruskal">Kruskal (even texture)</option></select>
+<select id="size" aria-label="Size"><option value="15">Small</option><option value="25" selected>Medium</option><option value="41">Large</option></select>
+<button id="build" class="primary" type="button">Build maze</button>
+<select id="solver" aria-label="Solver"><option value="bfs">Breadth first</option><option value="astar">A star</option><option value="dfs">Depth first</option></select>
+<button id="solve" type="button">Solve</button>
+<label>Speed <input id="speed" type="range" min="1" max="60" value="25"></label></header>
+<div id="stage"><canvas id="c" width="820" height="820" aria-label="Maze; arrow keys or swipe walk the ball"></canvas></div>
+<footer><span><span class="dot" style="background:#7c3aed"></span>Visited<b id="vis">0</b></span><span><span class="dot" style="background:#facc15"></span>Path length<b id="len">0</b></span><span>Cells<b id="cells">0</b></span><span id="msg"></span></footer>
+<script>
+(() => {
+'use strict';
+const cv = document.getElementById('c'), g = cv.getContext('2d'), $ = id => document.getElementById(id);
+let n = 25, cellsArr, walls, anim = null, runId = 0, player, visited = new Map(), path = [], frontier = [], start, goal, built = false;
+const idx = (x, y) => y * n + x, rnd = a => Math.floor(Math.random() * a);
+const DIRS = [[0, -1, 0, 2], [1, 0, 1, 3], [0, 1, 2, 0], [-1, 0, 3, 1]]; // dx, dy, wall bit, opposite
+function newGrid() { n = +$('size').value; walls = new Uint8Array(n * n).fill(15); visited = new Map(); path = []; frontier = []; start = 0; goal = idx(n - 1, n - 1); player = start; built = false; $('cells').textContent = n * n; $('vis').textContent = 0; $('len').textContent = 0; $('msg').textContent = ''; }
+function carve(a, dir) { const [dx, dy, b, o] = DIRS[dir]; const ax = a % n, ay = (a / n) | 0, bn = idx(ax + dx, ay + dy); walls[a] &= ~(1 << b); walls[bn] &= ~(1 << o); return bn; }
+function* genDfs() { const seen = new Uint8Array(n * n), st = [0]; seen[0] = 1; while (st.length) { const c = st[st.length - 1], x = c % n, y = (c / n) | 0, opts = []; DIRS.forEach(([dx, dy], d) => { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < n && ny < n && !seen[idx(nx, ny)]) opts.push(d); }); if (!opts.length) { st.pop(); } else { const nb = carve(c, opts[rnd(opts.length)]); seen[nb] = 1; st.push(nb); } frontier = [st[st.length - 1]]; yield; } }
+function* genPrim() { const seen = new Uint8Array(n * n), fr = []; const add = c => { seen[c] = 1; const x = c % n, y = (c / n) | 0; DIRS.forEach(([dx, dy], d) => { const nx = x + dx, ny = y + dy; if (nx >= 0 && ny >= 0 && nx < n && ny < n && !seen[idx(nx, ny)]) fr.push([c, d]); }); }; add(0); while (fr.length) { const k = rnd(fr.length), [c, d] = fr[k]; fr[k] = fr[fr.length - 1]; fr.pop(); const [dx, dy] = DIRS[d], nb = idx((c % n) + dx, ((c / n) | 0) + dy); if (seen[nb]) continue; carve(c, d); add(nb); frontier = [nb]; yield; } }
+function* genKruskal() { const p = Array.from({ length: n * n }, (_, i) => i), find = a => { while (p[a] !== a) a = p[a] = p[p[a]]; return a; }, edges = []; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { if (x < n - 1) edges.push([idx(x, y), 1]); if (y < n - 1) edges.push([idx(x, y), 2]); } edges.sort(() => Math.random() - .5); for (const [c, d] of edges) { const [dx, dy] = DIRS[d], nb = idx((c % n) + dx, ((c / n) | 0) + dy), a = find(c), b = find(nb); if (a === b) continue; p[a] = b; carve(c, d); frontier = [c, nb]; yield; } }
+function neighbours(c) { const out = [], x = c % n, y = (c / n) | 0; DIRS.forEach(([dx, dy, b]) => { if (!(walls[c] & (1 << b))) out.push(idx(x + dx, y + dy)); }); return out; }
+function* solve(kind) {
+  visited = new Map(); path = []; const h = c => Math.abs((c % n) - (goal % n)) + Math.abs(((c / n) | 0) - ((goal / n) | 0)), prev = new Map([[start, -1]]);
+  if (kind === 'dfs') { const st = [start]; while (st.length) { const c = st.pop(); if (visited.has(c)) continue; visited.set(c, 1); if (c === goal) break; for (const nb of neighbours(c)) if (!visited.has(nb)) { if (!prev.has(nb)) prev.set(nb, c); st.push(nb); } frontier = st.slice(-3); $('vis').textContent = visited.size; yield; } }
+  else if (kind === 'bfs') { const q = [start]; visited.set(start, 1); for (let i = 0; i < q.length; i++) { const c = q[i]; if (c === goal) break; for (const nb of neighbours(c)) if (!visited.has(nb)) { visited.set(nb, 1); prev.set(nb, c); q.push(nb); } frontier = q.slice(i, i + 4); $('vis').textContent = visited.size; yield; } }
+  else { const open = [[h(start), 0, start]], gs = new Map([[start, 0]]); while (open.length) { open.sort((a, b) => a[0] - b[0]); const [, gc, c] = open.shift(); if (visited.has(c)) continue; visited.set(c, 1); if (c === goal) break; for (const nb of neighbours(c)) { const ng = gc + 1; if (!gs.has(nb) || ng < gs.get(nb)) { gs.set(nb, ng); prev.set(nb, c); open.push([ng + h(nb), ng, nb]); } } frontier = open.slice(0, 3).map(o => o[2]); $('vis').textContent = visited.size; yield; } }
+  if (prev.has(goal)) { for (let c = goal; c !== -1; c = prev.get(c)) path.unshift(c); $('len').textContent = path.length; $('msg').textContent = `${kind === 'astar' ? 'A star' : kind === 'bfs' ? 'Breadth first' : 'Depth first'}: ${visited.size} cells visited, path ${path.length}.`; }
+  frontier = [];
+}
+function run(gen, done) { const id = ++runId; let acc = 0, last = performance.now(); function tick(now) { if (id !== runId) return; acc += (now - last) / 1000 * (+$('speed').value) * (n > 30 ? 6 : 3); last = now; let steps = Math.floor(acc); acc -= steps; if (+$('speed').value >= 55) steps = 1e9; while (steps-- > 0) { if (gen.next().done) { draw(); done && done(); return; } } draw(); requestAnimationFrame(tick); } requestAnimationFrame(tick); }
+function draw() {
+  const s = cv.width / n; g.fillStyle = '#0a0818'; g.fillRect(0, 0, cv.width, cv.height);
+  if (visited.size) { g.fillStyle = '#7c3aed66'; for (const c of visited.keys()) g.fillRect((c % n) * s, ((c / n) | 0) * s, s, s); }
+  g.fillStyle = '#f472b6'; for (const c of frontier) g.fillRect((c % n) * s, ((c / n) | 0) * s, s, s);
+  if (path.length) { g.strokeStyle = '#facc15'; g.lineWidth = Math.max(2, s * .3); g.lineJoin = 'round'; g.beginPath(); path.forEach((c, i) => { const x = (c % n + .5) * s, y = (((c / n) | 0) + .5) * s; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }
+  g.fillStyle = '#34d399'; g.fillRect(start * 0 + 2, 2, s - 4, s - 4); g.fillStyle = '#f87171'; g.fillRect((n - 1) * s + 2, (n - 1) * s + 2, s - 4, s - 4);
+  g.strokeStyle = '#d8d3ff'; g.lineWidth = Math.max(1.5, s * .08); g.lineCap = 'round'; g.beginPath();
+  for (let c = 0; c < n * n; c++) { const x = (c % n) * s, y = ((c / n) | 0) * s, w = walls[c]; if (w & 1) { g.moveTo(x, y); g.lineTo(x + s, y); } if (w & 2) { g.moveTo(x + s, y); g.lineTo(x + s, y + s); } if (w & 4) { g.moveTo(x, y + s); g.lineTo(x + s, y + s); } if (w & 8) { g.moveTo(x, y); g.lineTo(x, y + s); } } g.stroke();
+  if (built) { g.fillStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 10; g.beginPath(); g.arc((player % n + .5) * s, (((player / n) | 0) + .5) * s, s * .28, 0, 7); g.fill(); g.shadowBlur = 0; }
+}
+function build() { runId++; newGrid(); const kind = $('gen').value; run({ dfs: genDfs, prim: genPrim, kruskal: genKruskal }[kind](), () => { built = true; frontier = []; draw(); }); }
+function walk(d) { if (!built) return; const [dx, dy, b] = DIRS[d]; if (walls[player] & (1 << b)) return; player = idx((player % n) + dx, ((player / n) | 0) + dy); if (player === goal) $('msg').textContent = 'You made it out!'; draw(); }
+addEventListener('keydown', e => { const m = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 }[e.code]; if (m !== undefined) { e.preventDefault(); walk(m); } });
+let sw; cv.addEventListener('pointerdown', e => { sw = [e.clientX, e.clientY]; }); cv.addEventListener('pointerup', e => { if (!sw) return; const dx = e.clientX - sw[0], dy = e.clientY - sw[1]; sw = null; if (Math.hypot(dx, dy) < 20) return; walk(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0)); });
+$('build').onclick = build; $('size').onchange = build; $('gen').onchange = build;
+$('solve').onclick = () => { if (!built) return; visited = new Map(); path = []; $('len').textContent = 0; run(solve($('solver').value)); };
+function fit() { const s = Math.min(innerWidth - 24, innerHeight - 150); cv.style.width = cv.style.height = Math.max(240, s) + 'px'; } fit(); addEventListener('resize', fit);
+build(); window.__maze = { build, get built() { return built; } };
+})();
+</script>
+</body>
+</html>

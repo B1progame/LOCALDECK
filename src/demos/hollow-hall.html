@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Hollow Hall</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Hollow Hall","type":"game","genre":"horror","description":"First person horror in a dark house. Find three keys with your flashlight and reach the front door. Something hears every step you take, so sneak.","tags":["demo","horror","first-person","3d"],"controls":["keyboard","mouse","touch"],"preferredOrientation":"landscape"}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: #000; color: #d8cfc4; font: 15px/1.45 Georgia, 'Times New Roman', serif; overflow: hidden; touch-action: none; user-select: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; background: #000; }
+  .vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 40%, #000d 100%); }
+  .hud { position: fixed; left: 14px; top: 12px; font-size: 14px; letter-spacing: .08em; text-shadow: 0 0 6px #000; pointer-events: none; }
+  .hud b { color: #e3b55e; }
+  .meter { margin-top: 6px; width: 150px; height: 7px; border: 1px solid #6b5f52; }
+  .meter i { display: block; height: 100%; background: #b3412c; width: 0; transition: width .15s; }
+  .msg { position: fixed; left: 0; right: 0; bottom: 18%; text-align: center; font-size: 17px; font-style: italic; opacity: 0; transition: opacity .5s; text-shadow: 0 0 8px #000; pointer-events: none; }
+  .screen { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; background: #000d; padding: 20px; }
+  .screen[hidden] { display: none; }
+  .screen h1 { font-size: clamp(38px, 9vw, 84px); font-weight: 400; letter-spacing: .18em; color: #c9bba8; text-shadow: 0 0 30px #7a1f12; }
+  .screen p { max-width: 460px; margin: 14px auto 22px; opacity: .8; }
+  button { font: inherit; letter-spacing: .12em; text-transform: uppercase; color: #e9dfd2; background: transparent; border: 1px solid #8a7a66; padding: 12px 28px; cursor: pointer; min-height: 46px; }
+  button:hover, button:focus-visible { background: #8a7a6622; outline: none; }
+  #stick, #look { position: fixed; bottom: 0; top: 40%; display: none; }
+  #stick { left: 0; width: 45%; } #look { right: 0; width: 55%; }
+  .touch #stick, .touch #look { display: block; }
+  .tbtn { position: fixed; right: 14px; top: 12px; display: none; padding: 8px 14px; min-height: 40px; }
+  .touch .tbtn { display: block; }
+  .keys { font-size: 12px; opacity: .6; margin-top: 18px; }
+</style>
+</head>
+<body>
+<canvas id="view" width="400" height="240" aria-label="First person view of a dark house"></canvas>
+<div class="vignette"></div>
+<div class="hud"><div>KEYS <b id="keys">0 / 3</b></div><div class="meter" title="Noise"><i id="noise"></i></div></div>
+<button class="tbtn" id="lamp" type="button">Light</button>
+<div class="msg" id="msg"></div>
+<div id="stick"></div><div id="look"></div>
+<div class="screen" id="start"><div><h1>HOLLOW HALL</h1><p>You woke up in a house that is not yours. Three keys open the front door. The thing in the halls cannot see, but it hears everything.</p><button id="go" type="button">Enter</button><p class="keys">W A S D or arrows to move, hold Shift to run (loud), move the mouse to look, F for the flashlight. Touch: left side moves, right side looks.</p></div></div>
+<div class="screen" id="end" hidden><div><h1 id="endTitle"></h1><p id="endText"></p><button id="again" type="button">Again</button></div></div>
+<script>
+(() => {
+'use strict';
+const MAP = [
+'########################',
+'#..#.........#.........#',
+'#..#..####...#..#####..#',
+'#..#..#..#...#..#...#..#',
+'#.....#..#.......#..#..#',
+'####.##..####.####..#..#',
+'#..............#......##',
+'#.######.####..#.####..#',
+'#.#....#.#.....#.#....##',
+'#.#....#.#.#####.#.###.#',
+'#.#.####...#...#.#.#...#',
+'#.#......###.#.#...#.###',
+'#.######.....#.#####...#',
+'#......#.#####.......#.#',
+'######.#.#...#.#####.#.#',
+'#......#.#.#.#.#...#.#.#',
+'#.######.#.#.#.#.#.#.#.#',
+'#.#......#.#...#.#...#.#',
+'#.#.######.#####.#####.#',
+'#.#.#..........#.......#',
+'#...#.########.#.#####.#',
+'#.###.#......#.#.#...#.#',
+'#.....#.####...#...#...#',
+'########################'];
+const W = MAP[0].length, H = MAP.length;
+const wall = (x, y) => { const c = MAP[Math.floor(y)]?.[Math.floor(x)]; return c === undefined || c === '#'; };
+const cvs = document.getElementById('view'), g = cvs.getContext('2d');
+let VW = 400, VH = 240;
+function resize() { const r = innerWidth / innerHeight; VH = 230; VW = Math.max(300, Math.min(520, Math.round(VH * r))); cvs.width = VW; cvs.height = VH; }
+resize(); addEventListener('resize', resize);
+const touch = matchMedia('(pointer: coarse)').matches; if (touch) document.body.classList.add('touch');
+
+// sprites drawn once
+function paint(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); return c; }
+const keySprite = paint(64, 64, s => { s.fillStyle = '#e8b84a'; s.beginPath(); s.arc(32, 18, 11, 0, 7); s.fill(); s.fillStyle = '#1a1208'; s.beginPath(); s.arc(32, 18, 5, 0, 7); s.fill(); s.fillStyle = '#e8b84a'; s.fillRect(29, 28, 6, 26); s.fillRect(35, 44, 9, 5); s.fillRect(35, 36, 7, 4); });
+const doorSprite = paint(64, 64, s => { s.fillStyle = '#4d2e1b'; s.fillRect(8, 0, 48, 64); s.fillStyle = '#6a4228'; s.fillRect(12, 4, 40, 56); s.fillStyle = '#e8b84a'; s.beginPath(); s.arc(44, 34, 3, 0, 7); s.fill(); });
+const monster = paint(64, 96, s => {
+  s.fillStyle = '#07050a'; s.beginPath(); s.ellipse(32, 20, 11, 15, 0, 0, 7); s.fill();
+  s.fillRect(22, 30, 20, 40); s.beginPath(); s.moveTo(22, 34); s.lineTo(2, 80); s.lineTo(8, 82); s.lineTo(26, 48); s.fill(); s.beginPath(); s.moveTo(42, 34); s.lineTo(62, 80); s.lineTo(56, 82); s.lineTo(38, 48); s.fill();
+  s.fillRect(24, 68, 6, 28); s.fillRect(34, 68, 6, 28);
+  s.fillStyle = '#ff2a1f'; s.shadowColor = '#ff2a1f'; s.shadowBlur = 8; s.fillRect(26, 17, 4, 3); s.fillRect(35, 17, 4, 3);
+});
+
+const P = { x: 1.5, y: 1.5, a: 0.3, bob: 0, lamp: true };
+const keys = [[10.5, 1.5], [22.5, 10.5], [4.5, 21.5]].map(([x, y]) => ({ x, y, got: false }));
+const door = { x: 1.5, y: 22.5 };
+const M = { x: 20.5, y: 20.5, mode: 'wander', tx: 0, ty: 0, path: [], speed: 1.1, t: 0 };
+let state = 'menu', noise = 0, time = 0, collected = 0, flicker = 1, msgTimer = 0, scare = 0;
+const keyDown = new Set();
+addEventListener('keydown', e => { keyDown.add(e.code); if (e.code === 'KeyF') P.lamp = !P.lamp; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', e => keyDown.delete(e.code));
+document.getElementById('lamp').onclick = () => { P.lamp = !P.lamp; };
+cvs.addEventListener('click', () => { if (state === 'play' && !touch && cvs.requestPointerLock) cvs.requestPointerLock?.(); });
+addEventListener('mousemove', e => { if (state === 'play' && document.pointerLockElement) P.a += e.movementX * 0.0028; });
+let stick = null, lookId = null, lookX = 0;
+const mv = { x: 0, y: 0 };
+const stickEl = document.getElementById('stick'), lookEl = document.getElementById('look');
+stickEl.addEventListener('pointerdown', e => { stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; stickEl.setPointerCapture(e.pointerId); });
+stickEl.addEventListener('pointermove', e => { if (stick && stick.id === e.pointerId) { mv.x = Math.max(-1, Math.min(1, (e.clientX - stick.x) / 50)); mv.y = Math.max(-1, Math.min(1, (e.clientY - stick.y) / 50)); } });
+const stopStick = e => { if (stick && stick.id === e.pointerId) { stick = null; mv.x = mv.y = 0; } };
+stickEl.addEventListener('pointerup', stopStick); stickEl.addEventListener('pointercancel', stopStick);
+lookEl.addEventListener('pointerdown', e => { lookId = e.pointerId; lookX = e.clientX; lookEl.setPointerCapture(e.pointerId); });
+lookEl.addEventListener('pointermove', e => { if (lookId === e.pointerId) { P.a += (e.clientX - lookX) * 0.006; lookX = e.clientX; } });
+lookEl.addEventListener('pointerup', () => { lookId = null; }); lookEl.addEventListener('pointercancel', () => { lookId = null; });
+
+// sound: a drone, steps and a heartbeat made from oscillators
+let ac = null, drone = null, droneGain = null;
+function audio() {
+  if (ac) return; const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A();
+  droneGain = ac.createGain(); droneGain.gain.value = 0.05; droneGain.connect(ac.destination);
+  for (const f of [43, 64.5, 91]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160; o.connect(lp); lp.connect(droneGain); o.start(); }
+}
+function thump(f, v, d) { if (!ac) return; const o = ac.createOscillator(), gn = ac.createGain(); o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f * 0.4, ac.currentTime + d); gn.gain.setValueAtTime(v, ac.currentTime); gn.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); }
+let beat = 0;
+
+function say(t) { const m = document.getElementById('msg'); m.textContent = t; m.style.opacity = 1; msgTimer = 3.2; }
+
+// shortest way on the grid (breadth first)
+function route(sx, sy, tx, ty) {
+  const key = (x, y) => y * W + x, start = key(sx, sy), goal = key(tx, ty), prev = new Map([[start, -1]]), q = [start];
+  for (let i = 0; i < q.length; i++) { const c = q[i]; if (c === goal) break; const cx = c % W, cy = (c / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy, k = key(nx, ny); if (!wall(nx, ny) && !prev.has(k)) { prev.set(k, c); q.push(k); } } }
+  if (!prev.has(goal)) return []; const out = []; for (let c = goal; c !== start; c = prev.get(c)) out.push([c % W + 0.5, ((c / W) | 0) + 0.5]); return out.reverse();
+}
+const randomCell = () => { for (;;) { const x = 1 + Math.floor(Math.random() * (W - 2)), y = 1 + Math.floor(Math.random() * (H - 2)); if (!wall(x, y)) return [x, y]; } };
+
+function reset() {
+  Object.assign(P, { x: 1.5, y: 1.5, a: 0.3, lamp: true }); keys.forEach(k => k.got = false); collected = 0; Object.assign(M, { x: 20.5, y: 20.5, mode: 'wander', path: [], t: 0 }); noise = 0; time = 0; scare = 0;
+  document.getElementById('keys').textContent = '0 / 3';
+}
+document.getElementById('go').onclick = () => { audio(); ac?.resume?.(); reset(); state = 'play'; document.getElementById('start').hidden = true; say('Find three keys.'); };
+document.getElementById('again').onclick = () => { audio(); reset(); state = 'play'; document.getElementById('end').hidden = true; say('Find three keys.'); };
+function finish(won) {
+  state = 'over'; document.exitPointerLock?.(); document.getElementById('end').hidden = false;
+  document.getElementById('endTitle').textContent = won ? 'You got out' : 'It found you';
+  document.getElementById('endText').textContent = won ? `The cold night air. You escaped in ${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}.` : 'The hall goes quiet again. Try to be quieter next time.';
+}
+
+function update(dt) {
+  time += dt; msgTimer -= dt; if (msgTimer < 0) document.getElementById('msg').style.opacity = 0;
+  let f = (keyDown.has('KeyW') || keyDown.has('ArrowUp') ? 1 : 0) - (keyDown.has('KeyS') || keyDown.has('ArrowDown') ? 1 : 0) - mv.y;
+  let s = (keyDown.has('KeyD') ? 1 : 0) - (keyDown.has('KeyA') ? 1 : 0) + mv.x;
+  if (keyDown.has('ArrowLeft')) P.a -= 2.2 * dt; if (keyDown.has('ArrowRight')) P.a += 2.2 * dt;
+  const run = keyDown.has('ShiftLeft') || keyDown.has('ShiftRight') || Math.hypot(mv.x, mv.y) > 0.95;
+  const len = Math.hypot(f, s) || 1, sp = (run ? 3.1 : 1.7) * Math.min(1, len);
+  const dx = (Math.cos(P.a) * f - Math.sin(P.a) * s) / len * sp * dt, dy = (Math.sin(P.a) * f + Math.cos(P.a) * s) / len * sp * dt;
+  const r = 0.22; if (!wall(P.x + dx + Math.sign(dx) * r, P.y)) P.x += dx; if (!wall(P.x, P.y + dy + Math.sign(dy) * r)) P.y += dy;
+  const moving = Math.hypot(f, s) > 0.05; P.bob += moving ? dt * (run ? 11 : 7) : 0;
+  const target = !moving ? 0.04 : run ? 1 : 0.38; noise += (target - noise) * Math.min(1, dt * (target > noise ? 6 : 1.4));
+  document.getElementById('noise').style.width = Math.round(noise * 100) + '%';
+  flicker = P.lamp ? (Math.random() < 0.015 ? 0.45 : Math.min(1, flicker + dt * 6)) : 0;
+  for (const k of keys) if (!k.got && Math.hypot(k.x - P.x, k.y - P.y) < 0.6) { k.got = true; collected++; document.getElementById('keys').textContent = collected + ' / 3'; say(collected === 3 ? 'All keys. Get to the front door.' : 'A key. ' + (3 - collected) + ' left.'); thump(520, 0.2, 0.4); M.mode = 'hunt'; M.tx = P.x; M.ty = P.y; M.path = route(Math.floor(M.x), Math.floor(M.y), Math.floor(P.x), Math.floor(P.y)); }
+  if (collected === 3 && Math.hypot(door.x - P.x, door.y - P.y) < 0.8) return finish(true);
+  // the creature: it hears, and walks to where the loudest noise was
+  const d = Math.hypot(M.x - P.x, M.y - P.y);
+  const hearing = noise * 11;
+  if (d < hearing && Math.random() < dt * 3) { M.mode = 'hunt'; M.tx = P.x; M.ty = P.y; M.path = route(Math.floor(M.x), Math.floor(M.y), Math.floor(P.x), Math.floor(P.y)); }
+  const speed = M.mode === 'hunt' ? 1.35 + collected * 0.25 : 0.8;
+  if (!M.path.length) { const c = randomCell(); M.path = route(Math.floor(M.x), Math.floor(M.y), c[0], c[1]); if (M.mode === 'hunt') M.mode = 'wander'; }
+  if (M.path.length) { const [tx, ty] = M.path[0], ex = tx - M.x, ey = ty - M.y, el = Math.hypot(ex, ey); if (el < 0.08) M.path.shift(); else { M.x += ex / el * speed * dt; M.y += ey / el * speed * dt; } }
+  if (d < 0.55) return finish(false);
+  scare = Math.max(0, 1 - d / 7); if (droneGain) droneGain.gain.value = 0.04 + scare * 0.12;
+  beat -= dt; if (beat < 0 && scare > 0.2) { thump(70, 0.35 * scare + 0.1, 0.18); setTimeout(() => thump(60, 0.25 * scare, 0.16), 160); beat = 1.3 - scare * 0.8; }
+}
+
+const zbuf = new Float32Array(1024);
+function draw() {
+  const hz = VH / 2 + Math.sin(P.bob) * 1.5;
+  g.fillStyle = '#050407'; g.fillRect(0, 0, VW, VH);
+  const fov = Math.PI / 2.9, lampPower = flicker;
+  const light = (dist, col) => { const cone = Math.max(0, 1 - Math.abs(col / VW - 0.5) * 2.4); return Math.min(1, 0.09 + lampPower * (1.2 * cone + 0.25) / (1 + dist * dist * 0.28)); };
+  // floor and ceiling shading in bands
+  for (let y = 0; y < VH; y += 2) { const dy = Math.abs(y - hz) + 1, dist = (VH * 0.5) / dy * 1.0, v = Math.min(0.5, 0.03 + lampPower * 0.22 / (1 + dist * dist * 0.2)); const base = y < hz ? [34, 28, 36] : [52, 40, 30]; g.fillStyle = `rgb(${base[0] * v * 2 | 0},${base[1] * v * 2 | 0},${base[2] * v * 2 | 0})`; g.fillRect(0, y, VW, 2); }
+  for (let x = 0; x < VW; x++) {
+    const ra = P.a - fov / 2 + fov * x / VW, rx = Math.cos(ra), ry = Math.sin(ra);
+    let mx = Math.floor(P.x), my = Math.floor(P.y); const ddx = Math.abs(1 / (rx || 1e-9)), ddy = Math.abs(1 / (ry || 1e-9));
+    let sx = rx < 0 ? -1 : 1, sy = ry < 0 ? -1 : 1, sdx = (rx < 0 ? P.x - mx : mx + 1 - P.x) * ddx, sdy = (ry < 0 ? P.y - my : my + 1 - P.y) * ddy, side = 0;
+    for (let i = 0; i < 64; i++) { if (sdx < sdy) { sdx += ddx; mx += sx; side = 0; } else { sdy += ddy; my += sy; side = 1; } if (wall(mx, my)) break; }
+    let dist = side === 0 ? sdx - ddx : sdy - ddy; const hit = side === 0 ? P.y + dist * ry : P.x + dist * rx, u = hit - Math.floor(hit);
+    dist *= Math.cos(ra - P.a); zbuf[x] = dist;
+    const h = Math.min(VH * 3, VH / Math.max(dist, 0.05)), top = hz - h / 2;
+    const brick = (Math.floor(u * 6) + Math.floor((hz + 3) * 0)) % 2 === 0 ? 1 : 0.82, row = Math.floor(((u * 6) % 1) * 0) ;
+    const v = light(dist, x) * (side ? 0.78 : 1) * brick;
+    g.fillStyle = `rgb(${110 * v | 0},${86 * v | 0},${72 * v | 0})`; g.fillRect(x, top, 1, h);
+    g.fillStyle = `rgba(0,0,0,${0.35 * (1 - v)})`; g.fillRect(x, top + h * 0.5, 1, 1);
+  }
+  // sprites
+  const list = [{ x: door.x, y: door.y, img: doorSprite, w: 0.9, z: 0, solid: true }, ...keys.filter(k => !k.got).map(k => ({ x: k.x, y: k.y, img: keySprite, w: 0.5, z: 0.35 })), { x: M.x, y: M.y, img: monster, w: 0.8, h: 1.25, z: 0, creature: true }];
+  list.forEach(s => { s.d = Math.hypot(s.x - P.x, s.y - P.y); }); list.sort((a, b) => b.d - a.d);
+  for (const s of list) {
+    let ang = Math.atan2(s.y - P.y, s.x - P.x) - P.a; while (ang > Math.PI) ang -= 2 * Math.PI; while (ang < -Math.PI) ang += 2 * Math.PI;
+    if (Math.abs(ang) > fov) continue; const dist = s.d * Math.cos(ang); if (dist < 0.15) continue;
+    const hh = VH / dist * (s.h || 1) * (s.creature ? 1 : s.w), ww = VH / dist * s.w, cx = (0.5 + ang / fov) * VW, ty = hz - hh * (s.creature ? 0.6 : 0.5) + (s.z ? hh * 0.2 : 0) + (s.z ? Math.sin(time * 3) * 2 : 0);
+    const pulse = s.creature ? Math.min(1, 0.1 + lampPower * 0.8 / (1 + dist * dist * 0.15)) : s.img === keySprite ? 0.9 : light(dist, cx);
+    for (let c = Math.max(0, Math.floor(cx - ww / 2)); c < Math.min(VW, cx + ww / 2); c++) {
+      if (dist >= zbuf[c]) continue; const u = (c - (cx - ww / 2)) / ww; g.globalAlpha = Math.min(1, pulse + (s.creature && Math.abs(c / VW - 0.5) < 0.2 ? 0.15 * lampPower : 0)); g.drawImage(s.img, Math.floor(u * s.img.width), 0, 1, s.img.height, c, ty, 1, hh); g.globalAlpha = 1;
+    }
+  }
+  if (scare > 0.55) { g.fillStyle = `rgba(120,0,0,${(scare - 0.55) * 0.5})`; g.fillRect(0, 0, VW, VH); }
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (state === 'play') update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+window.__hollow = { P, M, keys, get state() { return state; } };
+})();
+</script>
+</body>
+</html>

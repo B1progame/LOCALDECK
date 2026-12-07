@@ -2056,3 +2056,21 @@ a.profile-row:hover .avatar { box-shadow: 0 0 0 2px var(--accent); }
 .runtime-rows { margin: 16px -20px -20px; border-top: 1px solid var(--line); }
 .runtime-rows .setting-row:last-child { border-bottom: 0; }
 @media (max-width: 640px) { .runtime-rows { margin: 14px -16px -16px; } .runtime-rows .setting-row { padding: 14px 16px; } }
+
+/* Demos tab */
+.demo-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.demo-filter { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 18px; }
+.demo-filter button { border: 1px solid var(--line, #d8dde6); background: transparent; color: inherit; border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13px; cursor: pointer; min-height: 36px; }
+.demo-filter button[aria-pressed="true"] { background: var(--accent, #3b6cf6); color: #fff; border-color: transparent; }
+.demo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+.demo-card { border: 1px solid var(--line, #d8dde6); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; background: var(--surface, transparent); }
+.demo-cover { position: relative; aspect-ratio: 16 / 9; background: #10131c; display: grid; place-items: center; color: #fff; }
+.demo-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.demo-kind { position: absolute; left: 10px; top: 10px; font-size: 11px; font-weight: 650; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; }
+.demo-card.horror .demo-kind { background: #8d1c1c; }
+.demo-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.demo-body h3 { margin: 0; font-size: 16px; }
+.demo-body p { margin: 0; font-size: 13px; opacity: .75; flex: 1; }
+.demo-buttons { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.demo-added { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; opacity: .7; }
+@media (max-width: 720px) { .demo-grid { grid-template-columns: 1fr; gap: 14px; } .demo-actions .button { flex: 1; } }

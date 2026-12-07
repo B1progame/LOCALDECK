@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pendulum Lab</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Pendulum Lab","type":"simulation","subject":"Physik","topic":"Mechanik","description":"Pendulum, chaotic double pendulum and an AI that swings both upright and balances them. Push them, take over the cart yourself, pick a planet.","tags":["demo","physics","mechanics","control","ai"],"controls":["mouse","touch","keyboard"]}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Pendulum Lab","type":"simulation","subject":"Physik","topic":"Mechanik","description":"Pendulum, chaotic double and triple pendulums, a rainbow fan of twenty-four chaos twins, a pendulum wave and an AI that swings pendulums upright and balances them. Push them, take over the cart yourself, pick a planet.","tags":["demo","physics","mechanics","control","ai"],"controls":["mouse","touch","keyboard"]}</script>
 <style>
   * { box-sizing: border-box; margin: 0; }
   body { height: 100vh; height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) 320px; background: #070b16; color: #e2e8f0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
@@ -307,6 +307,9 @@ const MODES = {
   free: { name: t('Pendel', 'Pendulum'), links: 1, about: t('Zieh die Masse zur Seite und lass los. Für kleine Winkel gilt T ≈ 2π·√(L/g).', 'Pull the bob aside and let go. For small angles T ≈ 2π·√(L/g).') },
   chaos: { name: t('Chaos', 'Chaos'), links: 2, about: t('Zwei Doppelpendel starten fast gleich: der Unterschied ist ein Tausendstel Grad. Schau, wann sie sich trennen.', 'Two double pendulums start almost alike, a thousandth of a degree apart. Watch when they part.') },
   ai1: { name: t('KI richtet auf', 'AI stands it up'), links: 1, cart: true, about: t('Die KI darf nur den Wagen bewegen. Sie plant den Schwung, richtet das Pendel auf und hält es. Stoß es mit der Maus oder dem Finger um.', 'The AI may only move the cart. It plans the swing, stands the pendulum up and holds it. Knock it over with mouse or finger.') },
+  triple: { name: t('Dreifach', 'Triple'), links: 3, custom: true, about: t('Drei Gelenke, drei Massen: noch chaotischer als das Doppelpendel. Die Spur zeigt das Tempo der letzten Masse.', 'Three joints, three masses: even more chaotic than the double pendulum. The trail shows how fast the last mass moves.') },
+  fan: { name: t('Chaos-Fächer', 'Chaos fan'), links: 2, custom: true, about: t('Vierundzwanzig Doppelpendel starten mit einem Zehntausendstel Grad Unterschied. Erst gehen sie gleich, dann zerfällt der Regenbogen.', 'Twenty-four double pendulums start a ten-thousandth of a degree apart. At first they move as one, then the rainbow falls apart.') },
+  wave: { name: t('Pendelwelle', 'Pendulum wave'), links: 1, custom: true, about: t('Fünfzehn Pendel, jedes etwas kürzer. Nach einer Minute sind sie wieder im Gleichschritt. Dazwischen entstehen Wellen und Muster.', 'Fifteen pendulums, each a little shorter. After one minute they line up again. In between they draw waves and patterns.') },
   ai2: { name: t('KI doppelt', 'AI double'), links: 2, cart: true, about: t('Dasselbe mit zwei Gelenken. Das ist deutlich schwerer: Die KI rechnet den ganzen Bewegungsablauf vorher aus.', 'The same with two joints. Much harder: the AI computes the whole movement in advance.') },
 };
 let mode = 'ai1', s, twin, brain = null, force = 0, ai = true, trail = [], trail2 = [], past = [], drag = null, owed = 0, clock = 0;
@@ -332,12 +335,13 @@ for (const id of ['L', 'g', 'd']) $(id).addEventListener('input', changed);
 
 function start() {
   const m = MODES[mode];
-  s = Core.hanging({ links: m.links });
+  s = Core.hanging({ links: Math.min(2, m.links) });
   if (mode === 'free') s[2] = Math.PI / 4;
   if (mode === 'chaos') { s[2] = Math.PI * (0.6 + Math.random() * 0.3); s[4] = Math.PI * (0.6 + Math.random() * 0.4); }
   twin = mode === 'chaos' ? s.slice() : null;
   if (twin) twin[4] += 0.001 * Math.PI / 180;
   trail = []; trail2 = []; past = []; clock = 0; standing = 0; parted = null; force = 0;
+  Extra.reset();
 }
 function choose(id) {
   mode = id;
@@ -362,7 +366,8 @@ function buttons() {
 $('actions').onclick = e => {
   const a = e.target.dataset.a;
   if (a === 'again') start();
-  if (a === 'push') { s[3] += (Math.random() < 0.5 ? -1 : 1) * (MODES[mode].cart ? 1.4 : 2.5); }
+  if (a === 'push' && MODES[mode].custom) Extra.nudge();
+  else if (a === 'push') { s[3] += (Math.random() < 0.5 ? -1 : 1) * (MODES[mode].cart ? 1.4 : 2.5); }
   if (a === 'kick') { s[3] += (Math.random() < 0.5 ? -1 : 1) * 6; if (MODES[mode].links === 2) s[5] += (Math.random() - 0.5) * 6; }
   if (a === 'ai') {
     ai = !ai;
@@ -371,6 +376,117 @@ $('actions').onclick = e => {
     buttons();
   }
 };
+
+
+// ---------- the three extra displays: triple pendulum, chaos fan, pendulum wave ----------
+const Extra = (() => {
+  const N3 = 3;
+  let th = [], om = [], fan = [], hist = [], waveTime = 0;
+  const hue = i => `hsl(${(i * 15) % 360},90%,62%)`;
+  /** n equal masses on n equal rods: the full coupled equations, solved with Gauss elimination. */
+  function accel(th, om, g, l, d) {
+    const n = th.length, A = Array.from({ length: n }, () => Array(n + 1).fill(0));
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        const w = n - Math.max(i, j);
+        A[i][j] = w * l * l * Math.cos(th[i] - th[j]);
+        A[i][n] -= w * l * l * Math.sin(th[i] - th[j]) * om[j] * om[j];
+      }
+      A[i][n] -= (n - i) * g * l * Math.sin(th[i]) + d * om[i] * l * l;
+    }
+    for (let i = 0; i < n; i++) {
+      let piv = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[piv][i])) piv = r;
+      [A[i], A[piv]] = [A[piv], A[i]];
+      for (let r = i + 1; r < n; r++) { const f = A[r][i] / A[i][i]; for (let k = i; k <= n; k++) A[r][k] -= f * A[i][k]; }
+    }
+    const out = Array(n).fill(0);
+    for (let i = n - 1; i >= 0; i--) { let sum = A[i][n]; for (let k = i + 1; k < n; k++) sum -= A[i][k] * out[k]; out[i] = sum / A[i][i]; }
+    return out;
+  }
+  function rk4(th, om, g, l, d, h) {
+    const n = th.length, f = (a, b) => [b, accel(a, b, g, l, d)];
+    const add = (a, b, k) => a.map((v, i) => v + b[i] * k);
+    const [k1a, k1b] = f(th, om), [k2a, k2b] = f(add(th, k1a, h / 2), add(om, k1b, h / 2)), [k3a, k3b] = f(add(th, k2a, h / 2), add(om, k2b, h / 2)), [k4a, k4b] = f(add(th, k3a, h), add(om, k3b, h));
+    return [th.map((v, i) => v + h / 6 * (k1a[i] + 2 * k2a[i] + 2 * k3a[i] + k4a[i])), om.map((v, i) => v + h / 6 * (k1b[i] + 2 * k2b[i] + 2 * k3b[i] + k4b[i]))];
+  }
+  function reset() {
+    hist = []; waveTime = 0;
+    th = [2.1, 2.4, 2.7]; om = [0, 0, 0];
+    fan = Array.from({ length: 24 }, (_, i) => { const st = Core.hanging({ links: 2 }); st[2] = 2.2; st[4] = 2.6 + i * 1.7e-6; return { st, trail: [] }; });
+  }
+  function nudge() { om = om.map(v => v + (Math.random() - .5) * 8); for (const f of fan) f.st[5] += (Math.random() - .5) * 0.0001; }
+  function step(p) {
+    if (mode === 'triple') { [th, om] = rk4(th, om, p.g, p.L / N3, p.d * .3, H); }
+    else if (mode === 'fan') { for (const f of fan) f.st = Core.step(f.st, 0, { ...p, links: 2, d: Math.min(p.d, .02) }, H); }
+  }
+  function waveLength(i, p) { const T = 60 / (20 + i); return p.g * (T / (2 * Math.PI)) ** 2; }
+  function draw() {
+    const w = c.width, h = c.height, dpr = devicePixelRatio, p = P();
+    x.clearRect(0, 0, w, h);
+    x.strokeStyle = '#ffffff0b'; x.lineWidth = 1; const cell = Math.min(w, h) / 10;
+    for (let i = 0; i < w; i += cell) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.stroke(); }
+    for (let j = 0; j < h; j += cell) { x.beginPath(); x.moveTo(0, j); x.lineTo(w, j); x.stroke(); }
+    if (mode === 'wave') return drawWave(w, h, dpr, p);
+    const ox = w / 2, oy = h * (mode === 'triple' ? .42 : .44), scale = Math.min(w, h * 0.9) / (2.25 * p.L);
+    x.globalCompositeOperation = 'lighter';
+    if (mode === 'triple') {
+      const l = p.L / N3 * scale, pts = [[ox, oy]];
+      th.forEach((a, i) => pts.push([pts[i][0] + Math.sin(a) * l, pts[i][1] + Math.cos(a) * l]));
+      const tip = pts[3], speed = Math.hypot(om[2], om[1] * .6);
+      hist.push([tip[0], tip[1], speed]); if (hist.length > 420) hist.shift();
+      x.lineCap = 'round';
+      for (let i = 1; i < hist.length; i++) { const k = i / hist.length; x.strokeStyle = `hsla(${200 + Math.min(160, hist[i][2] * 12)},95%,${50 + k * 18}%,${k * k})`; x.lineWidth = (.6 + k * 4) * dpr; x.beginPath(); x.moveTo(hist[i - 1][0], hist[i - 1][1]); x.lineTo(hist[i][0], hist[i][1]); x.stroke(); }
+      x.globalCompositeOperation = 'source-over';
+      x.strokeStyle = '#e2e8f0'; x.lineWidth = 4 * dpr; x.lineJoin = 'round'; x.beginPath(); pts.forEach((q, i) => i ? x.lineTo(...q) : x.moveTo(...q)); x.stroke();
+      ball(ox, oy, 6 * dpr, '#e2e8f0', '#64748b');
+      const cols = [['#fbcfe8', '#db2777'], ['#fde68a', '#d97706'], ['#a5f3fc', '#0891b2']];
+      for (let i = 1; i < 4; i++) ball(pts[i][0], pts[i][1], (i === 3 ? 17 : 12) * dpr, ...cols[i - 1]);
+      const l3 = p.L / N3, ke = 0, pe = p.g * l3 * (3 * (1 - Math.cos(th[0])) + 2 * (1 - Math.cos(th[1])) + (1 - Math.cos(th[2])));
+      const v3 = Math.hypot(...[0, 1, 2].map(k => om[k])) * l3; const kin = .5 * v3 * v3, tot = kin + pe || 1;
+      $('ke').style.width = `${kin / tot * 100}%`; $('pe').style.width = `${pe / tot * 100}%`;
+      $('ang').textContent = `${(wrap(th[0]) * 180 / Math.PI).toFixed(1)}°`; $('spd').textContent = `${(Math.abs(om[2]) * l3).toFixed(2)} m/s`;
+      $('extraName').textContent = t('Zeit', 'Time'); $('extra').textContent = `${clock.toFixed(1)} s`;
+    } else {
+      const l = p.L / 2 * scale; let maxGap = 0;
+      fan.forEach((f, i) => {
+        const a = f.st[2], b = f.st[4], x1 = ox + Math.sin(a) * l, y1 = oy + Math.cos(a) * l, x2 = x1 + Math.sin(b) * l, y2 = y1 + Math.cos(b) * l;
+        f.trail.push([x2, y2]); if (f.trail.length > 70) f.trail.shift();
+        x.strokeStyle = `hsla(${i * 15},90%,60%,.16)`; x.lineWidth = 2 * dpr; x.beginPath(); x.moveTo(ox, oy); x.lineTo(x1, y1); x.lineTo(x2, y2); x.stroke();
+        for (let k = 1; k < f.trail.length; k++) { x.strokeStyle = `hsla(${i * 15},95%,62%,${k / f.trail.length * .5})`; x.lineWidth = 2 * dpr; x.beginPath(); x.moveTo(...f.trail[k - 1]); x.lineTo(...f.trail[k]); x.stroke(); }
+        x.fillStyle = hue(i); x.shadowColor = hue(i); x.shadowBlur = 14 * dpr; x.beginPath(); x.arc(x2, y2, 7 * dpr, 0, 7); x.fill(); x.shadowBlur = 0;
+        maxGap = Math.max(maxGap, Math.abs(wrap(f.st[4] - fan[0].st[4])));
+      });
+      x.globalCompositeOperation = 'source-over'; ball(ox, oy, 6 * dpr, '#e2e8f0', '#64748b');
+      $('ang').textContent = `${(wrap(fan[0].st[2]) * 180 / Math.PI).toFixed(1)}°`; $('spd').textContent = '-';
+      $('extraName').textContent = t('Größter Abstand', 'Widest gap'); $('extra').textContent = `${(maxGap * 180 / Math.PI).toFixed(3)}°`;
+      $('ke').style.width = '0%'; $('pe').style.width = '0%';
+    }
+    x.globalCompositeOperation = 'source-over';
+    graphDraw();
+    $('Lv').textContent = `${p.L.toFixed(2)} m`; $('gv').textContent = `${p.g.toFixed(1)} m/s²`; $('dv').textContent = p.d.toFixed(2); $('per').textContent = `${(2 * Math.PI * Math.sqrt(p.L / p.g)).toFixed(2)} s`;
+  }
+  function drawWave(w, h, dpr, p) {
+    const n = 15, top = h * .16, gap = w * .8 / (n - 1), x0 = w * .1, maxL = Math.min(h * .62, w * .5), scale = maxL / waveLength(0, p) * 1;
+    x.fillStyle = '#64748b'; x.fillRect(x0 - 20 * dpr, top - 5 * dpr, w * .8 + 40 * dpr, 7 * dpr);
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const L = waveLength(i, p), a = .6 * Math.cos(Math.sqrt(p.g / L) * clock), bx = x0 + i * gap, px = bx + Math.sin(a) * L * scale, py = top + Math.cos(a) * L * scale;
+      pts.push([px, py]); x.strokeStyle = '#ffffff44'; x.lineWidth = 1.5 * dpr; x.beginPath(); x.moveTo(bx, top); x.lineTo(px, py); x.stroke();
+      x.fillStyle = hue(i * 1.6); x.shadowColor = hue(i * 1.6); x.shadowBlur = 16 * dpr; x.beginPath(); x.arc(px, py, 11 * dpr, 0, 7); x.fill(); x.shadowBlur = 0;
+    }
+    x.strokeStyle = '#ffffff30'; x.lineWidth = 2 * dpr; x.beginPath(); pts.forEach((q, i) => i ? x.lineTo(...q) : x.moveTo(...q)); x.stroke();
+    $('ang').textContent = '-'; $('spd').textContent = '-'; $('extraName').textContent = t('Zeit im Zyklus', 'Time in the cycle'); $('extra').textContent = `${(clock % 60).toFixed(1)} / 60 s`;
+    $('ke').style.width = '0%'; $('pe').style.width = '0%'; graph.clearRect(0, 0, 560, 240);
+    $('Lv').textContent = `${p.L.toFixed(2)} m`; $('gv').textContent = `${p.g.toFixed(1)} m/s²`; $('dv').textContent = p.d.toFixed(2); $('per').textContent = '-';
+  }
+  function graphDraw() {
+    graph.clearRect(0, 0, 560, 240); graph.strokeStyle = '#ffffff1c'; graph.lineWidth = 2; graph.beginPath(); graph.moveTo(0, 120); graph.lineTo(560, 120); graph.stroke();
+    past.push([mode === 'triple' ? wrap(th[2]) : wrap(fan[0].st[4]), 0]); if (past.length > 280) past.shift();
+    graph.strokeStyle = '#22d3ee'; graph.lineWidth = 3; graph.beginPath(); past.forEach(([q], i) => { const py = 120 - q / Math.PI * 112; if (i && Math.abs(q - past[i - 1][0]) < 3) graph.lineTo(i * 2, py); else graph.moveTo(i * 2, py); }); graph.stroke();
+    graph.fillStyle = '#94a3b8'; graph.font = '600 20px system-ui'; graph.fillText(t('Winkel der letzten Masse', 'Angle of the last mass'), 12, 26);
+  }
+  return { reset, step, draw, nudge };
+})();
 
 // ---------- drawing the world: metres to pixels ----------
 function view() {
@@ -395,6 +511,7 @@ new ResizeObserver(resize).observe(c);
 
 const local = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * devicePixelRatio, (e.clientY - r.top) * devicePixelRatio]; };
 c.addEventListener('pointerdown', e => {
+  if (MODES[mode].custom) return;
   const [px, py] = local(e), list = points(s, view());
   let best = 1;
   for (let i = 2; i < list.length; i++) if (Math.hypot(px - list[i][0], py - list[i][1]) < Math.hypot(px - list[best][0], py - list[best][1])) best = i;
@@ -429,6 +546,7 @@ function pull() {
 
 function simulate() {
   const p = P(), m = MODES[mode];
+  if (m.custom) { Extra.step(p); clock += H; return; }
   pull();
   let u = 0;
   if (m.cart) {
@@ -447,7 +565,7 @@ function simulate() {
   clock += H;
 }
 
-const upright = () => MODES[mode].cart && [2, 4].slice(0, MODES[mode].links).every(i => Math.abs(wrap(s[i] - Math.PI)) < 0.3);
+const upright = () => MODES[mode].cart && !MODES[mode].custom && [2, 4].slice(0, MODES[mode].links).every(i => Math.abs(wrap(s[i] - Math.PI)) < 0.3);
 
 const STATUS = {
   think: [t('KI plant den Schwung', 'AI is planning the swing'), '#fbbf24'], calm: [t('KI beruhigt das Pendel', 'AI is calming the pendulum'), '#a78bfa'],
@@ -471,6 +589,7 @@ function ribbon(list, color) {
 }
 
 function draw() {
+  if (MODES[mode].custom) return Extra.draw();
   const m = MODES[mode], p = P(), v = view(), w = c.width, h = c.height, dpr = devicePixelRatio;
   x.clearRect(0, 0, w, h);
   x.strokeStyle = '#ffffff0b'; x.lineWidth = 1;
@@ -567,7 +686,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (brain && ai) brain.think(8);
+  if (brain && ai && !MODES[mode].custom) brain.think(8);
   owed += dt;
   for (; owed >= H; owed -= H) simulate();
   if (upright()) { standing += dt; if (!ai) record = Math.max(record, standing); } else standing = 0;

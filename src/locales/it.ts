@@ -1288,6 +1288,18 @@ const messages: Record<string, string> = {
   "The page appears to use network requests. Local files work. For other websites, allow the internet for this project in its details.": "La pagina sembra fare richieste di rete. I file locali funzionano. Per altri siti, consenti internet nei dettagli.",
   "The page uses IndexedDB, which is not available in the isolated player. localStorage and cookies work and are kept on this device.": "La pagina usa IndexedDB, non disponibile nel player isolato. localStorage e i cookie funzionano e restano sul dispositivo.",
   "The page saves data with localStorage or cookies. LocalDeck keeps it on this device, separately for this project.": "La pagina salva dati con localStorage o cookie. LocalDeck li conserva su questo dispositivo, separati per questo progetto.",
+  "Demos": "Demo",
+  "Horror": "Horror",
+  "Physics": "Fisica",
+  "Music": "Musica",
+  "Category": "Categoria",
+  "Try the examples. Add the ones you like to your library and remove them again any time. Your own projects are never touched.": "Prova gli esempi. Aggiungi quelli che ti piacciono alla libreria e rimuovili quando vuoi. I tuoi progetti non vengono mai toccati.",
+  "Add all": "Aggiungi tutto",
+  "Remove all": "Rimuovi tutto",
+  "In your library": "Nella tua libreria",
+  "Added to your library.": "Aggiunto alla libreria.",
+  "Removed. Your own projects were not touched.": "Rimosso. I tuoi progetti non sono stati toccati.",
+  "Over 20 working examples. Add or remove each one in the Demos tab.": "Oltre 20 esempi funzionanti. Aggiungi o rimuovi ciascuno nella scheda Demo.",
 };
 
 export default messages;
