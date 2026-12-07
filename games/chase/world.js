@@ -4,7 +4,8 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { Water } from 'three/examples/jsm/objects/Water.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, smooth, noise, random } from '../shared/util.js';
-import { BOUNDS, CELL, COLS, ROWS, GRID, EDGES, NODES, PADS, RAMPS, HEISTS, HIDEOUT, heightAt, insideness, nearRoad, inPad, layout } from './map.js';
+import { BOUNDS, CELL, COLS, ROWS, GRID, EDGES, NODES, NX, NZ, PADS, RAMPS, HEISTS, HIDEOUT, heightAt, insideness, nearRoad, inPad, layout, district } from './map.js';
+import { SIGNALS, light } from './traffic.js';
 import { makeTextures } from './textures.js';
 import { parkedParts } from './car.js';
 
@@ -63,7 +64,8 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
   const sky = new Sky();
   sky.scale.setScalar(9000);
   const uniforms = sky.material.uniforms;
-  uniforms.turbidity.value = 7; uniforms.rayleigh.value = 2.2; uniforms.mieCoefficient.value = 0.006; uniforms.mieDirectionalG.value = 0.86;
+  // little haze around the sun: looking into it must not wash the picture out
+  uniforms.turbidity.value = 3.2; uniforms.rayleigh.value = 1.8; uniforms.mieCoefficient.value = 0.0022; uniforms.mieDirectionalG.value = 0.72;
   uniforms.sunPosition.value.copy(sunDir);
   // the disc itself is thousands of times brighter than anything else and would flood the picture through the glow
   if (uniforms.showSunDisc) uniforms.showSunDisc.value = 0;
@@ -81,7 +83,8 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
     scene.environmentIntensity = 0.85;
   }
   scene.fog = new THREE.FogExp2(0x97a6bd, 0.00085);
-  scene.add(new THREE.HemisphereLight(0x9fbcff, 0x4a3a2c, 0.75));
+  const ambient = new THREE.HemisphereLight(0x9fbcff, 0x4a3a2c, 0.75);
+  scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xffc58a, 2.5);
   sun.castShadow = true;
   const shadowSize = phone ? 1024 : 2048;
@@ -98,7 +101,7 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
     water = new THREE.Mesh(seaGeometry, standard({ color: 0x14384a, roughness: 0.12, metalness: 0.55, normalMap: wave, normalScale: new THREE.Vector2(0.55, 0.55) }));
     water.userData.wave = wave;
   } else {
-    water = new Water(seaGeometry, { textureWidth: 512, textureHeight: 512, waterNormals: T.water, sunDirection: sunDir.clone(), sunColor: 0xffb877, waterColor: 0x0d4152, distortionScale: 2.6, fog: true });
+    water = new Water(seaGeometry, { textureWidth: 512, textureHeight: 512, waterNormals: T.water, sunDirection: sunDir.clone(), sunColor: 0x7a5a3c, waterColor: 0x0d4152, distortionScale: 2.6, fog: true });
     water.material.uniforms.size.value = 2.4;
   }
   water.rotation.x = -Math.PI / 2;
@@ -107,7 +110,7 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
   // ---------- terrain ----------
   {
     const positions = new Float32Array(COLS * ROWS * 3), colors = new Float32Array(COLS * ROWS * 3), uvs = new Float32Array(COLS * ROWS * 2);
-    const grassA = new THREE.Color(0x56703a), grassB = new THREE.Color(0x8a8747), sand = new THREE.Color(0xd9bd8a), rock = new THREE.Color(0x7d746a), wet = new THREE.Color(0x6a5f4a), dirt = new THREE.Color(0x7a6348), c = new THREE.Color();
+    const grassA = new THREE.Color(0x56703a), grassB = new THREE.Color(0x8a8747), sand = new THREE.Color(0xd9bd8a), rock = new THREE.Color(0x7d746a), wet = new THREE.Color(0x6a5f4a), dirt = new THREE.Color(0x7a6348), sandy = new THREE.Color(0xc2a06a), city = new THREE.Color(0x565a63), c = new THREE.Color();
     for (let r = 0; r < ROWS; r++) for (let k = 0; k < COLS; k++) {
       const i = r * COLS + k, x = BOUNDS.x0 + k * CELL, z = BOUNDS.z0 + r * CELL, y = GRID[i];
       positions.set([x, y, z], i * 3); uvs.set([x / 9, z / 9], i * 2);
@@ -116,7 +119,11 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
       c.copy(grassA).lerp(grassB, clamp(noise(x * 0.02, z * 0.02) * 0.9 + 0.5));
       c.lerp(dirt, clamp(noise(x * 0.05 + 9, z * 0.05) * 1.6 - 0.5) * 0.6);
       c.lerp(rock, smooth(0.45, 0.85, slope) + smooth(24, 34, y) * 0.35);
-      const beach = z < -270 ? 46 : 26;
+      const area = district(x, z);
+      if (area === 'sunset') c.lerp(sandy, 0.55 + noise(x * 0.015, z * 0.015) * 0.35);
+      // the city floor: paving between the towers
+      if (area === 'neon') c.lerp(city, smooth(60, 20, Math.max(Math.abs(x - 1140) - 250, Math.abs(z) - 250)));
+      const beach = z < -270 || z > 960 ? 46 : 26;
       c.lerp(sand, smooth(beach + 8, beach - 6, d + noise(x * 0.06, z * 0.06) * 7));
       c.lerp(wet, smooth(0.55, -0.3, y));
       colors.set([c.r, c.g, c.b], i * 3);
@@ -133,7 +140,7 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
     whole.setIndex(new THREE.BufferAttribute(index, 1));
     whole.computeVertexNormals();
     const normals = whole.attributes.normal.array;
-    const material = standard({ vertexColors: true, map: T.grass, normalMap: T.grassNormal, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.96, color: new THREE.Color(1.55, 1.55, 1.55) });
+    const material = standard({ vertexColors: true, map: T.grass, normalMap: T.grassNormal, normalScale: new THREE.Vector2(0.22, 0.22), roughness: 1, envMapIntensity: 0.55, color: new THREE.Color(1.55, 1.55, 1.55) });
     // in squares of 40 cells, so that only what is in view gets drawn
     const N = 40;
     for (let r0 = 0; r0 < ROWS - 1; r0 += N) for (let c0 = 0; c0 < COLS - 1; c0 += N) {
@@ -184,8 +191,10 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
     flat.translate(-mid[0], 0, -mid[1]);
     batch.add(material, flat, mid[0], 0, mid[1], 0, { cast: false });
   }
-  const townEdge = e => /^[gs]/.test(e.a.name) && /^[gs]/.test(e.b.name);
+  const townEdge = e => /^[gsnt]/.test(e.a.name) && /^[gsnt]/.test(e.b.name);
+  const track = standard({ map: T.concrete, normalMap: T.grain, color: 0x9c7a4e, roughness: 1, polygonOffset: true, polygonOffsetFactor: -0.8, polygonOffsetUnits: -1.5 });
   for (const edge of EDGES) {
+    if (edge.dirt) { strip(track, edge.points, -edge.width / 2, edge.width / 2, 0.06, false, 5); continue; }
     strip(edge.width >= 15 ? road4 : road2, edge.points, -edge.width / 2, edge.width / 2, 0.07, true, 16);
     if (townEdge(edge)) {
       const trimmed = edge.points.filter(([x, z]) => Math.hypot(x - edge.a.x, z - edge.a.z) > 13 && Math.hypot(x - edge.b.x, z - edge.b.z) > 13);
@@ -212,7 +221,8 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
   for (const node of NODES) {
     const width = Math.max(...node.links.map(l => l.edge.width));
     if (node.links.length < 2) continue;
-    const grid = node.name.startsWith('g');
+    if (node.links.every(l => l.edge.dirt)) continue;
+    const grid = node.signal;
     if (grid) patch(plain, node.x, node.z, width + 0.4, width + 0.4, 0.095, 6);
     else {
       const g = new THREE.CircleGeometry(width / 2 + 0.6, 28).rotateX(-Math.PI / 2), p = g.attributes.position, uv = g.attributes.uv;
@@ -232,6 +242,8 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
   const slab = standard({ map: T.concrete, normalMap: T.concreteNormal, roughness: 0.86, color: 0xd6d2ca, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -1 });
   // the pavement between the downtown streets
   for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) patch(slab, -60 + i * 120, -100 + j * 120, 103, 103, 0.04, 6);
+  const paving = standard({ map: T.concrete, normalMap: T.concreteNormal, roughness: 0.55, metalness: 0.15, color: 0x6c7080, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -1 });
+  for (let i = 0; i < NX.length - 1; i++) for (let j = 0; j < NZ.length - 1; j++) patch(paving, NX[i] + 60, NZ[j] + 60, 103, 103, 0.04, 6);
   for (const [name, x, z, w, d, kind] of PADS) {
     patch(kind === 'forecourt' || kind === 'gas' ? slab : lot, x, z, w, d, 0.065, 6);
     if (kind === 'parking') {
@@ -255,7 +267,8 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
   const dark = standard({ color: 0x23262b, roughness: 0.6, metalness: 0.4 });
   const steel = standard({ color: 0xa9b0b8, roughness: 0.35, metalness: 0.85 });
   const gold = standard({ color: 0xd8ae55, roughness: 0.25, metalness: 0.9 });
-  const house = [0xffffff, 0xf2d7b0, 0xbfd4de, 0xe2b6a0].map(color => standard({ map: T.house, emissiveMap: T.houseLight, emissive: 0xffffff, emissiveIntensity: 1.2, color, roughness: 0.9 }));
+  const house = [0xf3efe6, 0xe9c99b, 0xb9cbd2, 0xd9a58c].map(color => standard({ map: T.plaster, color, roughness: 0.92 }));
+  const glassLit = standard({ color: 0x2a2016, emissive: 0xffb866, emissiveIntensity: 0.85, roughness: 0.15 });
   const roofs = [0xffffff, 0x9fb0c4, 0xc9c0b0, 0xffd9c0].map(color => standard({ map: T.roof, normalMap: T.roofNormal, color, roughness: 0.85 }));
   const stucco = standard({ map: T.plaster, color: 0xf4eee2, roughness: 0.9 });
   const wood = standard({ map: T.wood, roughness: 0.85 });
@@ -265,16 +278,51 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
   const neonPink = glow(0xff3d8a), neonBlue = glow(0x35c9ff), warm = glow(0xffc47a, 1.05);
   const pane = standard({ color: 0x1b2a3a, roughness: 0.08, metalness: 0.85 });
   const signBoard = (text, color, background, x, y, z, w, turn = 0) => {
-    const material = new THREE.MeshBasicMaterial({ map: T.sign(text, color, background), transparent: !background, color: new THREE.Color(1.6, 1.6, 1.6) });
+    const key = `${text}${color}${background}`;
+    if (!boards.has(key)) boards.set(key, new THREE.MeshBasicMaterial({ map: T.sign(text, color, background), transparent: !background, color: new THREE.Color(1.6, 1.6, 1.6) }));
+    const material = boards.get(key);
     batch.add(material, new THREE.PlaneGeometry(w, w / 4), x, y, z, turn, { cast: false, receive: false });
   };
   const column = new THREE.CylinderGeometry(0.62, 0.72, 9, 18);
+  const neons = [neonPink, neonBlue, glow(0x9b5cff), glow(0x39ffb0, 1.7), glow(0xffb02e, 1.8), glow(0xff4040, 2)];
+  const adobe = [0xf1c9a0, 0xe59a7a, 0xf3e1b5, 0x9ccfc4, 0xd7b3d9, 0xf4efe4].map(color => standard({ map: T.plaster, color, roughness: 0.95 }));
+  const awnings = [0xc9462f, 0x2b7f8c, 0xe0a02c, 0x5b6bb5].map(color => standard({ color, roughness: 0.8 }));
+  const SIGNS = [['KABUKI NOODLES', '#ff4f9a', '#190814'], ['SYNTH BAR', '#5fe0ff', '#06121c'], ['ORBIT HOTEL', '#ffd27a', '#1a1206'], ['NOVA ARCADE', '#7dffa8', '#06170d'], ['VOLT MOTORS', '#ffe14a', '#171405'], ['LUMEN', '#c9a0ff', '#10081c'], ['24H PHARMA', '#ff6a6a', '#1a0707'], ['AIRTIME', '#ffffff', '#0a2a6a']];
+  const boards = new Map();
 
+  /** A window with a frame, a cross bar and a sill, set on a wall that faces `turn`. */
+  function frame(add, x, y, z, w, h, turn, lit) {
+    const nx = Math.sin(turn), nz = Math.cos(turn);
+    const at = (out, dy) => [x + nx * out, y + dy, z + nz * out];
+    add(lit ? glassLit : pane, new THREE.PlaneGeometry(w, h), ...at(0.035, 0), turn, { cast: false });
+    for (const side of [-1, 1]) {
+      add(trim, box(w + 0.2, 0.1, 0.12, 2), ...at(0.06, side * (h / 2 + 0.05)), turn);
+      add(trim, box(0.1, h, 0.12, 2), x + nx * 0.06 + nz * side * (w / 2 + 0.05), y, z + nz * 0.06 - nx * side * (w / 2 + 0.05), turn);
+    }
+    add(trim, box(0.05, h, 0.05, 2), ...at(0.05, 0), turn, { cast: false });
+    add(trim, box(w + 0.36, 0.09, 0.26, 2), ...at(0.11, -h / 2 - 0.12), turn);
+  }
+  /** Windows all round a box shaped building. */
+  function windows(add, w, d, h, r, { floor = 2.8, every = 3, door = null } = {}) {
+    for (let level = 0; level * floor + 2.4 <= h; level++) {
+      for (let side = 0; side < 4; side++) {
+        const turn = side * Math.PI / 2, length = side % 2 ? d : w, out = side % 2 ? w / 2 : d / 2;
+        const count = Math.max(1, Math.floor((length - 1.2) / every));
+        for (let i = 0; i < count; i++) {
+          const along = (i - (count - 1) / 2) * every;
+          if (!level && side === 0 && door !== null && Math.abs(along - door) < 1.5) continue;
+          frame(add, Math.sin(turn) * out + Math.cos(turn) * along, level * floor + 1.5, Math.cos(turn) * out - Math.sin(turn) * along, 1.15, 1.35, turn, r() < 0.2);
+        }
+      }
+    }
+  }
+
+  const footing = standard({ color: 0x8e897f, roughness: 0.95 });
   for (const b of L.buildings) {
     const { x, y, z, w, d, h, kind, style } = b;
     const add = (material, g, dx, dy, dz, turn = 0, options) => batch.add(material, g, x + dx, y + dy, z + dz, turn, options);
-    // every building stands on a plinth, so slopes show no gap
-    if (kind !== 'container') add(roofFlat, box(w + 0.6, 4, d + 0.6, 4), 0, -1.8, 0);
+    // a foundation below the walls closes the gap on slopes; it must not stick out as a ledge
+    if (kind !== 'container') add(footing, box(w + 0.04, 4, d + 0.04, 4), 0, -2.02, 0);
     if (kind !== 'container' || y < heightAt(x, z) + 1) wall(x, y - 1, z, w, h * (kind === 'container' ? 1 : 1) + 1, d);
     else wall(x, y, z, w, h, d);
     if (kind === 'tower' || kind === 'block') {
@@ -294,17 +342,33 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
     } else if (kind === 'house' || kind === 'villa') {
       const material = kind === 'villa' ? stucco : house[style];
       add(material, box(w, h, d, 5, 5), 0, h / 2, 0);
+      const r = random(Math.round(x * 17 + z * 3));
       if (kind === 'house') {
         const along = w >= d, span = along ? d : w, length = along ? w : d;
         const gable = new THREE.CylinderGeometry(span * 0.62, span * 0.62, length + 0.7, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2);
         gable.scale(1, 0.62, 1);
         add(roofs[style], gable, 0, h + span * 0.62 * 0.31, 0, along ? 0 : Math.PI / 2);
         add(dark, box(0.8, 2.2, 0.8, 2), w * 0.28, h + 1.8, d * 0.1);
-        add(wood, box(1.3, 2.3, 0.15, 2), -w * 0.12, 1.15, d / 2 + 0.05);
+        add(wood, box(1.2, 2.2, 0.14, 2), -w * 0.12, 1.1, d / 2 + 0.05);
+        add(trim, box(1.7, 0.12, 0.8, 2), -w * 0.12, 2.42, d / 2 + 0.4);
+        add(roofFlat, box(1.8, 0.16, 0.9, 2), -w * 0.12, 0.06, d / 2 + 0.45);
+        windows(add, w, d, h, r, { door: -w * 0.12 });
       } else {
-        add(trim, box(w + 2, 0.4, d + 2, 4), 0, h + 0.2, 0);
-        for (let k = -w / 2 + 2.5; k < w / 2; k += 4) add(facades[0], box(2.8, h - 2, 0.2, 25.6, 27.2), k, h / 2, -d / 2 - 0.1);
-        add(trim, box(w * 0.5, 0.3, 3.5, 4), 0, 3.4, -d / 2 - 1.8);
+        add(trim, box(w + 0.9, 0.35, d + 0.9, 4), 0, h + 0.17, 0);
+        add(wood, box(1.8, 2.6, 0.14, 2), 0, 1.3, -d / 2 - 0.05);
+        // tall glass on the garden side, framed
+        for (let k = -w / 2 + 2.4; k < w / 2 - 1; k += 3.2) for (let level = 0; level < 2; level++) {
+          if (!level && Math.abs(k) < 2.2) continue;
+          frame(add, k, 1.7 + level * 3.1, -d / 2, 2.2, 2.2, Math.PI, r() < 0.3);
+        }
+        for (let side = 1; side < 4; side++) for (let k = -1; k <= 1; k++) {
+          if (side === 2) { frame(add, k * w * 0.3, 2, d / 2, 2, 1.6, 0, r() < 0.2); continue; }
+          const sx = side === 1 ? 1 : -1;
+          frame(add, sx * w / 2, 2, k * d * 0.28, 1.6, 1.6, sx * Math.PI / 2, r() < 0.2);
+        }
+        add(trim, box(w * 0.42, 0.28, 3, 4), 0, 3.15, -d / 2 - 1.5);
+        for (const k of [-w * 0.19, w * 0.19]) { add(trim, box(0.22, 3.1, 0.22, 2), k, 1.55, -d / 2 - 2.8); wall(x + k, y, z - d / 2 - 2.8, 0.22, 3.1, 0.22); }
+        add(roofFlat, box(w * 0.45, 0.14, 3.2, 3), 0, 0.05, -d / 2 - 1.6);
       }
     } else if (kind === 'hotel') {
       add(stucco, box(w, h, d, 6), 0, h / 2, 0);
@@ -348,6 +412,56 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
       add(trim, box(24, 0.9, 11, 4), 0, 5.4, -19);
       add(neonBlue, box(24.1, 0.2, 11.1, 4), 0, 4.95, -19, 0, { cast: false });
       for (const k of [-4, 4]) { add(dark, box(0.8, 1.9, 0.6, 2), k, 0.95, -19); add(warm, new THREE.PlaneGeometry(0.55, 0.4), k, 1.45, -19.31, Math.PI, { cast: false }); wall(x + k, y, z - 19, 0.8, 1.9, 0.6); }
+    } else if (kind === 'neon') {
+      const r = random(Math.round(x * 13 + z * 7)), trimLight = neons[style % neons.length], other = neons[(style + 2) % neons.length];
+      const material = facades[style % 2];
+      const base = h > 60 ? h * (0.55 + r() * 0.2) : h;
+      add(dark, box(w + 0.3, 4, d + 0.3, 4), 0, 2, 0);
+      add(material, box(w, base - 4, d, 25.6, 27.2), 0, 4 + (base - 4) / 2, 0);
+      add(dark, box(w + 0.5, 0.7, d + 0.5, 4), 0, base + 0.35, 0);
+      if (base < h) { add(material, box(w * 0.66, h - base, d * 0.66, 25.6, 27.2), 0, base + (h - base) / 2, 0); add(dark, box(w * 0.7, 0.5, d * 0.7, 4), 0, h + 0.25, 0); add(trimLight, box(w * 0.7 + 0.05, 0.14, d * 0.7 + 0.05, 4), 0, h + 0.56, 0, 0, { cast: false }); }
+      // tubes of light up the corners and round the floors
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) if (r() < 0.5) add(trimLight, box(0.18, base - 4, 0.18, 2), sx * (w / 2 + 0.04), 4 + (base - 4) / 2, sz * (d / 2 + 0.04), 0, { cast: false });
+      for (let k = 1; k < 3; k++) add(k % 2 ? trimLight : other, box(w + 0.2, 0.12, d + 0.2, 4), 0, 4 + (base - 4) * k / 3, 0, 0, { cast: false });
+      add(other, box(w + 0.4, 0.2, d + 0.4, 4), 0, 4.1, 0, 0, { cast: false });
+      for (let k = -w / 2 + 3; k < w / 2 - 2; k += 4.5) for (const side of [-1, 1]) add(r() < 0.5 ? warm : other, new THREE.PlaneGeometry(3, 2.4), k, 1.5, side * (d / 2 + 0.18), side > 0 ? 0 : Math.PI, { cast: false });
+      // big signs on the faces that look at the street
+      for (let side = 0; side < 4; side++) {
+        if (r() > 0.34) continue;
+        const turn = side * Math.PI / 2, out = (side % 2 ? w : d) / 2 + 0.25, sy = 7 + r() * Math.max(4, base - 16);
+        signBoard(...SIGNS[Math.floor(r() * SIGNS.length)], x + Math.sin(turn) * out, y + sy, z + Math.cos(turn) * out, Math.min(15, (side % 2 ? d : w) * 0.7), turn);
+      }
+      for (let k = 0; k < 3; k++) add(steel, box(1.5 + r() * 3, 1 + r() * 1.4, 1.5 + r() * 3, 3), (r() - 0.5) * w * 0.4, h + 0.9, (r() - 0.5) * d * 0.4);
+      if (h > 90) { add(steel, new THREE.CylinderGeometry(0.15, 0.3, 18, 6), 0, h + 9, 0); add(glow(0xff2a1a, 3), new THREE.SphereGeometry(0.5, 8, 6), 0, h + 18.4, 0, 0, { cast: false }); }
+    } else if (kind === 'club') {
+      add(dark, box(w, h, d, 6), 0, h / 2, 0);
+      for (let k = -w / 2; k <= w / 2; k += 2.2) add(neons[Math.abs(Math.round(k)) % neons.length], box(0.2, h - 5, 0.15, 4), k, 5 + (h - 5) / 2, -d / 2 - 0.08, 0, { cast: false });
+      add(neonPink, box(w + 0.4, 0.3, d + 0.4, 4), 0, 4.4, 0, 0, { cast: false });
+      add(warm, new THREE.PlaneGeometry(8, 3.4), 0, 1.7, -d / 2 - 0.05, Math.PI, { cast: false });
+      signBoard('PULSE', '#ff3df0', '#12061a', x, y + h + 3, z - d / 2 + 1, 24, Math.PI);
+    } else if (kind === 'tech') {
+      add(facades[1], box(w, h, d, 25.6, 27.2), 0, h / 2, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(neonBlue, box(0.35, h, 0.35, 4), sx * w / 2, h / 2, sz * d / 2, 0, { cast: false });
+      for (let k = 10; k < h; k += 11) add(neonBlue, box(w + 0.2, 0.16, d + 0.2, 4), 0, k, 0, 0, { cast: false });
+      add(steel, new THREE.CylinderGeometry(0.2, 0.6, 22, 8), 0, h + 11, 0);
+      signBoard('HELIX DATA', '#8ff4ff', null, x, y + 8, z - d / 2 - 0.2, 24, Math.PI);
+    } else if (kind === 'adobe') {
+      const r = random(Math.round(x * 5 + z * 11));
+      add(adobe[style % adobe.length], box(w, h, d, 5), 0, h / 2, 0);
+      add(trim, box(w + 0.4, 0.4, d + 0.4, 4), 0, h + 0.2, 0);
+      add(wood, box(1.2, 2.2, 0.14, 2), -w * 0.2, 1.1, d / 2 + 0.05);
+      add(awnings[style % awnings.length], box(w * 0.8, 0.1, 1.5, 2).rotateX(0.18), 0, 2.7, d / 2 + 0.7);
+      windows(add, w, d, h, r, { door: -w * 0.2, every: 3.2, floor: 3 });
+    } else if (kind === 'motel') {
+      add(adobe[1], box(w, h, d, 5), 0, h / 2, 0);
+      add(awnings[0], box(w + 0.6, 0.4, d + 0.6, 4), 0, h + 0.2, 0);
+      add(trim, box(w, 0.18, 2, 4), 0, 3.4, -d / 2 - 1);
+      for (let k = -w / 2 + 3; k < w / 2 - 1; k += 5) for (let level = 0; level < 2; level++) {
+        add(wood, box(1.1, 2.2, 0.12, 2), k, 1.1 + level * 3.45, -d / 2 - 0.05);
+        frame(add, k + 2.2, 1.7 + level * 3.45, -d / 2, 1.5, 1.2, Math.PI, (k + level) % 3 === 0);
+      }
+      for (let k = -w / 2; k <= w / 2; k += 10) add(trim, box(0.16, 3.4, 0.16, 2), k, 1.7, -d / 2 - 1.9);
+      signBoard('SUNSET MOTEL', '#ffb066', '#241028', x, y + h + 2.4, z - d / 2 + 1, 26, Math.PI);
     } else if (kind === 'warehouse' || kind === 'depot') {
       add(corrugated, box(w, h, d, 4), 0, h / 2, 0);
       const roof = new THREE.CylinderGeometry(w / 2, w / 2, d, 18, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2); roof.scale(1, 0.28, 1);
@@ -630,6 +744,58 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
     for (const mesh of touched) mesh.instanceMatrix.needsUpdate = true;
   }
 
+  // ---------- on the beach ----------
+  {
+    const cloth = [0xe0443a, 0x2f8fd0, 0xf2c230, 0x38a86a, 0xf0f0ea].map(color => standard({ color, roughness: 0.85, side: THREE.DoubleSide }));
+    const towel = new THREE.BoxGeometry(0.9, 0.06, 2);
+    for (const b of L.beach) {
+      if (b.kind === 'net') {
+        for (const side of [-4, 4]) batch.add(wood, new THREE.CylinderGeometry(0.07, 0.07, 2.6, 8), b.x + Math.cos(b.turn) * side, b.y + 1.3, b.z - Math.sin(b.turn) * side);
+        batch.add(cloth[4], new THREE.PlaneGeometry(8, 0.8, 24, 3), b.x, b.y + 2.1, b.z, b.turn, { cast: false });
+        continue;
+      }
+      batch.add(trim, new THREE.CylinderGeometry(0.035, 0.035, 2.2, 8), b.x, b.y + 1.1, b.z);
+      batch.add(cloth[b.color], new THREE.ConeGeometry(1.5, 0.55, 10, 1, true), b.x, b.y + 2.25, b.z);
+      for (const side of [-1.15, 1.15]) batch.add(cloth[(b.color + 2) % 5], towel, b.x + Math.cos(b.turn) * side, b.y + 0.08, b.z - Math.sin(b.turn) * side, b.turn);
+    }
+  }
+
+  // ---------- traffic lights ----------
+  const lamps3 = [];
+  {
+    const arms = [];
+    for (const node of SIGNALS) for (const { to, edge } of node.links) {
+      const dx = to.x - node.x, dz = to.z - node.z, axis = Math.abs(dx) > Math.abs(dz) ? 0 : 1;
+      const ux = axis ? 0 : Math.sign(dx), uz = axis ? Math.sign(dz) : 0, out = edge.width / 2 + 1.2;
+      // on the right hand side of whoever drives in from this arm
+      const x = node.x + ux * (edge.width / 2 + 2) + uz * out, z = node.z + uz * (edge.width / 2 + 2) - ux * out;
+      arms.push({ node, axis, x, z, y: heightAt(x, z), turn: Math.atan2(ux, uz) });
+    }
+    for (const arm of arms) {
+      batch.add(dark, new THREE.CylinderGeometry(0.09, 0.11, 4.2, 8), arm.x, arm.y + 2.1, arm.z);
+      batch.add(dark, box(0.42, 1.15, 0.34, 2), arm.x, arm.y + 4.55, arm.z, arm.turn);
+    }
+    const lamp = new THREE.InstancedMesh(new THREE.CircleGeometry(0.13, 12), new THREE.MeshBasicMaterial(), arms.length);
+    const colours = { red: new THREE.Color(4, 0.12, 0.06), yellow: new THREE.Color(3.2, 1.8, 0.1), green: new THREE.Color(0.15, 3, 0.9) };
+    const height = { red: 4.9, yellow: 4.55, green: 4.2 };
+    arms.forEach(arm => lamps3.push(arm));
+    let last = '';
+    lamps3.update = time => {
+      const key = String(Math.floor(time * 3));
+      if (key === last) return;
+      last = key;
+      arms.forEach((arm, i) => {
+        const state = light(arm.node, arm.axis, time);
+        lamp.setMatrixAt(i, place(arm.x + Math.sin(arm.turn) * 0.19, arm.y + height[state], arm.z + Math.cos(arm.turn) * 0.19, arm.turn));
+        lamp.setColorAt(i, colours[state]);
+      });
+      lamp.instanceMatrix.needsUpdate = true; if (lamp.instanceColor) lamp.instanceColor.needsUpdate = true;
+    };
+    lamp.frustumCulled = false;
+    scene.add(lamp);
+    lamps3.update(0);
+  }
+
   // ---------- glowing markers for the places to rob ----------
   function marker(color) {
     const group = new THREE.Group();
@@ -657,7 +823,10 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
 
   let time = 0;
   return {
-    sun, sunDir, water, markers, home, layout: L, loose, poles,
+    ambient, sun, sunDir, water, pools,
+    streets: [road2, road4, plain, walk, lot].map(m => { m.userData.dry = m.roughness; return m; }),
+    lit: [...facades, glassLit].map(m => { m.userData.glow = m.emissiveIntensity; return m; }), markers, home, layout: L, loose, poles, sky, marker,
+    get time() { return time; },
     /** Shears a lamp post off its foot. */
     knock(item, velocity) {
       item.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
@@ -678,6 +847,7 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
         gull.rotation.set(0, a + Math.PI / 2, Math.sin(time * 5 + u.a) * 0.45);
       }
       for (let i = 0; i < markers.length; i++) markers[i].children[0].scale.setScalar(1 + Math.sin(time * 3 + i) * 0.06);
+      lamps3.update(time);
     },
   };
 }

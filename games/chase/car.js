@@ -51,6 +51,46 @@ const SHAPES = {
     cabin: [-2.18, 1.0], roof: [[-2.18, 0.42], [-1.95, 0.96], [-0.4, 1.05], [0.2, 1.0], [1.0, 0.38]], glass: [-1.8, 0.2], pillar: -0.5,
     front: 2.25, rear: -2.25,
   },
+  // short hatchback
+  compact: {
+    length: 2.02,
+    bottom: [[-2.02, -0.18], [-1.8, -0.39], [1.8, -0.39], [2.02, -0.28]],
+    belt: [[-2.02, 0.3], [0, 0.27], [0.9, 0.24], [1.7, 0.14], [2.02, -0.02]],
+    top: [[-2.02, 0.38], [0.8, 0.34], [1.4, 0.28], [1.82, 0.18], [2.02, 0.03]],
+    width: [[-2.02, 0.84], [-1.75, 0.93], [1.5, 0.93], [1.85, 0.86], [2.02, 0.68]],
+    cabin: [-1.95, 0.95], roof: [[-1.95, 0.38], [-1.65, 0.86], [-0.4, 0.96], [0.15, 0.9], [0.95, 0.34]], glass: [-1.55, 0.18], pillar: -0.5,
+    front: 2.02, rear: -2.02,
+  },
+  // long bonnet, low roof set far back
+  muscle: {
+    length: 2.35,
+    bottom: [[-2.35, -0.2], [-2.1, -0.41], [2.1, -0.41], [2.35, -0.32]],
+    belt: [[-2.35, 0.22], [-1.5, 0.28], [-0.4, 0.2], [1.2, 0.2], [2.1, 0.16], [2.35, 0.02]],
+    top: [[-2.35, 0.3], [-1.55, 0.38], [0.6, 0.31], [1.2, 0.34], [2.1, 0.27], [2.35, 0.07]],
+    width: [[-2.35, 0.86], [-1.9, 0.99], [-0.5, 0.93], [1.4, 0.97], [2.1, 0.94], [2.35, 0.84]],
+    cabin: [-1.5, 0.5], roof: [[-1.5, 0.36], [-0.95, 0.68], [-0.45, 0.74], [-0.05, 0.7], [0.5, 0.3]], glass: [-0.95, -0.08], pillar: -0.52,
+    front: 2.35, rear: -2.35,
+  },
+  // flat wedge
+  super: {
+    length: 2.25,
+    bottom: [[-2.25, -0.22], [-2.0, -0.44], [2.0, -0.45], [2.25, -0.4]],
+    belt: [[-2.25, 0.2], [-1.4, 0.24], [-0.4, 0.13], [0.8, 0.06], [1.5, 0.05], [2.25, -0.24]],
+    top: [[-2.25, 0.27], [-1.45, 0.34], [0, 0.17], [0.9, 0.13], [1.5, 0.1], [2.25, -0.19]],
+    width: [[-2.25, 0.88], [-1.4, 1.01], [-0.4, 0.88], [0.5, 0.89], [1.4, 0.99], [2.0, 0.9], [2.25, 0.74]],
+    cabin: [-1.2, 1.15], roof: [[-1.2, 0.27], [-0.55, 0.54], [-0.1, 0.6], [0.35, 0.54], [1.15, 0.12]], glass: [-0.55, 0.3], pillar: -0.12,
+    front: 2.25, rear: -2.25,
+  },
+  // double cab with a flat bed behind
+  pickup: {
+    length: 2.38,
+    bottom: [[-2.38, -0.14], [-2.15, -0.35], [2.15, -0.35], [2.38, -0.24]],
+    belt: [[-2.38, 0.34], [-1.0, 0.34], [1.1, 0.32], [2.1, 0.26], [2.38, 0.08]],
+    top: [[-2.38, 0.4], [-0.9, 0.4], [1.1, 0.42], [2.1, 0.34], [2.38, 0.14]],
+    width: [[-2.38, 0.92], [-2.1, 0.97], [2.0, 0.97], [2.38, 0.84]],
+    cabin: [-0.75, 1.12], roof: [[-0.75, 0.4], [-0.62, 1.04], [0.1, 1.1], [0.45, 1.04], [1.12, 0.42]], glass: [-0.58, 0.38], pillar: -0.06,
+    front: 2.38, rear: -2.38,
+  },
 };
 for (const s of Object.values(SHAPES)) for (const key of ['bottom', 'belt', 'top', 'width', 'roof']) s[key] = curve(s[key]);
 
@@ -289,7 +329,7 @@ function wheels() {
 const mesh = (geometry, material, x = 0, y = 0, z = 0, shadow = true) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = shadow; return m; };
 
 /**
- * kind: sport | sedan | suv. detail false makes a lighter car for traffic.
+ * kind: sport | sedan | suv | compact | muscle | super | pickup. detail false makes a lighter car for traffic.
  * police adds the white doors and roof, the lettering, the light bar and the bull bar.
  */
 export function createCarModel(kind, color, { police = false, detail = true } = {}) {
@@ -377,7 +417,11 @@ export function createCarModel(kind, color, { police = false, detail = true } = 
     for (const side of [-0.38, 0.38]) add(new RoundedBoxGeometry(0.45, 0.62, 0.18, 2, 0.07).translate(side, 0.0, -0.45), M.inside, body, false);
     add(new THREE.BoxGeometry(1.2, 0.22, 0.85).translate(0, -0.18, 1.45), M.rimDark, body, false);
     add(new RoundedBoxGeometry(0.62, 0.14, 0.55, 2, 0.04).translate(0, -0.05, 1.42), M.alloy, body, false);
-    if (kind === 'sport' && !police) {
+    if (kind === 'pickup') for (const side of [-1, 1]) {
+      piece(new RoundedBoxGeometry(0.09, 0.26, 1.5, 2, 0.03), second, side * 0.86, shape.top(-1.6) + 0.1, -1.55);
+      piece(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 8), M.trim, side * 0.72, shape.top(-0.9) + 0.3, -0.9);
+    }
+    if ((kind === 'sport' || kind === 'super') && !police) {
       const wing = new THREE.Group();
       wing.position.set(0, shape.top(-1.98) + 0.14, -2.0);
       wing.add(mesh(new RoundedBoxGeometry(1.55, 0.04, 0.3, 2, 0.018), paint), mesh(new THREE.BoxGeometry(0.05, 0.14, 0.1), M.trim, -0.55, -0.08, 0.02), mesh(new THREE.BoxGeometry(0.05, 0.14, 0.1), M.trim, 0.55, -0.08, 0.02));

@@ -47,7 +47,7 @@ function chase({ places, speed, units = 3, stars = 3, seconds = 60, from = 130 }
   for (let i = 0; i < units; i++) {
     const spot = streetSpot(player.x, player.z, from * 0.7, from, random, s => taken.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 12));
     taken.push(spot);
-    cops.push(car(world, spot, { mass: 1650, power: 1.08 }));
+    cops.push(car(world, spot, { mass: 1650, power: 1.08, steady: true }));
   }
   const known = { x: player.x, z: player.z, vx: 0, vz: 0, age: 0 };
   let reached = null, closeTime = 0, caught = null, jams = 0, upside = 0, sunk = 0, nearest = 1e9;

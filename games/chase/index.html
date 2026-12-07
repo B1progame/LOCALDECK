@@ -4,132 +4,218 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>Night Pursuit</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Night Pursuit","type":"game","genre":"Racing","description":"3D heist chase on an island. Rob banks and gas stations, collect wanted stars, dodge police, helicopters and spike strips, crash for real and bank the money. Keyboard, touch, tilt or gamepad.","tags":["demo","3d","police","driving","touch"],"controls":["keyboard","touch","gamepad"],"preferredOrientation":"landscape"}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Night Pursuit","type":"game","genre":"Racing","description":"Open world driving game in 3D: three towns, heists and police, taxi, delivery and racing jobs, a car dealer, planes, helicopter and boat, weather, first person view. Keyboard, touch, tilt or gamepad.","tags":["demo","3d","police","driving","touch"],"controls":["keyboard","touch","gamepad"],"preferredOrientation":"landscape"}</script>
 <style>
 /*CSS*/
-:root { --glass: rgba(10, 14, 24, .62); }
+:root { --glass: rgba(10, 14, 24, .66); --line: rgba(255,255,255,.13); --accent: #ff7a1f; --gold: #ffc93c; --cyan: #5fe0ff; }
+[hidden] { display: none !important; }
+.ic { flex: none; display: inline-block; vertical-align: -.2em; }
+.foot span:has(em:empty) { display: none; }
 .hud canvas { width: auto; height: auto; }
-.wallet { top: calc(10px + env(safe-area-inset-top, 0px)); left: 12px; min-width: 168px; }
-.wallet .loot b { font-size: 27px; color: #ffc93c; }
-.wallet .saved { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,.14); display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.wallet { top: calc(10px + env(safe-area-inset-top, 0px)); left: 12px; min-width: 176px; }
+.wallet .loot b { font-size: 26px; color: var(--gold); }
+.wallet .saved { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
 .wallet .saved b { font-size: 15px; color: #7dffa8; }
 .center { position: absolute; left: 50%; top: calc(10px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; text-align: center; }
-.stars { font-size: 28px; letter-spacing: 4px; color: #ffd23f; line-height: 1; text-shadow: 0 0 14px rgba(255,200,40,.65), 0 2px 3px rgba(0,0,0,.6); }
-.stars i { color: rgba(255,255,255,.28); font-style: normal; text-shadow: 0 2px 3px rgba(0,0,0,.4); }
-.stars.seen { animation: alarm .9s steps(2) infinite; }
-@keyframes alarm { 50% { color: #fff; text-shadow: 0 0 18px rgba(255,60,40,.95); } }
-.objective { font-size: 13px; font-weight: 700; background: var(--glass); border-radius: 20px; padding: 4px 13px; white-space: nowrap; }
-.objective b { color: #ffc93c; margin-left: 6px; }
+.stars { display: flex; gap: 4px; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+.stars .ic { color: rgba(255,255,255,.35); }
+.stars .ic.on { color: var(--gold); fill: var(--gold); }
+.stars.seen .ic.on { animation: alarm .9s steps(2) infinite; }
+@keyframes alarm { 50% { color: #fff; fill: #ff4a36; } }
+.objective { font-size: 13px; font-weight: 700; background: var(--glass); border-radius: 20px; padding: 4px 13px; white-space: nowrap; max-width: 70vw; overflow: hidden; text-overflow: ellipsis; }
+.objective b { color: var(--gold); margin-left: 6px; }
 .objective:empty, .hint:empty { display: none; }
-.hint { font-size: 12px; font-weight: 800; color: #8fe3ff; text-shadow: 0 1px 4px rgba(0,0,0,.8); text-transform: uppercase; letter-spacing: .1em; }
-#map { position: absolute; right: 12px; top: calc(10px + env(safe-area-inset-top, 0px)); width: 188px; height: 188px; border-radius: 50%; border: 2px solid rgba(255,255,255,.28); box-shadow: 0 8px 28px rgba(0,0,0,.45); pointer-events: auto; cursor: pointer; }
-.corner { top: calc(208px + env(safe-area-inset-top, 0px)); }
+.hint { font-size: 12px; font-weight: 800; color: var(--cyan); text-shadow: 0 1px 4px rgba(0,0,0,.8); text-transform: uppercase; letter-spacing: .1em; }
+.job { background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 7px 14px; min-width: 220px; font-size: 13px; }
+.job strong { display: block; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); }
+.job b { color: var(--gold); font-size: 17px; margin-left: 8px; font-variant-numeric: tabular-nums; }
+.job[hidden] { display: none; }
+#map { position: absolute; right: 12px; top: calc(10px + env(safe-area-inset-top, 0px)); width: 200px; height: 200px; border-radius: 50%; border: 2px solid rgba(255,255,255,.28); box-shadow: 0 8px 28px rgba(0,0,0,.45); pointer-events: auto; cursor: pointer; }
+.corner { right: auto; left: 12px; top: calc(94px + env(safe-area-inset-top, 0px)); grid-auto-flow: column; gap: 6px; }
+.corner button { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; }
+.corner button:hover { background: rgba(255,122,31,.5); }
 #dash { position: absolute; right: 12px; bottom: calc(10px + var(--safe-b)); width: 168px; height: 176px; }
-#status { position: absolute; left: 12px; bottom: calc(12px + var(--safe-b)); width: 96px; height: 134px; background: var(--glass); border-radius: 16px; border: 1px solid rgba(255,255,255,.12); }
+#status { position: absolute; left: 12px; bottom: calc(12px + var(--safe-b)); width: 96px; height: 134px; background: var(--glass); border-radius: 16px; border: 1px solid var(--line); }
+.prompt { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 8px 16px; font-weight: 700; font-size: 14px; white-space: nowrap; pointer-events: auto; cursor: pointer; }
+.prompt:empty { display: none; }
+.gadget { position: absolute; right: 190px; bottom: calc(16px + var(--safe-b)); background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 12px; font-weight: 800; display: flex; align-items: center; gap: 8px; pointer-events: auto; cursor: pointer; }
+.gadget:empty { display: none; }
+.cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; color: rgba(255,255,255,.75); }
+.cross[hidden] { display: none; }
 .meter { position: absolute; left: 50%; top: 36%; transform: translateX(-50%); width: min(280px, 64vw); text-align: center; font-weight: 800; text-shadow: 0 2px 8px rgba(0,0,0,.85); }
 .meter .bar { height: 10px; }
 #bust { color: #ff7a6a; font-style: italic; } #bustBar { background: #ff3b30; }
 #heist { top: 62%; font-size: 14px; } #heistBar { background: linear-gradient(90deg, #ffd23f, #ff9d1f); }
 #flash { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(200,20,10,.85)); }
 .popup small { display: block; font-size: clamp(13px, 2.4vw, 17px); font-style: normal; font-weight: 700; margin-top: 4px; white-space: normal; max-width: 90vw; text-shadow: 0 2px 6px rgba(0,0,0,.85); }
-.card h1 { background: linear-gradient(180deg, #fff 30%, #ffd08a 62%, #ff6a3a); -webkit-background-clip: text; background-clip: text; }
-#menu { background: linear-gradient(90deg, rgba(6,9,18,.88) 0%, rgba(6,9,18,.55) 46%, rgba(6,9,18,0) 72%); justify-items: start; text-align: left; }
-#menu .card { justify-items: start; max-width: 430px; margin-left: min(4vw, 40px); }
-#menu .keys { justify-content: flex-start; line-height: 1.9; }
-.steps { display: grid; gap: 6px; font-size: 14px; opacity: .92; list-style: none; counter-reset: s; }
-.steps li { counter-increment: s; display: flex; gap: 10px; align-items: baseline; }
-.steps li::before { content: counter(s); font-weight: 900; color: #ffb02e; }
-#bigmap { padding: 12px; grid-template-rows: auto 1fr auto; gap: 10px; background: rgba(6,10,20,.94); }
+
+/* ---------- start screen ---------- */
+#menu { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 18px; text-align: left; padding: 28px clamp(18px, 5vw, 64px); background: linear-gradient(90deg, rgba(5,7,14,.92) 0%, rgba(5,7,14,.62) 34%, rgba(5,7,14,0) 62%), linear-gradient(0deg, rgba(5,7,14,.7), rgba(5,7,14,0) 30%); }
+.brand { animation: rise .6s both; }
+.brand h1 { font-size: clamp(46px, 8.6vw, 112px); line-height: .84; font-weight: 900; font-style: italic; letter-spacing: -.03em; text-transform: uppercase; }
+.brand h1 span { display: block; background: linear-gradient(92deg, #ffd08a, #ff6a1f 45%, #ff2d6f); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .1em; }
+.brand p { margin-top: 10px; font-size: 14px; letter-spacing: .24em; text-transform: uppercase; opacity: .75; font-weight: 700; }
+.nav { display: grid; gap: 7px; width: min(330px, 100%); }
+.nav button { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 18px; text-align: left; font-weight: 800; font-size: 16px; text-transform: uppercase; letter-spacing: .05em; background: rgba(255,255,255,.07); border-left: 3px solid rgba(255,255,255,.2); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); transition: background .15s, padding .15s, border-color .15s; animation: rise .5s both; }
+.nav button:nth-child(2) { animation-delay: .05s; } .nav button:nth-child(3) { animation-delay: .1s; } .nav button:nth-child(4) { animation-delay: .15s; } .nav button:nth-child(5) { animation-delay: .2s; }
+.nav button:hover, .nav button:focus-visible { background: rgba(255,122,31,.32); border-left-color: var(--accent); padding-left: 26px; outline: none; }
+.nav button.main { background: linear-gradient(90deg, #ff7a1f, #ee2f5c); border-left-color: #fff; min-height: 60px; font-size: 20px; }
+.foot { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; align-items: center; }
+.foot span { display: inline-flex; gap: 7px; align-items: center; font-weight: 700; }
+.foot b { color: var(--gold); }
+
+/* ---------- panels: missions, dealer, settings, help ---------- */
+#panel { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); place-items: stretch; padding: 0; background: rgba(5,8,16,.9); text-align: left; overflow: hidden; }
+#panel.see-through { background: linear-gradient(90deg, rgba(5,8,16,.93) 0 46%, rgba(5,8,16,0) 70%); }
+.panel-head { display: flex; align-items: center; gap: 14px; padding: 14px clamp(14px, 4vw, 40px); border-bottom: 1px solid var(--line); width: 100%; }
+.panel-head h2 { font-size: 24px; font-weight: 900; font-style: italic; text-transform: uppercase; flex: 1; }
+.panel-head b { color: var(--gold); font-size: 18px; }
+#panelBody { overflow: auto; min-height: 0; width: 100%; padding: 16px clamp(14px, 4vw, 40px) 40px; touch-action: pan-y; display: grid; gap: 14px; align-content: start; justify-self: start; }
+#panel.see-through #panelBody { max-width: max(340px, 46%); }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.tile { display: grid; gap: 8px; align-content: start; background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+.tile h3 { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.tile p { font-size: 13px; opacity: .8; line-height: 1.45; }
+.tile .price { color: var(--gold); font-weight: 800; }
+.tile button { min-height: 40px; border-radius: 10px; font-weight: 800; background: linear-gradient(180deg, #ff8a2b, #f0480f); display: flex; align-items: center; justify-content: center; gap: 8px; }
+.tile button:disabled { background: rgba(255,255,255,.1); opacity: .6; cursor: default; }
+.tile button.quiet { background: rgba(255,255,255,.12); }
+.tile.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.stat { display: grid; grid-template-columns: 70px 1fr; gap: 8px; align-items: center; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .85; }
+.stat .bar { margin: 0; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatches button { width: 30px; height: 30px; min-height: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); }
+.swatches button[aria-pressed="true"] { border-color: #fff; transform: scale(1.15); }
+fieldset { border: 1px solid var(--line); border-radius: 16px; padding: 8px 16px 14px; max-width: 720px; display: grid; gap: 4px; }
+legend { padding: 0 8px; font-weight: 900; font-style: italic; text-transform: uppercase; color: var(--accent); font-size: 13px; }
+.setting { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; min-height: 40px; font-size: 14px; }
+.setting input[type=range] { width: 100%; accent-color: var(--accent); touch-action: none; }
+.setting output { min-width: 46px; text-align: right; font-variant-numeric: tabular-nums; opacity: .8; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; grid-column: span 2; }
+.chips button { min-height: 32px; padding: 0 12px; border-radius: 9px; background: rgba(255,255,255,.08); border: 1px solid var(--line); font-size: 13px; font-weight: 700; }
+.chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); }
+.keylist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 18px; font-size: 14px; }
+.keylist div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 6px 0; }
+
+#bigmap { padding: 12px; grid-template-rows: auto 1fr auto; gap: 10px; background: rgba(6,10,20,.95); }
 #big { width: 100%; height: 100%; object-fit: contain; min-height: 0; cursor: crosshair; }
 #loading { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: #0b1020; font-weight: 800; letter-spacing: .1em; text-align: center; padding: 20px; }
 #loading[hidden] { display: none; }
+button .ic + span { line-height: 1; }
+.ghost, .go { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
 body.playing .touch .pads { right: 190px; bottom: calc(14px + var(--safe-b)); }
-body.playing .zone { bottom: 160px; }
+body.playing .zone { bottom: 160px; top: 140px; }
 @media (max-width: 760px) {
   #map { width: 108px; height: 108px; right: 8px; }
   .wallet { left: 8px; min-width: 112px; } .wallet .loot b { font-size: 19px; } .wallet .saved b { font-size: 12px; }
-  .center { top: calc(100px + env(safe-area-inset-top, 0px)); }
-  .stars { font-size: 20px; } .objective { font-size: 11px; }
-  .corner { top: calc(126px + env(safe-area-inset-top, 0px)); right: 8px; gap: 5px; } .corner button { width: 34px; height: 34px; font-size: 14px; }
-  #dash { width: 108px; height: 114px; right: auto; left: 8px; top: calc(150px + env(safe-area-inset-top, 0px)); bottom: auto; }
-  #status { left: 8px; bottom: auto; top: calc(272px + env(safe-area-inset-top, 0px)); width: 66px; height: 92px; }
+  .center { top: calc(124px + env(safe-area-inset-top, 0px)); width: 100%; }
+  .stars .ic { width: 18px; height: 18px; } .objective { font-size: 11px; }
+  .corner { left: auto; right: 8px; top: calc(190px + env(safe-area-inset-top, 0px)); grid-auto-flow: row; gap: 5px; } .corner button { width: 34px; height: 34px; }
+  #dash { width: 108px; height: 114px; right: auto; left: 8px; top: calc(190px + env(safe-area-inset-top, 0px)); bottom: auto; }
+  #status { left: 8px; bottom: auto; top: calc(310px + env(safe-area-inset-top, 0px)); width: 66px; height: 92px; }
   body.playing .touch .pads { right: 10px; }
   body.playing .zone { bottom: 0; }
-  #menu { background: rgba(6,9,18,.72); justify-items: center; text-align: center; }
-  #menu .card { margin: 0; justify-items: center; } #menu .keys { justify-content: center; }
-  .steps { text-align: left; }
+  .gadget { right: 10px; bottom: calc(180px + var(--safe-b)); }
+  #menu { background: rgba(5,7,14,.72); justify-content: flex-start; }
+  #panel.see-through { background: linear-gradient(180deg, rgba(5,8,16,.35) 0 20%, rgba(5,8,16,.94) 44%); }
+  #panel.see-through #panelBody { max-width: 100%; padding-top: 22vh; }
+  .setting { grid-template-columns: 1fr auto; } .setting label { grid-column: span 2; } .chips { grid-column: span 2; }
 }
 @media (max-height: 520px) and (min-width: 600px) {
-  #map { width: 120px; height: 120px; } .corner { top: calc(10px + env(safe-area-inset-top, 0px)); right: 142px; grid-auto-flow: column; }
-  #dash { width: 120px; height: 126px; } body.playing .touch .pads { right: 140px; }
-  #status { width: 66px; height: 92px; top: calc(80px + env(safe-area-inset-top, 0px)); bottom: auto; }
-  #menu .card { gap: 8px; } #menu .keys { display: none; } .card h1 { font-size: 34px; }
+  #map { width: 118px; height: 118px; }
+  #dash { width: 120px; height: 126px; } body.playing .touch .pads { right: 140px; } .gadget { right: 140px; }
+  #status { width: 66px; height: 92px; top: calc(140px + env(safe-area-inset-top, 0px)); bottom: auto; }
+  #menu { flex-direction: row; flex-wrap: wrap; align-content: center; justify-content: flex-start; gap: 10px 34px; }
+  .brand h1 { font-size: 46px; } .nav button { min-height: 36px; font-size: 13px; } .nav button.main { min-height: 42px; font-size: 15px; } .foot { width: 100%; }
 }
 </style>
 </head>
 <body>
-<div id="loading">COBALT ISLAND …</div>
+<div id="loading">NIGHT PURSUIT …</div>
 <div id="flash"></div>
 <div class="hud" id="hud" hidden>
-  <div class="chip wallet"><div class="loot"><small data-de="Beute dabei" data-en="Loot on board">Loot</small><b id="loot">$0</b></div><div class="saved"><small data-de="Gesichert" data-en="Banked">Banked</small><b id="bank">$0</b></div></div>
-  <div class="center"><div class="stars" id="stars"></div><div class="objective" id="objective"></div><div class="hint" id="hint"></div></div>
-  <canvas id="map" width="200" height="200" aria-label="Map"></canvas>
+  <div class="chip wallet"><div class="loot"><small data-de="Beute dabei" data-en="Loot on board">Loot</small><b id="loot">$0</b></div><div class="saved"><small data-de="Konto" data-en="Account">Account</small><b id="bank">$0</b></div></div>
+  <div class="center"><div class="stars" id="stars"></div><div class="objective" id="objective"></div><div class="job" id="job" hidden></div><div class="hint" id="hint"></div></div>
+  <canvas id="map" width="220" height="220" aria-label="Map"></canvas>
   <canvas id="dash" width="168" height="176"></canvas>
   <canvas id="status" width="96" height="134"></canvas>
+  <div class="cross" id="cross" data-icon="target" data-size="22" hidden></div>
   <div class="meter" id="bust" hidden><span data-de="GLEICH ERWISCHT" data-en="ABOUT TO BE CAUGHT"></span><div class="bar"><i id="bustBar"></i></div></div>
   <div class="meter" id="heist" hidden><span id="heistName"></span><div class="bar"><i id="heistBar"></i></div></div>
   <div class="popup" id="popup"></div>
+  <button class="prompt" id="prompt"></button>
+  <button class="gadget" id="gadget"></button>
   <div class="corner">
-    <button id="pauseButton" aria-label="Pause">⏸</button>
-    <button id="camButton" aria-label="Camera">🎥</button>
-    <button id="mapButton" aria-label="Map">🗺</button>
-    <button id="radioButton" aria-label="Radio">📻</button>
-    <button id="lightButton" aria-label="Headlights">💡</button>
-    <button id="recoverButton" aria-label="Recover">↺</button>
-    <button id="soundButton" aria-label="Sound">🔊</button>
+    <button id="pauseButton" aria-label="Pause" data-icon="pause" data-size="18"></button>
+    <button id="camButton" aria-label="Camera" data-icon="camera" data-size="18"></button>
+    <button id="mapButton" aria-label="Map" data-icon="map" data-size="18"></button>
+    <button id="radioButton" aria-label="Radio" data-icon="radio" data-size="18"></button>
+    <button id="lightButton" aria-label="Headlights" data-icon="light" data-size="18"></button>
+    <button id="recoverButton" aria-label="Recover" data-icon="reset" data-size="18"></button>
   </div>
 </div>
 
 <div class="screen" id="menu" hidden>
-  <div class="card">
-    <h1>Night<br>Pursuit</h1>
-    <ol class="steps" data-de="<li>Halte in einem gelben Kreis und raub den Laden aus.</li><li>Je mehr Beute, desto mehr Sterne: Streifen, Sperren, Nagelbänder, Hubschrauber.</li><li>Häng sie ab und bring das Geld in die Werkstatt (grün).</li>" data-en="<li>Stop inside a yellow circle to rob the place.</li><li>More loot means more stars: patrols, roadblocks, spike strips, helicopters.</li><li>Lose them and take the money to the garage (green).</li>"></ol>
-    <button class="go" id="start" data-de="Losfahren" data-en="Start driving">Start</button>
-    <div class="row">
-      <button class="ghost" id="tiltButton" hidden data-de="Mit Neigen lenken" data-en="Steer by tilting"></button>
-      <button class="ghost" id="menuSound" aria-label="Sound">🔊</button>
-      <button class="ghost" id="fullButton" data-de="Vollbild" data-en="Full screen"></button>
-    </div>
-    <div class="keys" data-de="<span><kbd>W</kbd><kbd>S</kbd> Gas, Bremse, rückwärts</span><span><kbd>A</kbd><kbd>D</kbd> lenken</span><span><kbd>Leertaste</kbd> Handbremse</span><span><kbd>Shift</kbd> Nitro</span><span><kbd>C</kbd> Kamera</span><span><kbd>V</kbd> nach hinten sehen</span><span><kbd>M</kbd> Karte</span><span><kbd>N</kbd> Radio</span><span><kbd>H</kbd> Hupe</span><span><kbd>L</kbd> Licht</span><span><kbd>T</kbd> Handschaltung, <kbd>Q</kbd><kbd>E</kbd></span><span><kbd>R</kbd> aufrichten</span><span>Gamepad: R2, L2, ✕ Handbremse, ○ Nitro</span>" data-en="<span><kbd>W</kbd><kbd>S</kbd> throttle, brake, reverse</span><span><kbd>A</kbd><kbd>D</kbd> steer</span><span><kbd>Space</kbd> handbrake</span><span><kbd>Shift</kbd> nitro</span><span><kbd>C</kbd> camera</span><span><kbd>V</kbd> look back</span><span><kbd>M</kbd> map</span><span><kbd>N</kbd> radio</span><span><kbd>H</kbd> horn</span><span><kbd>L</kbd> lights</span><span><kbd>T</kbd> manual gears, <kbd>Q</kbd><kbd>E</kbd></span><span><kbd>R</kbd> recover</span><span>Gamepad: R2, L2, ✕ handbrake, ○ nitro</span>"></div>
-    <div class="keys touch-hint" data-de="<span>Links ziehen: lenken</span><span>Rechts: Gas, Bremse, Drift, Nitro</span>" data-en="<span>Drag on the left: steer</span><span>Right: throttle, brake, drift, nitro</span>"></div>
-    <p id="menuBest"></p>
+  <div class="brand"><h1>Night<span>Pursuit</span></h1><p data-de="Drei Städte. Ein Wagen. Keine Fragen." data-en="Three towns. One car. No questions."></p></div>
+  <nav class="nav">
+    <button class="main" id="start" data-icon="play"><span data-de="Freie Fahrt" data-en="Free roam"></span></button>
+    <button data-panel="jobs" data-icon="flag"><span data-de="Missionen" data-en="Missions"></span></button>
+    <button data-panel="dealer" data-icon="store"><span data-de="Autohaus" data-en="Car dealer"></span></button>
+    <button data-panel="settings" data-icon="gear"><span data-de="Einstellungen" data-en="Settings"></span></button>
+    <button data-panel="help" data-icon="help"><span data-de="Steuerung" data-en="Controls"></span></button>
+  </nav>
+  <div class="foot">
+    <span data-icon="cash"><b id="menuCash"></b></span>
+    <span data-icon="car"><em id="menuCar"></em></span>
+    <span data-icon="trophy"><em id="menuBest"></em></span>
   </div>
+</div>
+
+<div class="screen" id="panel" hidden>
+  <div class="panel-head"><button class="ghost" id="panelBack" data-icon="back" aria-label="Back"></button><h2 id="panelTitle"></h2><b id="panelCash"></b></div>
+  <div id="panelBody"></div>
 </div>
 
 <div class="screen" id="pause" hidden>
   <div class="card">
     <h2>Pause</h2>
-    <button class="go" id="resume" data-de="Weiter" data-en="Resume"></button>
-    <button class="ghost" id="restart" data-de="Neu starten" data-en="Restart"></button>
+    <button class="go" id="resume" data-icon="play"><span data-de="Weiter" data-en="Resume"></span></button>
+    <div class="row">
+      <button class="ghost" data-panel="jobs" data-icon="flag"><span data-de="Missionen" data-en="Missions"></span></button>
+      <button class="ghost" data-panel="settings" data-icon="gear"><span data-de="Einstellungen" data-en="Settings"></span></button>
+      <button class="ghost" data-panel="help" data-icon="help"><span data-de="Steuerung" data-en="Controls"></span></button>
+    </div>
+    <div class="row">
+      <button class="ghost" id="soundButton" data-icon="sound"><span data-de="Ton" data-en="Sound"></span></button>
+      <button class="ghost" id="fullButton" data-icon="full"><span data-de="Vollbild" data-en="Full screen"></span></button>
+      <button class="ghost" id="tiltButton" hidden><span data-de="Mit Neigen lenken" data-en="Steer by tilting"></span></button>
+    </div>
+    <div class="row">
+      <button class="ghost" id="restart" data-icon="reset"><span data-de="Neu starten" data-en="Restart"></span></button>
+      <button class="ghost" id="quit" data-icon="back"><span data-de="Hauptmenü" data-en="Main menu"></span></button>
+    </div>
   </div>
 </div>
 
 <div class="screen" id="bigmap" hidden>
-  <h2>Cobalt Island</h2>
+  <h2 data-de="Karte" data-en="Map"></h2>
   <canvas id="big" aria-label="Map"></canvas>
-  <div class="row"><span data-de="Tippe auf einen Ort, um ihn anzusteuern." data-en="Tap a place to navigate there."></span><button class="ghost" id="mapClose" data-de="Weiter fahren" data-en="Back to driving"></button></div>
+  <div class="row"><span data-de="Tippe auf einen Ort, um ihn anzusteuern." data-en="Tap a place to navigate there."></span><button class="ghost" id="mapClose" data-de="Weiter" data-en="Back"></button></div>
 </div>
 
 <div class="screen" id="end" hidden>
   <div class="card">
     <h2 id="endTitle"></h2>
     <div class="stats">
-      <div><small data-de="Gesichert" data-en="Banked"></small><b id="endBank"></b></div>
+      <div><small data-de="Konto" data-en="Account"></small><b id="endBank"></b></div>
       <div><small data-de="Verloren" data-en="Lost"></small><b id="endLost"></b></div>
-      <div><small data-de="Rekord" data-en="Best"></small><b id="endBest"></b></div>
+      <div><small data-de="Beste Runde" data-en="Best run"></small><b id="endBest"></b></div>
     </div>
     <p id="endNote"></p>
-    <button class="go" id="again" data-de="Nochmal" data-en="Try again"></button>
+    <div class="row">
+      <button class="go" id="again" data-icon="reset"><span data-de="Nochmal" data-en="Try again"></span></button>
+      <button class="ghost" id="endQuit"><span data-de="Hauptmenü" data-en="Main menu"></span></button>
+    </div>
   </div>
 </div>
 <script>

@@ -130,12 +130,13 @@ export function makeTextures() {
 
   const [grass, gg] = canvas(512, 512);
   gg.fillStyle = '#9a9a9a'; gg.fillRect(0, 0, 512, 512);
-  blotches(gg, 512, 512, 90, 'rgba(60,60,60,.28)', 70, r);
-  blotches(gg, 512, 512, 90, 'rgba(255,255,255,.22)', 55, r);
-  for (let i = 0; i < 9000; i++) {
-    const x = r() * 512, y = r() * 512, v = 90 + r() * 140;
-    gg.strokeStyle = `rgb(${v},${v},${v})`; gg.lineWidth = 1.2;
-    gg.beginPath(); gg.moveTo(x, y); gg.lineTo(x + (r() - 0.5) * 5, y - 3 - r() * 6); gg.stroke();
+  blotches(gg, 512, 512, 70, 'rgba(70,70,70,.16)', 80, r);
+  blotches(gg, 512, 512, 70, 'rgba(255,255,255,.1)', 60, r);
+  // many short, faint blades: close up it reads as grass, from a distance as an even lawn
+  for (let i = 0; i < 16000; i++) {
+    const x = r() * 512, y = r() * 512, v = 128 + r() * 62;
+    gg.strokeStyle = `rgba(${v},${v},${v},.75)`; gg.lineWidth = 1;
+    gg.beginPath(); gg.moveTo(x, y); gg.lineTo(x + (r() - 0.5) * 4, y - 2 - r() * 4); gg.stroke();
   }
 
   const [concrete, cg] = canvas(256, 256);
@@ -165,21 +166,8 @@ export function makeTextures() {
 
   const [plaster, pg] = canvas(256, 256);
   pg.fillStyle = '#e8e4dc'; pg.fillRect(0, 0, 256, 256);
-  speckle(pg, 256, 256, 4000, ['#d8d3ca', '#f2efe9', '#cfcabf'], 1.6, r);
-
-  const [house, hg] = canvas(256, 256);   // one floor, two windows
-  hg.drawImage(plaster, 0, 0);
-  const [houseLight, hl] = canvas(256, 256);
-  hl.fillStyle = '#000'; hl.fillRect(0, 0, 256, 256);
-  for (const x of [30, 158]) {
-    const lit = x > 100;
-    hg.fillStyle = '#f4f1ea'; hg.fillRect(x - 7, 53, 82, 112);
-    const glass = hg.createLinearGradient(x, 60, x + 68, 158); glass.addColorStop(0, '#8fa9bd'); glass.addColorStop(1, '#26323d');
-    hg.fillStyle = glass; hg.fillRect(x, 60, 68, 98);
-    hg.fillStyle = '#e9e5dd'; hg.fillRect(x + 31, 60, 6, 98); hg.fillRect(x, 104, 68, 5);
-    hg.fillStyle = 'rgba(0,0,0,.25)'; hg.fillRect(x - 9, 166, 86, 7);
-    if (lit) { hl.fillStyle = '#d9a05a'; hl.fillRect(x + 2, 62, 28, 40); hl.fillRect(x + 38, 111, 28, 45); }
-  }
+  blotches(pg, 256, 256, 24, 'rgba(120,110,95,.07)', 50, r);
+  speckle(pg, 256, 256, 2200, ['rgba(180,172,158,.35)', 'rgba(255,255,255,.35)'], 1.4, r);
 
   const sign = (text, color, background, font = 'bold 150px Georgia, serif') => {
     const [c, g] = canvas(1024, 256);
@@ -233,11 +221,10 @@ export function makeTextures() {
   return {
     street2: street(2, random(5)), street4: street(4, random(6)),
     asphalt: texture(asphalt), grain: normalFrom(grain, 1.6),
-    grass: texture(grass), grassNormal: normalFrom(grass, 2.4),
+    grass: texture(grass), grassNormal: normalFrom(grass, 0.9),
     concrete: texture(concrete), concreteNormal: normalFrom(concrete, 1),
     metal: texture(metal), metalNormal,
     wood: texture(wood), roof: texture(roof), roofNormal: normalFrom(roof, 3), plaster: texture(plaster),
-    house: texture(house), houseLight: texture(houseLight),
     facades: [0, 1, 2, 3].map(i => facade(i, random(40 + i))),
     leaves: texture(leaves, { repeat: false }), needles: texture(needles, { repeat: false }), frond: texture(frond, { repeat: false }), blades: texture(blades, { repeat: false }), bark: texture(bark),
     water: normalFrom(water, 3.5),

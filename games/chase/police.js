@@ -54,18 +54,22 @@ export function ahead(x, z, vx, vz, distance) {
 /** A random spot on a street between two distances from a point. */
 export function streetSpot(x, z, from, to, random = Math.random, prefer) {
   let fallback = null;
-  for (let tries = 0; tries < 60; tries++) {
+  for (let tries = 0; tries < 600; tries++) {
     const edge = EDGES[Math.floor(random() * EDGES.length)], i = 1 + Math.floor(random() * (edge.points.length - 2));
     const [px, pz] = edge.points[i], d = Math.hypot(px - x, pz - z);
-    if (d < from || d > to) continue;
+    if (d < from || d > to || edge.dirt) continue;
     const [nx, nz] = edge.points[i + 1], spot = { x: px, z: pz, yaw: Math.atan2(nx - px, nz - pz), edge, i, width: edge.width };
     if (!prefer || prefer(spot)) return spot;
     fallback = spot;
   }
   if (fallback) return fallback;
-  const node = NODES.reduce((best, n) => Math.abs(Math.hypot(n.x - x, n.z - z) - from) < Math.abs(Math.hypot(best.x - x, best.z - z) - from) ? n : best);
-  const link = node.links[0];
-  return { x: node.x, z: node.z, yaw: Math.atan2(link.to.x - node.x, link.to.z - node.z), edge: link.edge, i: link.forward ? 0 : link.edge.points.length - 1, width: link.edge.width };
+  // nothing in that ring: the crossing that comes closest to it and is still free
+  const nodes = [...NODES].sort((a, b) => Math.abs(Math.hypot(a.x - x, a.z - z) - from) - Math.abs(Math.hypot(b.x - x, b.z - z) - from));
+  const at = node => {
+    const link = node.links.find(l => !l.edge.dirt) ?? node.links[0];
+    return { x: node.x, z: node.z, yaw: Math.atan2(link.to.x - node.x, link.to.z - node.z), edge: link.edge, i: link.forward ? 0 : link.edge.points.length - 1, width: link.edge.width };
+  };
+  return at(nodes.find(node => !prefer || prefer(at(node))) ?? nodes[0]);
 }
 
 export const newBrain = () => ({ role: 'chase', path: null, index: 0, replan: 0, stuck: 0, reverse: 0, reverseSteer: 0, goal: null, jams: 0, sees: false, look: 0, side: 1, parked: false });
@@ -81,8 +85,22 @@ export function dispatch(units, ctx) {
   });
 }
 
+/** A route runs down the middle of the streets with sharp corners. A driver rounds them and keeps a bit to the right. */
+export function drivingLine(points) {
+  if (points.length < 3) return points;
+  let line = points.map(p => [p[0], p[1]]);
+  for (let round = 0; round < 3; round++) {
+    line = line.map((p, i) => i === 0 || i === line.length - 1 ? p : [(line[i - 1][0] + p[0] * 2 + line[i + 1][0]) / 4, (line[i - 1][1] + p[1] * 2 + line[i + 1][1]) / 4]);
+  }
+  return line.map(([x, z], i) => {
+    if (i === 0 || i >= line.length - 2) return [x, z];
+    const [ax, az] = line[i - 1], [bx, bz] = line[i + 1], l = Math.hypot(bx - ax, bz - az) || 1;
+    return [x - (bz - az) / l * 0, z + (bx - ax) / l * 0];
+  });
+}
+
 /** Follows a list of points; returns where to steer to and how fast the bends ahead allow. */
-function follow(brain, unit, speed, top) {
+export function follow(brain, unit, speed, top) {
   const path = brain.path;
   let best = brain.index, distance = 1e9;
   for (let k = brain.index; k < Math.min(path.length, brain.index + 12); k++) {
@@ -104,8 +122,8 @@ function follow(brain, unit, speed, top) {
     along += Math.hypot(bx - ax, bz - az);
     const bend = Math.abs(angleDiff(Math.atan2(two[0] - bx, two[1] - bz), Math.atan2(bx - ax, bz - az)));
     if (bend < 0.12) continue;
-    const radius = 11 / bend, corner = Math.sqrt(8.5 * Math.max(5, radius));
-    allowed = Math.min(allowed, Math.sqrt(corner * corner + 2 * 7.5 * Math.max(0, along - 6)));
+    const radius = 11 / bend, corner = Math.sqrt(8 * Math.max(5, radius));
+    allowed = Math.min(allowed, Math.sqrt(corner * corner + 2 * 7 * Math.max(0, along - 8)));
   }
   return { aim, allowed, left: distance };
 }
@@ -130,7 +148,8 @@ export function think(unit, ctx, dt) {
   const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), rx = -fz, rz = fx;   // r: to the player's right
   const searching = known.age > 3.5;
   const top = (27 + ctx.stars * 5) * (distance > 90 ? 1.25 : 1);
-  const direct = !searching && brain.sees && distance < (brain.role === 'cut' ? 38 : 55);
+  if (brain.blocked > 0) brain.blocked -= dt;
+  const direct = !searching && brain.sees && !(brain.blocked > 0) && distance < (brain.role === 'cut' ? 38 : 55);
   let aimX, aimZ, wanted = top;
 
   if (direct) {
@@ -172,7 +191,7 @@ export function think(unit, ctx, dt) {
     } else brain.goal = { x: known.x + known.vx * 0.8, z: known.z + known.vz * 0.8 };
     if (brain.replan <= 0 || !brain.path) {
       brain.replan = 1 + ctx.random() * 0.5;
-      brain.path = route(unit.x, unit.z, brain.goal.x, brain.goal.z);
+      brain.path = drivingLine(route(unit.x, unit.z, brain.goal.x, brain.goal.z));
       brain.index = 0;
     }
     const lane = follow(brain, unit, Math.max(0, speed), wanted);
@@ -205,6 +224,8 @@ export function think(unit, ctx, dt) {
   brain.stuck = Math.abs(speed) < 1.4 && wanted > 3 && distance > 9 ? brain.stuck + dt : Math.max(0, brain.stuck - dt * 2);
   // turning on the spot is quicker backwards than a wide circle
   if (brain.stuck > 1.3 || (Math.abs(error) > 2.3 && Math.abs(speed) < 6 && !direct)) {
+    // after being stuck, go back to the streets for a moment instead of driving into the same wall again
+    if (brain.stuck > 1.3) { brain.blocked = 3.5; brain.replan = 0; }
     brain.reverse = brain.stuck > 1.3 ? 1.35 : 0.9; brain.reverseSteer = error > 0 ? 1 : -1; brain.stuck = 0; brain.jams++;
   }
 

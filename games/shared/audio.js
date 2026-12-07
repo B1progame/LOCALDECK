@@ -4,7 +4,7 @@
 
 export function createAudio() {
   let ctx = null, master = null, noise = null, clip = null;
-  let muted = false;
+  let muted = false, level = 1;
   try { muted = localStorage.getItem('muted') === '1'; } catch { /* no storage */ }
 
   const silentClip = () => {
@@ -24,7 +24,7 @@ export function createAudio() {
       const limiter = ctx.createDynamicsCompressor();
       limiter.threshold.value = -14; limiter.ratio.value = 6;
       limiter.connect(ctx.destination);
-      master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(limiter);
+      master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9 * level; master.connect(limiter);
       noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = noise.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -98,12 +98,14 @@ export function createAudio() {
     toggle() {
       muted = !muted;
       try { localStorage.setItem('muted', muted ? '1' : '0'); } catch { /* no storage */ }
-      if (master) master.gain.value = muted ? 0 : 0.9;
+      if (master) master.gain.value = muted ? 0 : 0.9 * level;
       if (clip) { if (muted) clip.pause(); else clip.play().catch(() => {}); }
       return muted;
     },
     /** Silences everything while the game is paused or hidden. */
-    hold(on) { if (master) master.gain.value = on || muted ? 0 : 0.9; },
+    hold(on) { if (master) master.gain.value = on || muted ? 0 : 0.9 * level; },
+    /** Overall loudness, 0 to 1. */
+    set volume(v) { level = v; if (master && !muted) master.gain.value = 0.9 * level; },
   };
   return api;
 }

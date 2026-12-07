@@ -19,7 +19,7 @@ export function turn(v, q, out = { x: 0, y: 0, z: 0 }) {
   return out;
 }
 
-export function createVehicle(RAPIER, world, { x, y, z, yaw = 0, mass = 1450, power = 1, top = 75 } = {}) {
+export function createVehicle(RAPIER, world, { x, y, z, yaw = 0, mass = 1450, power = 1, top = 75, steady = false } = {}) {
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
     .setTranslation(x, y, z)
     .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
@@ -46,6 +46,7 @@ export function createVehicle(RAPIER, world, { x, y, z, yaw = 0, mass = 1450, po
   const state = {
     gear: 1, rpm: 900, speed: 0, forward: 0, slip: 0, steer: 0, shift: 0, grounded: 4, upsideDown: 0,
     flat: [false, false, false, false], engine: 1, manual: false, boost: false,
+    assist: 0, tyres: 1,
   };
   const v = { x: 0, y: 0, z: 0 };
 
@@ -105,11 +106,12 @@ export function createVehicle(RAPIER, world, { x, y, z, yaw = 0, mass = 1450, po
         if (input.handbrake && !front) brake = 26;
         if (flat) brake += clamp(Math.abs(forward) / 8, 0, 4);
         controller.setWheelBrake(i, brake);
-        let grip = flat ? 0.75 : front ? 2.5 : 2.35;
-        let sideways = flat ? 0.35 : front ? 0.95 : 0.9;
-        if (input.handbrake && !front) { grip = 0.85; sideways = 0.38; }
-        // hard throttle in a turn lets the rear step out
-        else if (!front && input.throttle > 0.8 && Math.abs(state.steer) > 0.6 && Math.abs(forward) < 24) sideways *= 0.72;
+        // the rear holds a little better than the front, so the car runs wide before it spins
+        let grip = flat ? 0.75 : (front ? 2.5 : 2.7) * state.tyres;
+        let sideways = flat ? 0.35 : front ? 0.95 : 1.15;
+        if (input.handbrake && !front) { grip = 1.15; sideways = 0.52; }
+        // with the help turned down, hard throttle in a turn lets the rear step out
+        else if (!front && input.throttle > 0.8 && Math.abs(state.steer) > 0.6 && Math.abs(forward) < 24) sideways *= 0.7 + 0.3 * state.assist;
         controller.setWheelFrictionSlip(i, grip);
         controller.setWheelSideFrictionStiffness(i, sideways);
       }
@@ -120,6 +122,11 @@ export function createVehicle(RAPIER, world, { x, y, z, yaw = 0, mass = 1450, po
       body.resetTorques(false);
       const drag = 0.42 + flats * 0.25;
       body.addForce({ x: -vel.x * state.speed * drag - vel.x * 14, y: -(grounded ? state.speed * state.speed * 1.1 : 0), z: -vel.z * state.speed * drag - vel.z * 14 }, true);
+      if (steady && up.y < 0.9) {
+        // police drivers are not meant to roll about: a push back towards the wheels
+        const w = body.angvel(), k = mass * 9;
+        body.addTorque({ x: -up.z * k - w.x * mass * 1.5, y: 0, z: up.x * k - w.z * mass * 1.5 }, true);
+      }
       if (grounded < 2 && !state.upsideDown) {
         // wheels off the ground: the spin around the long axis dies down, so crests do not roll the car
         const w = body.angvel(), roll = w.x * fwd.x + w.y * fwd.y + w.z * fwd.z, damping = -roll * mass * 1.7;
@@ -133,6 +140,16 @@ export function createVehicle(RAPIER, world, { x, y, z, yaw = 0, mass = 1450, po
         // anti roll bars: keep the body from tipping in hard turns
         const roll = -side.y;
         body.addTorque({ x: fwd.x * -roll * 9000, y: fwd.y * -roll * 9000, z: fwd.z * -roll * 9000 }, true);
+        if (state.assist > 0 && !input.handbrake && !flats && Math.abs(forward) > 4) {
+          // stability control: the car only turns as fast as the front wheels ask for, and slides get caught
+          const w = body.angvel(), yawRate = w.x * up.x + w.y * up.y + w.z * up.z;
+          const wanted = clamp(forward * Math.tan(angle) / 2.8, -9.5 / Math.abs(forward), 9.5 / Math.abs(forward));
+          const excess = Math.abs(yawRate) > Math.abs(wanted) || yawRate * wanted < 0 ? wanted - yawRate : 0;
+          const twist = excess * mass * 6.5 * state.assist;
+          const push = -clamp(lateral, -6, 6) * mass * 1.7 * state.assist;
+          body.addTorque({ x: up.x * twist, y: up.y * twist, z: up.z * twist }, true);
+          body.addForce({ x: side.x * push, y: 0, z: side.z * push }, true);
+        }
       }
     },
     shiftGear(by) { state.gear = clamp(state.gear + by, 1, GEARS.length); state.shift = 0.2; },

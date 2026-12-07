@@ -1,26 +1,46 @@
-// Cobalt Island. The coast, every street, lot and place is laid out by hand here, so it is the same map every time.
+// The world: Cobalt Island, the Neon City next to it and Sunset Beach in the north, joined by causeways.
+// Coast, streets, lots and places are laid out by hand here, so it is the same map every time.
 // No graphics in here: heights, roads and routes only.
 import { clamp, lerp, smooth, noise, random } from '../shared/util.js';
 
-export const BOUNDS = { x0: -640, x1: 640, z0: -540, z1: 520 };
-export const CELL = 4;
+export const BOUNDS = { x0: -640, x1: 1640, z0: -540, z1: 1140 };
+export const CELL = 5;
 
 export const COAST = [
   [-535, -335], [-430, -425], [-250, -455], [-90, -450], [100, -468], [290, -430], [440, -325], [545, -200], [585, 30],
   [548, 195], [500, 315], [385, 385], [235, 432], [10, 448], [-190, 432], [-365, 440], [-482, 345], [-560, 205], [-578, 0], [-572, -195],
 ];
-const HILLS = [[-262, 228, 185, 30], [-455, 55, 95, 9], [95, 305, 105, 8], [-420, -210, 100, 6]];
+const NEON = [[772, -285], [850, -395], [1100, -425], [1360, -400], [1500, -330], [1570, -90], [1575, 130], [1495, 345], [1350, 405], [1060, 420], [850, 385], [775, 260], [750, 40]];
+const SUNSET = [[-505, 700], [-390, 635], [-170, 620], [60, 628], [300, 640], [480, 710], [520, 860], [430, 1000], [230, 1078], [-60, 1100], [-300, 1068], [-460, 960], [-540, 830]];
+export const COASTS = [COAST, NEON, SUNSET];
+export const DISTRICTS = [
+  { de: 'Cobalt Island', en: 'Cobalt Island', x: 0, z: 150 },
+  { de: 'Neon City', en: 'Neon City', x: 1140, z: 60 },
+  { de: 'Sunset Beach', en: 'Sunset Beach', x: 0, z: 910 },
+];
+export const district = (x, z) => x > 700 ? 'neon' : z > 540 ? 'sunset' : 'cobalt';
+const HILLS = [[-262, 228, 185, 30], [-455, 55, 95, 9], [95, 305, 105, 8], [-420, -210, 100, 6], [-390, 880, 130, 22], [330, 880, 110, 11], [1480, 250, 90, 9]];
 
 const N = {};
-const node = (name, x, z) => (N[name] = { name, x, z, links: [] });
+const node = (name, x, z) => (N[name] = { name, x, z, links: [], signal: /^[gn]/.test(name) });
 const XS = [-120, 0, 120, 240], ZS = [-160, -40, 80];
 XS.forEach((x, i) => ZS.forEach((z, j) => node(`g${i}${j}`, x, z)));
 for (const [name, x, z] of [
   ['r1', -452, -292], ['r2', -212, -388], ['r3', 60, -402], ['r4', 322, -345], ['r5', 468, -185], ['r6', 502, 42],
   ['r7', 434, 252], ['r8', 212, 362], ['r9', -58, 388], ['r10', -318, 378], ['r11', -482, 198], ['r12', -502, -72],
-  ['s1', -312, -72], ['s2', -312, -232], ['s3', -204, -232], ['s4', -204, -72],
+  ['s1', -312, -72], ['s2', -312, -232], ['s3', -204, -232], ['s4', -204, -72], ['s5', -258, -72], ['s6', -312, -127],
   ['d1', 362, -40], ['d2', 372, -190], ['a1', 262, 202], ['a2', 404, 172],
   ['h0', -262, 62], ['h1', -382, 168], ['h2', -318, 282], ['h3', -178, 262], ['h4', -252, 196],
+]) node(name, x, z);
+export const NX = [900, 1020, 1140, 1260, 1380], NZ = [-240, -120, 0, 120, 240];
+NX.forEach((x, i) => NZ.forEach((z, j) => node(`n${i}${j}`, x, z)));
+for (const [name, x, z] of [
+  ['q1', 842, -326], ['q2', 1140, -358], ['q3', 1448, -322], ['q4', 1508, 6], ['q5', 1442, 320], ['q6', 1140, 352], ['q7', 842, 322],
+]) node(name, x, z);
+export const TX = [-240, -120, 0, 120, 240], TZ = [720, 830];
+TX.forEach((x, i) => TZ.forEach((z, j) => node(`t${i}${j}`, x, z)));
+for (const [name, x, z] of [
+  ['o1', -420, 742], ['o2', -430, 900], ['o3', -270, 1000], ['o4', 0, 1016], ['o5', 270, 975], ['o6', 430, 830], ['o7', 400, 724],
 ]) node(name, x, z);
 
 /** [from, to, width, ...points the road bends through] */
@@ -30,7 +50,9 @@ const ROADS = [
   ['r1', 'r2', 14, [-380, -368], [-300, -396]], ['r2', 'r3', 14, [-90, -392], [-20, -408]], ['r3', 'r4', 14, [190, -402]],
   ['r4', 'r5', 14, [412, -282]], ['r5', 'r6', 14, [512, -78]], ['r6', 'r7', 14, [494, 160]], ['r7', 'r8', 14, [382, 328], [295, 352]],
   ['r8', 'r9', 14, [80, 392]], ['r9', 'r10', 14, [-188, 392]], ['r10', 'r11', 14, [-420, 328]], ['r11', 'r12', 14, [-522, 70]], ['r12', 'r1', 14, [-506, -200]],
-  ['s1', 's2', 11], ['s2', 's3', 11], ['s3', 's4', 11], ['s4', 's1', 11],
+  ['s1', 's6', 11], ['s6', 's2', 11], ['s2', 's3', 11], ['s3', 's4', 11], ['s4', 's5', 11], ['s5', 's1', 11],
+  // the lane past your garage
+  ['s5', 's6', 9, [-258, -110], [-272, -127]],
   ['s3', 'g00', 11, [-160, -196]], ['s4', 'g01', 11, [-160, -50]], ['s2', 'r1', 11, [-390, -262]], ['s1', 'r12', 11, [-410, -80]],
   ['g00', 'r2', 14, [-138, -262], [-196, -318]], ['g10', 'r3', 14, [6, -268], [42, -326]], ['g30', 'r4', 14, [262, -262]],
   ['g31', 'd1', 14], ['d1', 'd2', 13, [388, -108]], ['d2', 'r5', 13], ['d1', 'r6', 13, [438, -8]],
@@ -38,6 +60,27 @@ const ROADS = [
   ['g12', 'r9', 12, [-8, 180], [34, 260], [-12, 330]], ['g02', 'h0', 12, [-178, 76]], ['h0', 'r11', 12, [-360, 92], [-428, 160]],
   ['h0', 'h1', 10, [-330, 96], [-374, 128]], ['h1', 'h2', 10, [-388, 228], [-362, 268]], ['h2', 'h3', 10, [-260, 300], [-208, 292]],
   ['h3', 'h4', 10, [-176, 214], [-210, 188]], ['h3', 'r9', 10, [-124, 302], [-92, 350]],
+  // ---- Neon City ----
+  ...[0, 1, 2, 3, 4].flatMap(j => [0, 1, 2, 3].map(i => [`n${i}${j}`, `n${i + 1}${j}`, 16])),
+  ...[0, 1, 2, 3, 4].flatMap(i => [0, 1, 2, 3].map(j => [`n${i}${j}`, `n${i}${j + 1}`, 16])),
+  ['q1', 'q2', 14, [980, -362]], ['q2', 'q3', 14, [1310, -362]], ['q3', 'q4', 14, [1512, -200]], ['q4', 'q5', 14, [1514, 190]],
+  ['q5', 'q6', 14, [1310, 360]], ['q6', 'q7', 14, [980, 360]], ['q7', 'q1', 14, [804, 180], [806, -200]],
+  ['n00', 'q1', 12], ['n20', 'q2', 12], ['n40', 'q3', 12], ['n42', 'q4', 14], ['n44', 'q5', 12], ['n24', 'q6', 12], ['n04', 'q7', 12],
+  // ---- Sunset Beach ----
+  ...[0, 1].flatMap(j => [0, 1, 2, 3].map(i => [`t${i}${j}`, `t${i + 1}${j}`, 12])),
+  ...[0, 1, 2, 3, 4].map(i => [`t${i}0`, `t${i}1`, 12]),
+  ['t00', 'o1', 12], ['o1', 'o2', 12, [-478, 810]], ['o2', 'o3', 12, [-380, 980]], ['o3', 'o4', 12, [-140, 1030]], ['o4', 'o5', 12, [140, 1030]],
+  ['o5', 'o6', 12, [390, 930]], ['o6', 'o7', 12, [455, 770]], ['o7', 't40', 12], ['t21', 'o4', 12], ['t01', 'o3', 11, [-266, 900]], ['t41', 'o5', 11, [262, 900]],
+  // ---- causeways between the three ----
+  ['r6', 'n02', 15, [610, 42], [760, 6]], ['r5', 'n01', 14, [600, -196], [760, -150]],
+  ['r9', 't20', 14, [-40, 500], [6, 610]], ['q7', 'o7', 13, [740, 440], [560, 650]],
+];
+/** Dirt tracks that cut corners. Ordinary drivers stay away from them. */
+const TRACKS = [
+  ['h4', 'r10', 6, [-282, 262], [-330, 330]], ['s2', 'r2', 6, [-300, -312], [-262, -362]], ['a1', 'r7', 6, [330, 236], [420, 244]],
+  ['h0', 'r12', 6, [-340, 20], [-432, -40]], ['r4', 'd2', 6, [352, -300], [368, -240]], ['r11', 'r10', 6, [-448, 256], [-390, 344]],
+  ['o1', 't01', 6, [-380, 808], [-300, 856]], ['o2', 'o4', 6, [-240, 940], [-110, 966]], ['t40', 'o6', 6, [330, 790]],
+  ['q4', 'q6', 6, [1470, 150], [1330, 300]], ['t00', 'r9', 6, [-200, 640], [-110, 520], [-100, 430]],
 ];
 
 /** Flat paved places: [name, x, z, width, depth, kind] */
@@ -47,6 +90,9 @@ export const PADS = [
   ['depot', 436, -112, 56, 74, 'yard'], ['harbour', 436, -208, 40, 60, 'yard'], ['hideout', -258, -150, 52, 46, 'forecourt'],
   ['gas1', -258, -300, 44, 34, 'gas'], ['gas2', 316, 108, 46, 36, 'gas'], ['gas3', -462, 118, 36, 30, 'gas'],
   ['airfield', 356, 262, 118, 46, 'runway'], ['summit', -262, 232, 44, 40, 'forecourt'],
+  ['neonplaza', 1080, 60, 92, 90, 'parking'], ['club', 1200, -86, 60, 30, 'forecourt'], ['tech', 1320, 158, 60, 30, 'forecourt'],
+  ['helipad', 960, 180, 70, 70, 'yard'], ['neongas', 848, -222, 40, 34, 'gas'], ['neonlot', 1320, -180, 90, 88, 'parking'],
+  ['motel', -60, 766, 84, 56, 'forecourt'], ['sunlot', 180, 776, 84, 70, 'parking'], ['sungas', -330, 706, 40, 32, 'gas'], ['pier', 150, 1048, 50, 28, 'forecourt'],
 ];
 
 export const HIDEOUT = { x: -258, z: -150 };
@@ -57,9 +103,22 @@ export const HEISTS = [
   { id: 'depot', de: 'Hafenlager', en: 'Harbour depot', x: 430, z: -112, loot: 30000, seconds: 5 },
   { id: 'summit', de: 'Villa am Berg', en: 'Hill villa', x: -262, z: 232, loot: 35000, seconds: 5 },
   { id: 'gas1', de: 'Tankstelle Süd', en: 'South gas station', x: -258, z: -300, loot: 6000, seconds: 3 },
-  { id: 'gas2', de: 'Tankstelle Ost', en: 'East gas station', x: 316, z: 108, loot: 7000, seconds: 3 },
-  { id: 'gas3', de: 'Tankstelle West', en: 'West gas station', x: -462, z: 118, loot: 5000, seconds: 3 },
+  { id: 'gas2', de: 'Tankstelle West', en: 'West gas station', x: 316, z: 108, loot: 7000, seconds: 3 },
+  { id: 'gas3', de: 'Tankstelle Ost', en: 'East gas station', x: -462, z: 118, loot: 5000, seconds: 3 },
+  { id: 'club', de: 'Nachtclub Pulse', en: 'Pulse nightclub', x: 1200, z: -88, loot: 55000, seconds: 5 },
+  { id: 'tech', de: 'Datentresor', en: 'Data vault', x: 1320, z: 156, loot: 90000, seconds: 7 },
+  { id: 'neongas', de: 'Tankstelle Neon', en: 'Neon gas station', x: 848, z: -222, loot: 8000, seconds: 3 },
+  { id: 'motel', de: 'Motel-Kasse', en: 'Motel safe', x: -60, z: 768, loot: 14000, seconds: 4 },
+  { id: 'sungas', de: 'Tankstelle Sunset', en: 'Sunset gas station', x: -330, z: 706, loot: 6000, seconds: 3 },
 ];
+/** Where passengers and parcels go. */
+export const PLACES = [
+  ['Zentralbank', 'Central Bank', 60, -40], ['Juwelier', 'Jeweller', 180, 80], ['Casino', 'Casino', -78, -388], ['Südstrand', 'South beach', 150, -366],
+  ['Flugplatz', 'Airfield', 296, 262], ['Hafen', 'Harbour', 436, -208], ['Villa am Berg', 'Hill villa', -262, 232], ['Marktplatz', 'Market square', -60, 20],
+  ['Wohnviertel', 'Suburbs', -312, -150], ['Neon-Platz', 'Neon plaza', 1080, 60], ['Nachtclub', 'Nightclub', 1200, -90], ['Datentresor', 'Data vault', 1320, 156],
+  ['Helipad', 'Helipad', 960, 180], ['Neon Süd', 'Neon south', 1140, -358], ['Motel', 'Motel', -60, 768], ['Strandsteg', 'Beach pier', 150, 1042],
+  ['Sunset-Parkplatz', 'Sunset car park', 180, 776], ['Dünen', 'Dunes', -430, 900],
+].map(([de, en, x, z]) => ({ de, en, x, z }));
 /** Wooden and steel kickers: [x, z, heading, width, length, height] */
 export const RAMPS = [
   [360, 262, Math.PI / 2, 8, 12, 2.6], [436, 262, -Math.PI / 2, 8, 12, 2.2], [418, -165, Math.PI, 7, 10, 2.1],
@@ -67,10 +126,21 @@ export const RAMPS = [
 ];
 
 // ---------- terrain ----------
+const boxes = COASTS.map(c => [Math.min(...c.map(p => p[0])), Math.min(...c.map(p => p[1])), Math.max(...c.map(p => p[0])), Math.max(...c.map(p => p[1]))]);
 function insideness(x, z) {
+  let best = -1e9;
+  for (let i = 0; i < COASTS.length; i++) {
+    // a coast far away cannot be the nearest one
+    const [x0, z0, x1, z1] = boxes[i], away = Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1));
+    if (away > 0 && -away <= best) continue;
+    best = Math.max(best, within(COASTS[i], x, z));
+  }
+  return best;
+}
+function within(coast, x, z) {
   let inside = false, near = 1e9;
-  for (let i = 0, j = COAST.length - 1; i < COAST.length; j = i++) {
-    const [ax, az] = COAST[i], [bx, bz] = COAST[j];
+  for (let i = 0, j = coast.length - 1; i < coast.length; j = i++) {
+    const [ax, az] = coast[i], [bx, bz] = coast[j];
     if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside;
     const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz));
     near = Math.min(near, Math.hypot(x - ax - dx * t, z - az - dz * t));
@@ -114,12 +184,12 @@ function smoothLine(points) {
   return out;
 }
 
-export const EDGES = ROADS.map(([a, b, width, ...mids]) => {
+export const EDGES = [...ROADS.map(r => [r, false]), ...TRACKS.map(r => [r, true])].map(([[a, b, width, ...mids], dirt]) => {
   const from = N[a], to = N[b];
   const points = smoothLine([[from.x, from.z], ...mids, [to.x, to.z]]);
   let length = 0;
   for (let i = 1; i < points.length; i++) length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
-  const edge = { a: from, b: to, width, points, length };
+  const edge = { a: from, b: to, width, points, length, dirt, bridge: points.some(([x, z]) => insideness(x, z) < -6) };
   from.links.push({ to, edge, forward: true });
   to.links.push({ to: from, edge, forward: false });
   return edge;
@@ -235,7 +305,7 @@ function dijkstra(start, goalA, goalB) {
     open.delete(current);
     if (current === goalA && (!goalB || back.has(goalB) || cost.has(goalB))) break;
     for (const { to, edge } of current.links) {
-      const next = cost.get(current) + edge.length;
+      const next = cost.get(current) + edge.length * (edge.dirt ? 1.35 : 1);
       if (next < (cost.get(to) ?? 1e12)) { cost.set(to, next); back.set(to, current); open.add(to); }
     }
   }
@@ -264,7 +334,7 @@ export function route(fromX, fromZ, toX, toZ) {
 
 // ---------- what stands where ----------
 export function layout() {
-  const r = random(2026), buildings = [], trees = [], lamps = [], props = [], parked = [], rails = [];
+  const r = random(2026), buildings = [], trees = [], lamps = [], props = [], parked = [], rails = [], beach = [];
   const taken = [];
   const free = (x, z, w, d, margin = 2) => {
     if (inPad(x, z, Math.max(w, d) / 2 + 2)) return false;
@@ -289,6 +359,29 @@ export function layout() {
   mark('depot', 478, -112, 22, 52, 9); mark('hideout', -258, -183, 30, 16, 6.5); mark('villa', -262, 262, 26, 14, 7);
   mark('shop', -258, -324, 22, 9, 4.5); mark('shop', 316, 134, 22, 9, 4.5); mark('shop', -462, 140, 20, 9, 4.5);
   mark('hangar', 356, 304, 40, 24, 11);
+  mark('club', 1200, -58, 44, 20, 12); mark('tech', 1320, 186, 30, 24, 74); mark('shop', 848, -246, 22, 9, 4.5);
+  mark('motel', -60, 804, 70, 12, 7); mark('shop', -330, 684, 20, 9, 4.5);
+
+  // Neon City: sixteen blocks of towers, with an alley through the middle of each
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const cx = NX[i] + 60, cz = NZ[j] + 60, core = Math.abs(i - 1.5) < 1 && Math.abs(j - 1.5) < 1;
+    for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) {
+      if (!u && !v) continue;
+      const w = 23 + r() * 8, d = 23 + r() * 8;
+      build('neon', cx + u * 33, cz + v * 33, w, d, core ? 48 + r() * r() * 90 : 20 + r() * 34, 0, Math.floor(r() * 6));
+    }
+  }
+  // Sunset Beach: low painted houses along the streets
+  for (const edge of EDGES) {
+    if (!/^[to]/.test(edge.a.name) || !/^[to]/.test(edge.b.name) || edge.dirt) continue;
+    for (let i = 3; i < edge.points.length - 3; i += 4) {
+      const [x, z] = edge.points[i], [nx, nz] = edge.points[i + 1], turn = Math.atan2(nx - x, nz - z);
+      for (const side of [-1, 1]) {
+        const off = edge.width / 2 + 12 + r() * 4;
+        if (r() < 0.8) build('adobe', x + Math.cos(turn) * off * side, z - Math.sin(turn) * off * side, 9 + r() * 5, 8 + r() * 3, r() < 0.3 ? 7 : 4, turn, Math.floor(r() * 6));
+      }
+    }
+  }
 
   // downtown: six blocks between the grid streets
   for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
@@ -326,19 +419,22 @@ export function layout() {
   }
 
   // trees: palms near the beach and in town, leaves and pines inland
-  for (let i = 0; i < 5200 && trees.length < 900; i++) {
-    const x = lerp(-570, 570, r()), z = lerp(-460, 440, r());
+  for (let i = 0; i < 26000 && trees.length < 1700; i++) {
+    const x = lerp(-570, 1570, r()), z = lerp(-460, 1100, r());
     if (Math.abs(x - 60) < 190 && Math.abs(z + 40) < 125) continue;
+    if (x > 870 && x < 1410 && z > -270 && z < 270) continue;
     if (!free(x, z, 3, 3, 1)) continue;
     const d = insideness(x, z), h = heightAt(x, z);
-    const kind = d < 65 || z < -340 ? 'palm' : h > 12 || noise(x * 0.012, z * 0.012) > 0.12 ? 'pine' : 'leaf';
+    if (z > 560 && x < 700 && r() < 0.55) continue;
+    const kind = d < 65 || z < -340 || z > 560 ? 'palm' : h > 12 || noise(x * 0.012, z * 0.012) > 0.12 ? 'pine' : 'leaf';
     trees.push({ kind, x, z, y: h, size: 0.8 + r() * 0.6, turn: r() * 7 });
     taken.push([x, z, 1.2, 1.2]);
   }
 
   // street furniture along the town streets, lamps along all of them
   for (const edge of EDGES) {
-    const town = /^[gs]/.test(edge.a.name) && /^[gs]/.test(edge.b.name);
+    if (edge.dirt) continue;
+    const town = /^[gsnt]/.test(edge.a.name) && /^[gsnt]/.test(edge.b.name);
     const hill = edge.a.name.startsWith('h') && edge.b.name !== 'r11';
     let side = 1;
     for (let i = 4; i < edge.points.length - 3; i += town ? 5 : 8) {
@@ -360,6 +456,15 @@ export function layout() {
         if (nearRoad(px, pz).distance > edge.width / 2 + 0.6 && !inPad(px, pz, 1) && heightAt(px, pz) > 6) rails.push({ x: px, z: pz, y: heightAt(px, pz), turn, length: length + 0.4 });
       }
     }
+    // and along the causeways, over the water
+    if (edge.bridge) for (let i = 0; i < edge.points.length - 1; i++) {
+      const [x, z] = edge.points[i], [nx, nz] = edge.points[i + 1], turn = Math.atan2(nx - x, nz - z), length = Math.hypot(nx - x, nz - z);
+      if (insideness((x + nx) / 2, (z + nz) / 2) > 4) continue;
+      for (const s of [-1, 1]) {
+        const off = edge.width / 2 + 1.4, px = (x + nx) / 2 + Math.cos(turn) * off * s, pz = (z + nz) / 2 - Math.sin(turn) * off * s;
+        if (nearRoad(px, pz, 2).distance > edge.width / 2 + 0.6) rails.push({ x: px, z: pz, y: heightAt(px, pz), turn, length: length + 0.4 });
+      }
+    }
   }
 
   // parked cars in the lots, in rows with aisles to drive through
@@ -375,6 +480,14 @@ export function layout() {
   for (let k = 0; k < 22; k++) props.push({ kind: 'cone', x: 300 + k * 5.2, z: 246 + (k % 2) * 1.5, y: heightAt(300 + k * 5.2, 246), turn: 0 });
   for (let k = 0; k < 14; k++) { const x = 424 + (k % 4) * 1.1, z = -86 + Math.floor(k / 4) * 1.1; props.push({ kind: 'barrel', x, z, y: heightAt(x, z), turn: 0 }); }
 
-  return { buildings, trees, lamps, props, parked, rails };
+  // beach life: umbrellas, loungers and a couple of nets
+  const sands = [[-260, 80, -448, -398], [-230, 300, 1046, 1088]];
+  for (const [x0, x1, z0, z1] of sands) for (let i = 0; i < 700; i++) {
+    const x = lerp(x0, x1, r()), z = lerp(z0, z1, r()), d = insideness(x, z);
+    if (d < 6 || d > 34 || nearRoad(x, z).distance < 12 || inPad(x, z, 3) || beach.some(b => Math.hypot(b.x - x, b.z - z) < 7)) continue;
+    beach.push({ x, z, y: heightAt(x, z), turn: r() * 7, color: Math.floor(r() * 5), kind: r() < 0.06 ? 'net' : 'umbrella' });
+  }
+
+  return { buildings, trees, lamps, props, parked, rails, beach };
 }
 export { insideness };

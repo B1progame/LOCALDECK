@@ -1,5 +1,5 @@
 // The map of the island (small round one and big one) and the instruments.
-import { BOUNDS, COAST, EDGES, PADS, HEISTS, HIDEOUT, heightAt } from './map.js';
+import { BOUNDS, COASTS, DISTRICTS, EDGES, PADS, HEISTS, HIDEOUT, heightAt } from './map.js';
 
 const W = BOUNDS.x1 - BOUNDS.x0, H = BOUNDS.z1 - BOUNDS.z0;
 
@@ -11,8 +11,7 @@ export function drawIsland(buildings) {
   const X = x => BOUNDS.x1 - x, Y = z => BOUNDS.z1 - z;
   g.fillStyle = '#10283d'; g.fillRect(0, 0, W, H);
   g.beginPath();
-  COAST.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](X(x), Y(z)));
-  g.closePath();
+  for (const coast of COASTS) { coast.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](X(x), Y(z))); g.closePath(); }
   g.strokeStyle = '#1c4a63'; g.lineWidth = 34; g.stroke();
   g.strokeStyle = '#8d7c58'; g.lineWidth = 12; g.stroke();
   g.fillStyle = '#2e4130'; g.fill();
@@ -24,9 +23,13 @@ export function drawIsland(buildings) {
   g.restore();
   for (const [, x, z, w, d] of PADS) { g.fillStyle = '#4a4f57'; g.fillRect(X(x + w / 2), Y(z + d / 2), w, d); }
   g.lineCap = 'round'; g.lineJoin = 'round';
+  g.setLineDash([9, 7]); g.strokeStyle = '#a98a5c'; g.lineWidth = 5;
+  for (const edge of EDGES) if (edge.dirt) { g.beginPath(); edge.points.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](X(x), Y(z))); g.stroke(); }
+  g.setLineDash([]);
   for (const [color, extra] of [['#1d222a', 6], ['#aab3c2', 0]]) {
     g.strokeStyle = color;
     for (const edge of EDGES) {
+      if (edge.dirt) continue;
       g.lineWidth = edge.width * 0.82 + extra;
       g.beginPath(); edge.points.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](X(x), Y(z))); g.stroke();
     }
@@ -58,7 +61,8 @@ export function drawMini(g, size, island, state, zoom) {
     if (d > max) { px *= max / d; py *= max / d; }
     return [X(state.x) + px, Y(state.z) + py];
   };
-  for (const h of state.heists) dot(g, ...clampTo(h.x, h.z), '#ffc21f', 5 / zoom);
+  for (const h of state.heists) if (Math.hypot(h.x - state.x, h.z - state.z) < 420) dot(g, ...clampTo(h.x, h.z), '#ffc21f', 5 / zoom);
+  for (const m of state.marks ?? []) dot(g, ...clampTo(m.x, m.z), m.color, 6 / zoom);
   dot(g, ...clampTo(HIDEOUT.x, HIDEOUT.z), '#35e07a', 6 / zoom);
   if (state.target) { const [px, py] = clampTo(state.target.x, state.target.z); g.strokeStyle = '#fff'; g.lineWidth = 2 / zoom; g.beginPath(); g.arc(px, py, 8 / zoom, 0, 7); g.stroke(); }
   for (const cop of state.cops) dot(g, X(cop.x), Y(cop.z), Math.floor(state.time * 5) % 2 ? '#ff3b30' : '#3d8bff', 4.8 / zoom);
@@ -69,16 +73,21 @@ export function drawMini(g, size, island, state, zoom) {
 }
 
 export function drawBig(canvas, island, state, de) {
+  const s = W / 1280;
   const g = canvas.getContext('2d'), { X, Y } = island;
   canvas.width = W; canvas.height = H;
   g.drawImage(island.canvas, 0, 0);
   if (state.route?.length > 1) { g.strokeStyle = '#ffbf2f'; g.lineWidth = 8; g.lineCap = 'round'; g.lineJoin = 'round'; line(g, state.route, X, Y); }
-  g.font = '700 20px system-ui, sans-serif'; g.textAlign = 'center';
+  g.textAlign = 'center';
+  g.font = `italic 900 ${Math.round(30 * s)}px system-ui, sans-serif`; g.fillStyle = 'rgba(255,255,255,.4)';
+  for (const d of DISTRICTS) g.fillText((de ? d.de : d.en).toUpperCase(), X(d.x), Y(d.z));
+  g.font = `700 ${Math.round(17 * s)}px system-ui, sans-serif`;
   const place = (x, z, color, text) => {
-    dot(g, X(x), Y(z), color, 11);
-    g.lineWidth = 5; g.strokeStyle = 'rgba(8,12,20,.85)'; g.strokeText(text, X(x), Y(z) - 18);
-    g.fillStyle = '#fff'; g.fillText(text, X(x), Y(z) - 18);
+    dot(g, X(x), Y(z), color, 9 * s);
+    g.lineWidth = 5; g.strokeStyle = 'rgba(8,12,20,.85)'; g.strokeText(text, X(x), Y(z) - 15 * s);
+    g.fillStyle = '#fff'; g.fillText(text, X(x), Y(z) - 15 * s);
   };
+  for (const m of state.marks ?? []) place(m.x, m.z, m.color, m.name);
   for (const h of HEISTS) if (state.heists.includes(h)) place(h.x, h.z, '#ffc21f', `${de ? h.de : h.en}  $${h.loot / 1000}k`);
   place(HIDEOUT.x, HIDEOUT.z, '#35e07a', de ? 'Werkstatt (Geld sichern)' : 'Garage (bank money)');
   if (state.target) { g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(X(state.target.x), Y(state.target.z), 20, 0, 7); g.stroke(); }

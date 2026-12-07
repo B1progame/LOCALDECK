@@ -52,18 +52,32 @@ function model() {
   for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(0.02, 1.2, 0.13).rotateX(i * Math.PI * 2 / 3), M.blade, 0, 0, 0, tail);
   body.add(tail);
   // the gunner in the open door
-  add(new RoundedBoxGeometry(0.34, 0.5, 0.3, 2, 0.1), M.dark, 1.12, 0.12, -0.55);
-  add(new THREE.SphereGeometry(0.15, 12, 10), M.dark, 1.18, 0.5, -0.55);
-  add(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 8).rotateZ(Math.PI / 2), M.dark, 1.55, 0.15, -0.55);
+  for (const part of [
+    add(new RoundedBoxGeometry(0.34, 0.5, 0.3, 2, 0.1), M.dark, 1.12, 0.12, -0.55),
+    add(new THREE.SphereGeometry(0.15, 12, 10), M.dark, 1.18, 0.5, -0.55),
+    add(new THREE.CylinderGeometry(0.035, 0.035, 0.9, 8).rotateZ(Math.PI / 2), M.dark, 1.55, 0.15, -0.55),
+  ]) part.userData.gunner = true;
   const red = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft('255,60,40'), color: new THREE.Color(3, 3, 3), depthWrite: false }));
   red.position.set(0, -0.35, -2.1); red.scale.setScalar(0.8); body.add(red);
   return { root, body, rotor, tail, red };
 }
 
+/** The same airframe in civilian colours, to fly yourself: no gunner, no lettering. */
+export function heliModel() {
+  const heli = model();
+  const paint = new THREE.MeshPhysicalMaterial({ color: 0xd8641c, metalness: 0.45, roughness: 0.32, clearcoat: 1 });
+  const police = materials();
+  heli.root.traverse(part => {
+    if (part.material === police.hull) part.material = paint;
+    if (part.material === police.text || part.userData.gunner || part.isSprite) part.visible = false;
+  });
+  return { root: heli.root, rotor: heli.rotor, tail: heli.tail };
+}
+
 export function createHelicopter(scene) {
   const heli = model();
-  const lamp = new THREE.SpotLight(0xe8f1ff, 1400, 90, 0.15, 0.45, 1.4);
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 28, 1, true).translate(0, -0.5, 0), new THREE.MeshBasicMaterial({ color: 0xbcd4ff, transparent: true, opacity: 0.042, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const lamp = new THREE.SpotLight(0xe8f1ff, 800, 90, 0.15, 0.45, 1.4);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 28, 1, true).translate(0, -0.5, 0), new THREE.MeshBasicMaterial({ color: 0xbcd4ff, transparent: true, opacity: 0.018, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   const state = { x: 0, y: 40, z: 0, vx: 0, vz: 0, yaw: 0, angle: Math.random() * 6, burst: 0, wait: 4, shot: 0, active: false, aimX: 0, aimZ: 0 };
   const down = new THREE.Vector3(0, -1, 0), beam = new THREE.Vector3();
   let time = 0;

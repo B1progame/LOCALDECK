@@ -5,7 +5,7 @@ const KEYS = {
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
   jump: ['Space'], boost: ['ShiftLeft', 'ShiftRight'], reset: ['KeyR'], camera: ['KeyC'], pause: ['KeyP', 'Escape'],
   horn: ['KeyH'], lights: ['KeyL'], back: ['KeyV'], map: ['KeyM'], radio: ['KeyN'], gearbox: ['KeyT'], gearUp: ['KeyE'], gearDown: ['KeyQ'],
-  leanBack: ['KeyQ'], leanFwd: ['KeyE'], frontBrake: ['KeyF'],
+  leanBack: ['KeyQ'], leanFwd: ['KeyE'], frontBrake: ['KeyF'], enter: ['KeyF', 'Enter'], fire: ['KeyX', 'KeyJ'], gadget: ['KeyG'],
 };
 
 export function createInput({ buttons = [] } = {}) {
@@ -16,7 +16,7 @@ export function createInput({ buttons = [] } = {}) {
   addEventListener('keydown', event => {
     if (!down.has(event.code)) pressed.add(event.code);
     down.add(event.code);
-    if (/^(Arrow|Space)/.test(event.code)) event.preventDefault();
+    if (/^(Arrow|Space)/.test(event.code) && !(event.target instanceof HTMLInputElement)) event.preventDefault();
   });
   addEventListener('keyup', event => down.delete(event.code));
   addEventListener('blur', () => { down.clear(); held.clear(); stick = null; stickX = stickY = 0; });
@@ -80,6 +80,7 @@ export function createInput({ buttons = [] } = {}) {
       let up = key('up') ? 1 : 0, back = key('down') ? 1 : 0;
       let jump = hit('jump'), boost = key('boost'), reset = hit('reset'), camera = hit('camera'), pause = hit('pause'), jumpHeld = key('jump');
       let horn = key('horn'), back2 = key('back'), lights = hit('lights'), map = hit('map'), radio = hit('radio'), gearbox = hit('gearbox'), gearUp = hit('gearUp'), gearDown = hit('gearDown');
+      let enter = hit('enter'), fire = hit('fire'), gadget = hit('gadget'), fireHeld = key('fire');
       // body weight: -1 back, 1 forward (keys, dragging the stick up or down, right stick of a gamepad)
       let lean = (key('leanFwd') ? 1 : 0) - (key('leanBack') ? 1 : 0), front = key('frontBrake') ? 1 : 0;
       if (!lean && Math.abs(stickY) > 0.45) lean = -Math.sign(stickY);
@@ -94,9 +95,10 @@ export function createInput({ buttons = [] } = {}) {
         horn ||= b(10); back2 ||= b(11); map ||= edge(8); radio ||= edge(14); lights ||= edge(15);
         if (Math.abs(pad.axes[3] ?? 0) > 0.3) lean = -pad.axes[3];
         front = Math.max(front, pad.buttons[4]?.value ?? 0);
+        enter ||= edge(4); fire ||= edge(5); fireHeld ||= b(5); gadget ||= edge(12);
         padPrev = pad.buttons.map(button => button.pressed);
       }
-      const state = { lean, front, steer: x, up, down: back, jump, jumpHeld, boost, reset, camera, pause, stickY, horn, lookBack: back2, lights, map, radio, gearbox, gearUp, gearDown, any: pressed.size > 0 };
+      const state = { lean, front, steer: x, up, down: back, jump, jumpHeld, boost, reset, camera, pause, stickY, horn, lookBack: back2, lights, map, radio, gearbox, gearUp, gearDown, enter, fire, fireHeld, gadget, any: pressed.size > 0 };
       pressed.clear();
       return state;
     },

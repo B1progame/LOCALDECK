@@ -124,13 +124,14 @@ function createRadio(audio) {
   }
 
   return {
+    level: 1,
     get station() { return station; },
     get name() { return STATIONS[station]?.name; },
     tune(to) { station = to; step = 0; next = 0; },
     update(intensity, on) {
       if (!audio.live) return;
       if (!rig) build();
-      rig.out.gain.setTargetAtTime(on && station < STATIONS.length ? 0.55 : 0, audio.ctx.currentTime, 0.3);
+      rig.out.gain.setTargetAtTime(on && station < STATIONS.length ? 0.55 * this.level : 0, audio.ctx.currentTime, 0.3);
       if (!on || station >= STATIONS.length) { next = 0; return; }
       const song = STATIONS[station], sixteenth = 15 / song.tempo;
       rig.echo.delayTime.value = sixteenth * 3;
@@ -193,6 +194,8 @@ export function createSound(audio) {
   const rotor = audio.loop({ filter: 'lowpass', freq: 240 });
   const horn = [370, 466].map(f => audio.loop({ source: 'sawtooth', filter: 'lowpass', freq: 1500 }));
   const sea = audio.loop({ filter: 'lowpass', freq: 420 });
+  const rain = audio.loop({ filter: 'highpass', freq: 1800 });
+  const jet = audio.loop({ source: 'sawtooth', filter: 'lowpass', freq: 700 });
   let scraping = 0;
 
   return {
@@ -216,6 +219,8 @@ export function createSound(audio) {
     },
     ricochet(pan) { audio.tone(2800 + Math.random() * 1500, { length: 0.22, gain: 0.06, to: 700, type: 'triangle', pan }); },
     splash() { audio.burst({ length: 1.2, gain: 0.6, freq: 900, to: 150 }); },
+    thunder(delay = 0) { audio.burst({ delay, length: 2.6, gain: 0.55, freq: 380, to: 45 }); audio.burst({ delay: delay + 0.35, length: 1.6, gain: 0.3, freq: 220, to: 40 }); },
+    blast(distance = 0, pan = 0) { const near = clamp(1 - distance / 220, 0.1, 1); audio.burst({ length: 0.7, gain: 0.8 * near, freq: 1500, to: 60, pan }); audio.tone(70, { length: 0.5, gain: 0.5 * near, to: 28, pan }); },
     /** state: { play, rpm, throttle, speed, slip, offroad, horn, boost, sirens: [{distance, pan, closing}], rotor, shore, intensity, music } */
     update(time, dt, state) {
       scraping = Math.max(0, scraping - dt * 1.6);
@@ -235,6 +240,8 @@ export function createSound(audio) {
       rotor.set({ gain: state.play && state.rotor ? state.rotor * (0.2 + Math.max(0, Math.sin(time * 74)) * 0.55) : 0, freq: 190 + state.rotor * 260 });
       horn.forEach((h, i) => h.set({ gain: state.horn && state.play ? 0.075 : 0, pitch: i ? 466 : 370, freq: 1500 }));
       sea.set({ gain: state.shore * (0.1 + Math.sin(time * 0.7) * 0.05), freq: 420 + Math.sin(time * 0.7) * 160 });
+      rain.set({ gain: (state.rain || 0) * 0.16, freq: 1500 });
+      jet.set({ gain: state.play && state.prop ? 0.05 + state.prop * 0.06 : 0, pitch: 55 + (state.prop || 0) * 70, freq: 420 + (state.prop || 0) * 700 });
       radio.update(state.intensity, state.music);
     },
   };
