@@ -16,28 +16,31 @@ import { createItem, deleteItem, getSettings, hasPhotoCover, replaceItemFiles, s
 import { db } from '../services/database';
 
 export type DemoKind = 'game' | 'horror' | 'learn' | 'tool' | 'physics' | 'music';
+const pages = import.meta.glob<string>('./*.html', { query: '?raw', import: 'default' });
+/** A demo that is only read when it is added. A missing file is no error: the demo is just skipped. */
+const lazy = (file: string) => async () => { const load = pages[`./${file}`]; if (!load) throw new Error(`${file} is missing`); return { default: await load() }; };
 type Loader = string | (() => Promise<{ default: string }>);
 /** The catalogue of the Demos page. The big and the new demos are only downloaded when they are added. */
 export const DEMOS: Array<{ file: string; title: string; kind: DemoKind; en: string; de: string; html: Loader }> = [
-  { file: 'night-pursuit.html', title: 'Night Pursuit', kind: 'game', en: 'Open world driving in 3D: three towns, heists, police, taxi jobs, races, a car dealer, planes, a helicopter and a boat.', de: '3D-Open-World: drei Städte, Überfälle, Polizei, Taxi-Jobs, Rennen, Autohaus, Flugzeug, Hubschrauber und Boot.', html: () => import('./night-pursuit.html?raw') },
-  { file: 'summit-line.html', title: 'Summit Line', kind: 'game', en: 'Downhill mountain biking on ten trails with real riding physics, a bike shop and difficulty levels.', de: 'Mountainbike-Abfahrt auf zehn Strecken mit echter Fahrphysik, Bike-Shop und Schwierigkeitsstufen.', html: () => import('./summit-line.html?raw') },
-  { file: 'hollow-hall.html', title: 'Hollow Hall', kind: 'horror', en: 'Horror: find three keys in a dark house with a flashlight. Something hears every step you take.', de: 'Horror: Finde drei Schlüssel in einem dunklen Haus mit der Taschenlampe. Etwas hört jeden deiner Schritte.', html: () => import('./hollow-hall.html?raw') },
+  { file: 'night-pursuit.html', title: 'Night Pursuit', kind: 'game', en: 'Open world driving in 3D: three towns, heists, police, taxi jobs, races, a car dealer, planes, a helicopter and a boat.', de: '3D-Open-World: drei Städte, Überfälle, Polizei, Taxi-Jobs, Rennen, Autohaus, Flugzeug, Hubschrauber und Boot.', html: lazy('night-pursuit.html') },
+  { file: 'summit-line.html', title: 'Summit Line', kind: 'game', en: 'Downhill mountain biking on ten trails with real riding physics, a bike shop and difficulty levels.', de: 'Mountainbike-Abfahrt auf zehn Strecken mit echter Fahrphysik, Bike-Shop und Schwierigkeitsstufen.', html: lazy('summit-line.html') },
+  { file: 'hollow-hall.html', title: 'Hollow Hall', kind: 'horror', en: 'Horror: find three keys in a dark house with a flashlight. Something hears every step you take.', de: 'Horror: Finde drei Schlüssel in einem dunklen Haus mit der Taschenlampe. Etwas hört jeden deiner Schritte.', html: lazy('hollow-hall.html') },
   { file: 'neon-drift.html', title: 'Neon Drift', kind: 'game', en: 'An arcade driving game with neon lights.', de: 'Ein Arcade-Fahrspiel mit Neonlicht.', html: neonDrift },
-  { file: 'neon-serpent.html', title: 'Neon Serpent', kind: 'game', en: 'A glowing snake that grows. Portals, speed levels and a high score.', de: 'Eine leuchtende Schlange, die wächst. Portale, Tempostufen und Highscore.', html: () => import('./neon-serpent.html?raw') },
-  { file: 'stack-rush.html', title: 'Stack Rush', kind: 'game', en: 'Drop falling blocks into clean rows. Tilt-free, fast and on every screen.', de: 'Lass Blöcke fallen und schließe saubere Reihen. Schnell und auf jedem Bildschirm.', html: () => import('./stack-rush.html?raw') },
-  { file: 'brick-echo.html', title: 'Brick Echo', kind: 'game', en: 'Break the bricks with a bouncing ball, catch power-ups and clear twelve levels.', de: 'Zerstöre Steine mit dem Ball, fang Power-ups und schaffe zwölf Level.', html: () => import('./brick-echo.html?raw') },
-  { file: 'memory-match.html', title: 'Memory Match', kind: 'game', en: 'Find the pairs of symbols. Three board sizes and your best number of moves.', de: 'Finde die Symbolpaare. Drei Spielfeldgrößen und deine beste Zugzahl.', html: () => import('./memory-match.html?raw') },
+  { file: 'neon-serpent.html', title: 'Neon Serpent', kind: 'game', en: 'A glowing snake that grows. Portals, speed levels and a high score.', de: 'Eine leuchtende Schlange, die wächst. Portale, Tempostufen und Highscore.', html: lazy('neon-serpent.html') },
+  { file: 'stack-rush.html', title: 'Stack Rush', kind: 'game', en: 'Drop falling blocks into clean rows. Tilt-free, fast and on every screen.', de: 'Lass Blöcke fallen und schließe saubere Reihen. Schnell und auf jedem Bildschirm.', html: lazy('stack-rush.html') },
+  { file: 'brick-echo.html', title: 'Brick Echo', kind: 'game', en: 'Break the bricks with a bouncing ball, catch power-ups and clear twelve levels.', de: 'Zerstöre Steine mit dem Ball, fang Power-ups und schaffe zwölf Level.', html: lazy('brick-echo.html') },
+  { file: 'memory-match.html', title: 'Memory Match', kind: 'game', en: 'Find the pairs of symbols. Three board sizes and your best number of moves.', de: 'Finde die Symbolpaare. Drei Spielfeldgrößen und deine beste Zugzahl.', html: lazy('memory-match.html') },
   { file: 'pendulum-lab.html', title: 'Pendulum Lab', kind: 'physics', en: 'Single, double and triple pendulums with trails, chaos, energy and an AI that swings them upright.', de: 'Ein-, Doppel- und Dreifachpendel mit Spuren, Chaos, Energie und einer KI, die sie aufrichtet.', html: pendulum },
   { file: 'gravity-lab.html', title: 'Gravity Lab', kind: 'physics', en: 'Planets and orbits you can throw around.', de: 'Planeten und Umlaufbahnen zum Ausprobieren.', html: gravity },
-  { file: 'wave-lab.html', title: 'Wave Lab', kind: 'physics', en: 'Mix sine waves, see interference and hear them. Includes beats and standing waves.', de: 'Mische Sinuswellen, sieh Interferenz und hör sie. Mit Schwebungen und stehenden Wellen.', html: () => import('./wave-lab.html?raw') },
-  { file: 'fractal-explorer.html', title: 'Fractal Explorer', kind: 'tool', en: 'Zoom into the Mandelbrot and Julia sets with smooth colours. Works with touch.', de: 'Zoome in die Mandelbrot- und Julia-Menge mit weichen Farben. Funktioniert per Touch.', html: () => import('./fractal-explorer.html?raw') },
-  { file: 'maze-lab.html', title: 'Maze Lab', kind: 'tool', en: 'Watch three maze algorithms build a maze and two solvers find the way out.', de: 'Sieh drei Algorithmen ein Labyrinth bauen und zwei Löser den Ausgang finden.', html: () => import('./maze-lab.html?raw') },
+  { file: 'wave-lab.html', title: 'Wave Lab', kind: 'physics', en: 'Mix sine waves, see interference and hear them. Includes beats and standing waves.', de: 'Mische Sinuswellen, sieh Interferenz und hör sie. Mit Schwebungen und stehenden Wellen.', html: lazy('wave-lab.html') },
+  { file: 'fractal-explorer.html', title: 'Fractal Explorer', kind: 'tool', en: 'Zoom into the Mandelbrot and Julia sets with smooth colours. Works with touch.', de: 'Zoome in die Mandelbrot- und Julia-Menge mit weichen Farben. Funktioniert per Touch.', html: lazy('fractal-explorer.html') },
+  { file: 'maze-lab.html', title: 'Maze Lab', kind: 'tool', en: 'Watch three maze algorithms build a maze and two solvers find the way out.', de: 'Sieh drei Algorithmen ein Labyrinth bauen und zwei Löser den Ausgang finden.', html: lazy('maze-lab.html') },
   { file: 'sorting-visualizer.html', title: 'Sorting Visualizer', kind: 'tool', en: 'See how sorting algorithms work.', de: 'Sieh, wie Sortieralgorithmen arbeiten.', html: sorting },
   { file: 'pixel-palette.html', title: 'Pixel Palette', kind: 'tool', en: 'A small palette and pixel art tool.', de: 'Ein kleines Farbpaletten- und Pixelart-Werkzeug.', html: palette },
   { file: 'pomodoro-focus.html', title: 'Pomodoro Focus', kind: 'tool', en: 'A focus timer with breaks.', de: 'Ein Fokus-Timer mit Pausen.', html: pomodoro },
   { file: 'sand-studio.html', title: 'Sand Studio', kind: 'tool', en: 'A falling sand sandbox.', de: 'Eine Fallsand-Sandbox.', html: sand },
   { file: 'beat-studio.html', title: 'Beat Studio', kind: 'music', en: 'Make beats in the browser.', de: 'Mach Beats im Browser.', html: beat },
-  { file: 'element-quiz.html', title: 'Element Quiz', kind: 'learn', en: 'Learn the periodic table: find elements by symbol, number and group.', de: 'Lerne das Periodensystem: Finde Elemente nach Symbol, Ordnungszahl und Gruppe.', html: () => import('./element-quiz.html?raw') },
+  { file: 'element-quiz.html', title: 'Element Quiz', kind: 'learn', en: 'Learn the periodic table: find elements by symbol, number and group.', de: 'Lerne das Periodensystem: Finde Elemente nach Symbol, Ordnungszahl und Gruppe.', html: lazy('element-quiz.html') },
   { file: 'ableitungen-verstehen.html', title: 'Ableitungen verstehen', kind: 'learn', en: 'A study sheet on derivatives.', de: 'Ein Lernblatt zu Ableitungen.', html: ableitungen },
   { file: 'photosynthese-quiz.html', title: 'Photosynthese Quiz', kind: 'learn', en: 'A quiz about photosynthesis.', de: 'Ein Quiz zur Photosynthese.', html: photosynthese },
   { file: 'franzoesische-revolution.html', title: 'Französische Revolution', kind: 'learn', en: 'A presentation about the French Revolution.', de: 'Eine Präsentation zur Französischen Revolution.', html: revolution },
@@ -94,7 +97,11 @@ export async function installDemo(file: string): Promise<boolean> {
 }
 
 /** Adds every demo that is not already in the library. Resolves with the number added. */
+const ALL = 'demo-all';
+const FIRST_THIRTEEN = ['night-pursuit', 'summit-line', 'neon-drift', 'pendulum-lab', 'gravity-lab', 'sorting-visualizer', 'pixel-palette', 'pomodoro-focus', 'sand-studio', 'beat-studio', 'ableitungen-verstehen', 'photosynthese-quiz', 'franzoesische-revolution'].map(n => `${n}.html`);
+
 export async function installDemos(): Promise<number> {
+  await setSettings(ALL, true);
   let added = 0;
   for (const demo of DEMOS) if (await installDemo(demo.file)) added++;
   return added;
@@ -102,11 +109,17 @@ export async function installDemos(): Promise<number> {
 
 /** Keeps the installed demos up to date. Safe to call on every start. Adds nothing new. */
 export async function syncDemos(): Promise<void> {
-  for (const file of await installedDemos()) await installDemo(file);
+  const have = await installedDemos();
+  // everyone who has all the demos of the first release gets the new ones too, as the switch in Settings promises
+  let all = await getSettings<boolean | null>(ALL, null);
+  if (all === null && FIRST_THIRTEEN.every(file => have.has(file))) { all = true; await setSettings(ALL, true); }
+  for (const file of have) await installDemo(file);
+  if (all) for (const demo of DEMOS) if (!have.has(demo.file)) await installDemo(demo.file);
 }
 
 /** Removes one demo again. Projects the user imported stay. */
 export async function removeDemo(file: string): Promise<void> {
+  await setSettings(ALL, false);
   const ids = await getSettings<string[]>(KEY, []);
   const items = (await db.items.bulkGet(ids)).filter((item): item is NonNullable<typeof item> => Boolean(item));
   const item = items.find(i => i.originalFilename === file);
@@ -116,6 +129,7 @@ export async function removeDemo(file: string): Promise<void> {
 
 /** Removes the demo projects that were added by installDemos. Projects the user imported stay. */
 export async function removeDemos(): Promise<number> {
+  await setSettings(ALL, false);
   const ids = await getSettings<string[]>(KEY, []);
   let removed = 0;
   for (const id of ids) { if (await db.items.get(id)) { await deleteItem(id); removed++; } }

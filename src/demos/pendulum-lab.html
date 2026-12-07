@@ -309,6 +309,7 @@ const MODES = {
   ai1: { name: t('KI richtet auf', 'AI stands it up'), links: 1, cart: true, about: t('Die KI darf nur den Wagen bewegen. Sie plant den Schwung, richtet das Pendel auf und hält es. Stoß es mit der Maus oder dem Finger um.', 'The AI may only move the cart. It plans the swing, stands the pendulum up and holds it. Knock it over with mouse or finger.') },
   triple: { name: t('Dreifach', 'Triple'), links: 3, custom: true, about: t('Drei Gelenke, drei Massen: noch chaotischer als das Doppelpendel. Die Spur zeigt das Tempo der letzten Masse.', 'Three joints, three masses: even more chaotic than the double pendulum. The trail shows how fast the last mass moves.') },
   fan: { name: t('Chaos-Fächer', 'Chaos fan'), links: 2, custom: true, about: t('Vierundzwanzig Doppelpendel starten mit einem Zehntausendstel Grad Unterschied. Erst gehen sie gleich, dann zerfällt der Regenbogen.', 'Twenty-four double pendulums start a ten-thousandth of a degree apart. At first they move as one, then the rainbow falls apart.') },
+  knock: { name: t('Anstoß-Effekt', 'Knock effect'), links: 2, custom: true, about: t('Zehn gleiche Doppelpendel hängen still. Du stößt alle an, aber jedes eine Winzigkeit anders. Wähle, wie winzig der Unterschied ist, und sieh, wann die Bahnen auseinanderlaufen.', 'Ten identical double pendulums hang still. You knock them all, but each a tiny bit differently. Pick how tiny the difference is and watch when the paths drift apart.') },
   wave: { name: t('Pendelwelle', 'Pendulum wave'), links: 1, custom: true, about: t('Fünfzehn Pendel, jedes etwas kürzer. Nach einer Minute sind sie wieder im Gleichschritt. Dazwischen entstehen Wellen und Muster.', 'Fifteen pendulums, each a little shorter. After one minute they line up again. In between they draw waves and patterns.') },
   ai2: { name: t('KI doppelt', 'AI double'), links: 2, cart: true, about: t('Dasselbe mit zwei Gelenken. Das ist deutlich schwerer: Die KI rechnet den ganzen Bewegungsablauf vorher aus.', 'The same with two joints. Much harder: the AI computes the whole movement in advance.') },
 };
@@ -343,6 +344,7 @@ function start() {
   trail = []; trail2 = []; past = []; clock = 0; standing = 0; parted = null; force = 0;
   Extra.reset();
 }
+let knockEps = 0.01;
 function choose(id) {
   mode = id;
   const m = MODES[id];
@@ -360,12 +362,14 @@ function buttons() {
   const m = MODES[mode];
   const list = m.cart
     ? [['ai', ai ? t('KI an', 'AI on') : t('KI aus: du steuerst', 'AI off: you steer'), ai], ['push', t('Anstoßen', 'Nudge')], ['kick', t('Umwerfen', 'Knock over')]]
+    : mode === 'knock' ? [['push', t('Alle anstoßen', 'Knock them all')], ['eps', `${t('Unterschied', 'Difference')}: ${knockEps} rad/s`], ['again', t('Zurücksetzen', 'Reset')]]
     : [['again', t('Neu starten', 'Start again')], ['push', t('Anstoßen', 'Nudge')]];
   $('actions').innerHTML = list.map(([id, label, on]) => `<button class="chip" data-a="${id}" ${on === undefined ? '' : `aria-pressed="${on}"`}>${label}</button>`).join('');
 }
 $('actions').onclick = e => {
   const a = e.target.dataset.a;
   if (a === 'again') start();
+  if (a === 'eps') { const list = [0.1, 0.01, 0.001, 0.0001, 0.00001]; knockEps = list[(list.indexOf(knockEps) + 1) % list.length]; buttons(); }
   if (a === 'push' && MODES[mode].custom) Extra.nudge();
   else if (a === 'push') { s[3] += (Math.random() < 0.5 ? -1 : 1) * (MODES[mode].cart ? 1.4 : 2.5); }
   if (a === 'kick') { s[3] += (Math.random() < 0.5 ? -1 : 1) * 6; if (MODES[mode].links === 2) s[5] += (Math.random() - 0.5) * 6; }
@@ -412,12 +416,14 @@ const Extra = (() => {
   function reset() {
     hist = []; waveTime = 0;
     th = [2.1, 2.4, 2.7]; om = [0, 0, 0];
-    fan = Array.from({ length: 24 }, (_, i) => { const st = Core.hanging({ links: 2 }); st[2] = 2.2; st[4] = 2.6 + i * 1.7e-6; return { st, trail: [] }; });
+    fan = Array.from({ length: mode === 'knock' ? 10 : 24 }, (_, i) => { const st = Core.hanging({ links: 2 }); if (mode !== 'knock') { st[2] = 2.2; st[4] = 2.6 + i * 1.7e-6; } return { st, trail: [] }; });
   }
-  function nudge() { om = om.map(v => v + (Math.random() - .5) * 8); for (const f of fan) f.st[5] += (Math.random() - .5) * 0.0001; }
+  function nudge() {
+    if (mode === 'knock') { reset(); fan.forEach((f, i) => { f.st[3] = 5.5; f.st[5] = 4 + i * knockEps; }); return; }
+     om = om.map(v => v + (Math.random() - .5) * 8); for (const f of fan) f.st[5] += (Math.random() - .5) * 0.0001; }
   function step(p) {
     if (mode === 'triple') { [th, om] = rk4(th, om, p.g, p.L / N3, p.d * .3, H); }
-    else if (mode === 'fan') { for (const f of fan) f.st = Core.step(f.st, 0, { ...p, links: 2, d: Math.min(p.d, .02) }, H); }
+    else if (mode === 'fan' || mode === 'knock') { for (const f of fan) f.st = Core.step(f.st, 0, { ...p, links: 2, d: Math.min(p.d, .02) }, H); }
   }
   function waveLength(i, p) { const T = 60 / (20 + i); return p.g * (T / (2 * Math.PI)) ** 2; }
   function draw() {
@@ -451,8 +457,8 @@ const Extra = (() => {
       fan.forEach((f, i) => {
         const a = f.st[2], b = f.st[4], x1 = ox + Math.sin(a) * l, y1 = oy + Math.cos(a) * l, x2 = x1 + Math.sin(b) * l, y2 = y1 + Math.cos(b) * l;
         f.trail.push([x2, y2]); if (f.trail.length > 70) f.trail.shift();
-        x.strokeStyle = `hsla(${i * 15},90%,60%,.16)`; x.lineWidth = 2 * dpr; x.beginPath(); x.moveTo(ox, oy); x.lineTo(x1, y1); x.lineTo(x2, y2); x.stroke();
-        for (let k = 1; k < f.trail.length; k++) { x.strokeStyle = `hsla(${i * 15},95%,62%,${k / f.trail.length * .5})`; x.lineWidth = 2 * dpr; x.beginPath(); x.moveTo(...f.trail[k - 1]); x.lineTo(...f.trail[k]); x.stroke(); }
+        const hu = i * (mode === 'knock' ? 36 : 15); x.strokeStyle = `hsla(${hu},90%,60%,.16)`; x.lineWidth = 2 * dpr; x.beginPath(); x.moveTo(ox, oy); x.lineTo(x1, y1); x.lineTo(x2, y2); x.stroke();
+        for (let k = 1; k < f.trail.length; k++) { x.strokeStyle = `hsla(${hu},95%,62%,${k / f.trail.length * .5})`; x.lineWidth = 2 * dpr; x.beginPath(); x.moveTo(...f.trail[k - 1]); x.lineTo(...f.trail[k]); x.stroke(); }
         x.fillStyle = hue(i); x.shadowColor = hue(i); x.shadowBlur = 14 * dpr; x.beginPath(); x.arc(x2, y2, 7 * dpr, 0, 7); x.fill(); x.shadowBlur = 0;
         maxGap = Math.max(maxGap, Math.abs(wrap(f.st[4] - fan[0].st[4])));
       });

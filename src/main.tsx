@@ -459,7 +459,7 @@ function App() {
           {currentPage === 'privacy' && <PrivacyPage/>}
           {currentPage === 'admin' && <Suspense fallback={<LibrarySkeleton/>}><AdminPage api={(import.meta.env.VITE_SHARE_API_BASE??'').replace(/\/$/,'')} session={getShareSession()} notify={notify} /></Suspense>}
           {currentPage === 'login' && <SharingPage notify={notify} loginOnly />}
-          {currentPage === 'settings' && <SettingsPage notify={notify} appearance={appearance} setAppearance={setAppearance} reducedMotion={reducedMotion} onMotion={async value => { setReducedMotion(value); await db.settings.put({ id:'reduced-motion', value, updatedAt:Date.now() }); }} />}
+          {currentPage === 'settings' && <SettingsPage notify={notify} appearance={appearance} setAppearance={setAppearance} demosOn={demosOn} busy={busy} onDemos={value => value ? addAllDemos() : dropAllDemos()} reducedMotion={reducedMotion} onMotion={async value => { setReducedMotion(value); await db.settings.put({ id:'reduced-motion', value, updatedAt:Date.now() }); }} />}
           </>}
           {currentPage === 'shared' && <SharedPage hash={route.sharedHash ?? ''} notify={notify} />}
         </motion.div>
@@ -593,7 +593,7 @@ function StoragePage({items,storage,integrity,busy,backup,restore,requestPersist
   </>;
 }
 
-function SettingsPage({notify,appearance,setAppearance,reducedMotion,onMotion}:{notify:(message:string,error?:boolean)=>void;appearance:Appearance;setAppearance:(next:Partial<Appearance>)=>void;reducedMotion:boolean;onMotion:(value:boolean)=>void}) {
+function SettingsPage({notify,appearance,setAppearance,demosOn,busy,onDemos,reducedMotion,onMotion}:{notify:(message:string,error?:boolean)=>void;appearance:Appearance;setAppearance:(next:Partial<Appearance>)=>void;demosOn:boolean;busy:boolean;onDemos:(value:boolean)=>void;reducedMotion:boolean;onMotion:(value:boolean)=>void}) {
   const [backgroundMotion, setBackgroundMotion] = useBackgroundMotion();
   const { on: contentMarks } = useContentMarks();
   const [counting, setCounting] = useState(countsVisits);
@@ -616,6 +616,7 @@ function SettingsPage({notify,appearance,setAppearance,reducedMotion,onMotion}:{
     <section className="settings-section" id="local-ai"><h2>{t('Local AI')}</h2><div className="settings-list"><LocalAiSettings/></div></section>
     {import.meta.env.VITE_SHARE_API_BASE && <section className="settings-section" id="connect-ai"><h2>{t('Connect an AI')}</h2><div className="settings-list"><AiConnect api={import.meta.env.VITE_SHARE_API_BASE.replace(/\/$/,'')} token={getShareSession()?.email ?? null} notify={notify}/></div></section>}
     <section className="settings-section"><h2>{t('Motion & accessibility')}</h2><div className="settings-list">
+      <label className="setting-row"><span><b>{t('Demo projects')}</b><small>{t('Adds all demos to your library, so they show up in All items and on Home too. Turning this off removes only the demos. You can also add single demos in the Demos tab.')}</small></span><input type="checkbox" checked={demosOn} disabled={busy} onChange={event=>onDemos(event.target.checked)}/></label>
       <label className="setting-row"><span><b>{t('Background animations')}</b><small>{t('The moving light, glow and sign-in scene. Turn this off to pause them.')}</small></span><input type="checkbox" checked={backgroundMotion} onChange={event=>setBackgroundMotion(event.target.checked)}/></label>
       <label className="setting-row"><span><b>{t('Reduce motion')}</b><small>{t('Use simple fades instead of movement, even when your system allows animation.')}</small></span><input type="checkbox" checked={reducedMotion} onChange={event=>onMotion(event.target.checked)}/></label>
     </div></section>

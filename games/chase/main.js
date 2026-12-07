@@ -1103,7 +1103,9 @@ async function boot() {
     const p = me();
     if (game.picked && !jobs.active && Math.hypot(game.picked.x - p.x, game.picked.z - p.z) < 8) game.picked = null;
     let target = game.picked;
-    if (!target && !jobs.active && (game.loot >= 40000 || (game.loot > 0 && player.health < 45))) target = { ...HIDEOUT, name: t('Werkstatt', 'Garage') };
+    // wanted: the minimap shows the way to the garage, where you can disappear once nobody sees you
+    if (!target && game.stars > 0 && !jobs.active) target = { ...HIDEOUT, name: t('Flucht: Werkstatt', 'Escape: garage') };
+    else if (!target && !jobs.active && (game.loot >= 40000 || (game.loot > 0 && player.health < 45))) target = { ...HIDEOUT, name: t('Werkstatt', 'Garage') };
     else if (!target && !jobs.active && game.on === 'car') {
       const open = openHeists().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
       if (open) target = { x: open.x, z: open.z, name: `${de ? open.de : open.en} · ${money(open.loot)}` };

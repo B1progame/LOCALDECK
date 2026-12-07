@@ -1300,6 +1300,7 @@ const messages: Record<string, string> = {
   "Added to your library.": "Aggiunto alla libreria.",
   "Removed. Your own projects were not touched.": "Rimosso. I tuoi progetti non sono stati toccati.",
   "Over 20 working examples. Add or remove each one in the Demos tab.": "Oltre 20 esempi funzionanti. Aggiungi o rimuovi ciascuno nella scheda Demo.",
+  "Adds all demos to your library, so they show up in All items and on Home too. Turning this off removes only the demos. You can also add single demos in the Demos tab.": "Aggiunge tutte le demo alla libreria, così compaiono anche in Tutti gli elementi e nella Home. Disattivando si rimuovono solo le demo. Puoi anche aggiungere singole demo nella scheda Demo.",
 };
 
 export default messages;
