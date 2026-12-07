@@ -16,6 +16,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<button id="aib" style="position:fixed;right:12px;top:12px;padding:8px 16px;font-size:13px;z-index:2">AI pilot: off</button>
 <div class="ov" id="ov"><div><h1 id="t">STAR RUN</h1><p id="s">Move: arrows / WASD / drag. Fire is automatic. Space or two fingers = bomb.<br>Collect power-ups. Survive the bosses.</p><button id="go">Launch</button></div></div>
 <script>
 (() => {
@@ -36,7 +37,7 @@
   const burst = (x, y, n, col, sp = 3) => { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), s = rnd(0.5, sp); fx.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rnd(20, 45), col }); } };
   function formation() {
     wave++; const kind = wave % 5;
-    if (wave % 6 === 0) { boss = { x: 210, y: -80, hp: 90 + level * 30, max: 90 + level * 30, dir: 1, t: 0, kind: (wave / 6) % 2 }; foes.push(boss); return; }
+    if (wave % 6 === 0) { boss = { x: 210, y: -80, hp: 70 + level * 25, max: 70 + level * 25, dir: 1, t: 0, kind: (wave / 6) % 2 }; foes.push(boss); return; }
     if (kind === 1) for (let i = 0; i < 7; i++) foes.push({ type: 'dart', x: 40 + i * 56, y: -30 - i * 28, hp: 1, t: 0, sp: 2.2 });
     else if (kind === 2) for (let i = 0; i < 8; i++) foes.push({ type: 'wave', x: 60, y: -20 - i * 40, base: 60, hp: 2, t: i * 0.5, sp: 1.8 });
     else if (kind === 3) for (let r = 0; r < 3; r++) for (let i = 0; i < 5; i++) foes.push({ type: 'gun', x: 60 + i * 75, y: -30 - r * 55, hp: 3, t: rnd(0, 100), sp: 1.1 });
@@ -56,6 +57,7 @@
   function bomb() { if (bombs <= 0 || !running) return; bombs--; shots.length = 0; burst(ship.x, ship.y, 80, '#f472b6', 9); noise(0.8, 0.25); shake = 20; for (const f of foes) { f.hp -= f === boss ? 30 : 99; f.flash = 8; } }
   function update() {
     t++;
+    if (aiOn) steerAI();
     const sp = 4.4; let ax = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0), ay = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0);
     if (tgt) { ax = Math.max(-1, Math.min(1, (tgt.x - ship.x) / 12)); ay = Math.max(-1, Math.min(1, (tgt.y - ship.y) / 12)); }
     ship.vx += (ax * sp - ship.vx) * 0.25; ship.vy += (ay * sp - ship.vy) * 0.25; ship.x = Math.max(16, Math.min(404, ship.x + ship.vx)); ship.y = Math.max(60, Math.min(700, ship.y + ship.vy));
@@ -69,7 +71,7 @@
       else if (f.type === 'gun') { f.y += f.y < 140 ? f.sp : 0.05; f.x += Math.sin(f.t / 60) * 0.7; if (f.t % Math.max(50, 100 - level * 8) === 0) aim(f, 3.4); }
       else if (f.type === 'swoop') { f.y += f.sp * 0.6; f.x += f.side * Math.cos(f.t / 35) * -3; if (f.t % 80 === 0) shoot(f, 0, 3.4); }
       else if (f.type === 'tank') { f.y += f.sp; if (f.t % 55 === 0) { shoot(f, -1.2, 3); shoot(f, 0, 3.4); shoot(f, 1.2, 3); } }
-      else if (f === boss) { f.y = Math.min(130, f.y + 1); f.x += f.dir * 1.4; if (f.x > 330 || f.x < 90) f.dir *= -1; f.t++; if (f.y >= 130) { if (f.kind === 0) { if (f.t % 40 === 0) for (let i = -3; i <= 3; i++) shoot(f, i * 0.9, 3); if (f.t % 130 === 0) aim(f, 4.4); } else { if (f.t % 6 === 0) { const a = f.t * 0.13; shots.push({ x: f.x, y: f.y + 30, vx: Math.cos(a) * 2.4, vy: Math.abs(Math.sin(a)) * 2.4 + 1.2 }); } if (f.t % 160 === 0) for (let i = -2; i <= 2; i++) shoot(f, i, 3.4); } } }
+      else if (f === boss) { f.y = Math.min(130, f.y + 1); f.x += f.dir * 1.4; if (f.x > 330 || f.x < 90) f.dir *= -1; f.t++; if (f.y >= 130) { if (f.kind === 0) { if (f.t % 52 === 0) for (let i = -3; i <= 3; i++) shoot(f, i * 0.9, 3); if (f.t % 130 === 0) aim(f, 4.4); } else { if (f.t % 6 === 0) { const a = f.t * 0.13; shots.push({ x: f.x, y: f.y + 30, vx: Math.cos(a) * 2.4, vy: Math.abs(Math.sin(a)) * 2.4 + 1.2 }); } if (f.t % 160 === 0) for (let i = -2; i <= 2; i++) shoot(f, i, 3.4); } } }
       if (f !== boss && Math.hypot(f.x - ship.x, f.y - ship.y) < 22) { f.hp = 0; hitShip(); }
     }
     for (const b of bullets) for (const f of foes) { const r = f === boss ? 46 : f.type === 'tank' ? 24 : 16; if (f.hp > 0 && Math.abs(b.x - f.x) < r && Math.abs(b.y - f.y) < r) { f.hp--; f.flash = 4; b.y = -99; burst(b.x, b.y + 10, 3, '#fde68a', 2); } }
@@ -81,6 +83,23 @@
     for (const s of stars) { s.y += s.z * 0.01 * 1.6 + 0.0015 * s.z; if (s.y > 1) { s.y = 0; s.x = Math.random(); } }
     if (shake > 0) shake *= 0.9;
   }
+  let aiOn = false;
+  /** Picks the safest spot to stand: away from bullets and ships, under pick-ups and under the enemies it can hit. */
+  function steerAI() {
+    let best = null, bs = -1e9;
+    for (let x = 24; x <= 396; x += 12) for (let y = Math.max(280, ship.y - 120); y <= 700; y += 30) {
+      let sc = -Math.hypot(x - ship.x, y - ship.y) * 0.03 + (y - 280) * 0.015;
+      for (const s of shots) { if (s.y > y + 40) continue; for (let k = 0; k <= 70; k += 3) { const d = Math.hypot(s.x + s.vx * k - x, s.y + s.vy * k - y); if (d < 30) { sc -= 320 * (1 - k / 100); break; } } if (Math.hypot(s.x - x, s.y - y) < 40) sc -= 250; }
+      for (const f of foes) { const d = Math.hypot(f.x - x, f.y - y); if (d < 70) sc -= 150; if (f.y < y - 40) sc += Math.max(0, (f === boss ? 36 : 14) - Math.abs(f.x - x) * (f === boss ? 0.3 : 0.2)); }
+      for (const p of pups) { const d = Math.hypot(p.x - x, p.y - y); if (d < 150) sc += 22 - d * 0.1; }
+      if (sc > bs) { bs = sc; best = { x, y }; }
+    }
+    tgt = best;
+    const near = shots.filter(s => Math.hypot(s.x - ship.x, s.y - ship.y) < 70).length;
+    if ((near >= 9 || (boss && near >= 4 && bombs > 1)) && bombs > 0) bomb();
+  }
+  document.getElementById('aib').onclick = () => { aiOn = !aiOn; document.getElementById('aib').textContent = 'AI pilot: ' + (aiOn ? 'on' : 'off'); tgt = null; if (aiOn && !running) go(); };
+  addEventListener('keydown', e => { if (e.key === 'i') document.getElementById('aib').click(); });
   const shoot = (f, vx, vy) => shots.push({ x: f.x, y: f.y + 14, vx, vy });
   const aim = (f, sp) => { const dx = ship.x - f.x, dy = ship.y - f.y, d = Math.hypot(dx, dy) || 1; shots.push({ x: f.x, y: f.y + 14, vx: dx / d * sp, vy: dy / d * sp }); };
   function drawShip(x, y, col, flip) {
@@ -116,7 +135,7 @@
   function go() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { } } newGame(); }
   document.getElementById('go').onclick = go;
   loop();
-  window.__star = { go, get state() { return { score, lives, wave, running, foes: foes.length, power: ship && ship.power }; }, hit: () => hitShip(), spawn: formation };
+  window.__star = { go, get ai() { return aiOn; }, dbg: () => ({ sx: Math.round(ship.x), sy: Math.round(ship.y), shots: shots.length, lives, boss: boss && { x: Math.round(boss.x), y: Math.round(boss.y), hp: boss.hp } }), setAI: v => { if (aiOn !== v) document.getElementById('aib').click(); }, get state() { return { score, lives, wave, running, foes: foes.length, power: ship && ship.power }; }, hit: () => hitShip(), spawn: formation };
 })();
 </script>
 </body>

@@ -112,6 +112,26 @@ $('mute').onclick = () => { muted = !muted; store.set('memory-mute', muted); $('
 $('new').onclick = deal; $('again').onclick = deal;
 theme = store.get('memory-theme', 'shapes'); document.querySelectorAll('#themes [data-t]').forEach(x => x.setAttribute('aria-pressed', x.dataset.t === theme));
 deal();
+// ---- AI player: only knows the cards it has seen face up, and remembers them like a person would ----
+let aiOn = false, mem = new Map(), memBoard = null;
+const aiBtn = document.createElement('button'); aiBtn.textContent = 'AI play: off'; aiBtn.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:5;padding:8px 14px;border-radius:99px;border:1px solid #fff3;background:#0b3a4a;color:#fff;font:700 13px system-ui;cursor:pointer'; document.body.append(aiBtn);
+aiBtn.onclick = () => { aiOn = !aiOn; aiBtn.textContent = 'AI play: ' + (aiOn ? 'on' : 'off'); };
+setInterval(() => {
+  if (!aiOn || lock || finished) return;
+  const cards = [...board.children]; if (!cards.length) return;
+  if (memBoard !== cards[0]) { memBoard = cards[0]; mem = new Map(); }
+  const open = cards.filter(c => c.classList.contains('open') && !c.classList.contains('done'));
+  for (const c of open) mem.set(c, c.dataset.id);
+  const live = cards.filter(c => !c.classList.contains('done'));
+  const pick = list => list[Math.floor(Math.random() * list.length)];
+  if (open.length === 1) {
+    const first = open[0], twin = live.find(c => c !== first && mem.get(c) === mem.get(first));
+    flip(twin || pick(live.filter(c => c !== first && !mem.has(c))) || pick(live.filter(c => c !== first)));
+  } else if (!open.length) {
+    const seen = {}; let pair = null; for (const [c, id] of mem) { if (c.classList.contains('done')) continue; if (seen[id]) { pair = seen[id]; break; } seen[id] = c; }
+    flip(pair || pick(live.filter(c => !mem.has(c))) || pick(live));
+  }
+}, 520);
 window.__memory = { deal, get board() { return board; }, setMode(m) { mode = m; }, setTheme(t) { theme = t; }, get found() { return found; }, get finished() { return finished; }, solve() { const by = {}; for (const c of board.children) (by[c.dataset.id] = by[c.dataset.id] || []).push(c); return Object.values(by); } };
 })();
 </script>

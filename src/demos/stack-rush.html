@@ -131,8 +131,29 @@ function loop(now) {
   draw(dt); requestAnimationFrame(loop);
 }
 function fit() { const h = innerHeight - 110 - (document.body.classList.contains('touch') ? 70 : 0), w = Math.min(h / 2, innerWidth - 150); cv.style.width = Math.max(160, w) + 'px'; cv.style.height = Math.max(320, w * 2) + 'px'; } fit(); addEventListener('resize', fit);
+// ---- AI player: tries every turn and column, keeps the placement with the flattest, hole-free stack ----
+let aiOn = false;
+function rate(cells, px, py) {
+  const g2 = board.map(r => r.map(Boolean)); for (const [x, y] of cells) { if (py + y < 0) return -1e9; g2[py + y][px + x] = true; }
+  let lines2 = 0; const rows = g2.filter(r => { const f = r.every(Boolean); if (f) lines2++; return !f; }); while (rows.length < ROWS) rows.unshift(Array(COLS).fill(false));
+  let agg = 0, holes = 0, bump = 0, prev = 0, maxH = 0;
+  for (let x = 0; x < COLS; x++) { let h = 0, seen = false; for (let y = 0; y < ROWS; y++) { if (rows[y][x]) { if (!seen) { h = ROWS - y; seen = true; } } else if (seen) holes++; } agg += h; maxH = Math.max(maxH, h); if (x) bump += Math.abs(h - prev); prev = h; }
+  return -0.51 * agg + 0.9 * lines2 - 0.75 * holes - 0.18 * bump - (maxH > 14 ? 3 : 0);
+}
+function aiPlay() {
+  let best = null, bs = -1e18, cells = cur.cells;
+  for (let r = 0; r < 4; r++) {
+    for (let px = -2; px < COLS; px++) { if (!fits(cells, px, cur.y)) continue; let y = cur.y; while (fits(cells, px, y + 1)) y++; const sc = rate(cells, px, y); if (sc > bs) { bs = sc; best = { cells, px }; } }
+    if (cur.t === 'O') break; cells = rotated({ t: cur.t, cells }, 1);
+  }
+  if (best) { cur.cells = best.cells; cur.x = best.px; hard(); }
+}
+const aiBtn = document.createElement('button'); aiBtn.className = 'btn'; aiBtn.textContent = 'AI play: off'; aiBtn.style.cssText = 'position:fixed;right:10px;top:10px;z-index:5'; document.body.append(aiBtn);
+aiBtn.onclick = () => { aiOn = !aiOn; aiBtn.textContent = 'AI play: ' + (aiOn ? 'on' : 'off'); if (aiOn && over) { $('msg').hidden = true; reset(); } };
+addEventListener('keydown', e => { if (e.code === 'KeyI') aiBtn.click(); });
+setInterval(() => { if (aiOn && !over && !paused && started && cur) aiPlay(); else if (aiOn && over && !$('msg').hidden === false) { /* waits on the start screen */ } }, 140);
 ui(); requestAnimationFrame(loop);
-window.__stack = { reset, hard, get board() { return board; }, get score() { return score; }, get lines() { return lines; }, setMode(m) { mode = m; }, get over() { return over; } };
+window.__stack = { setAI(v) { if (aiOn !== v) aiBtn.click(); }, reset, hard, get board() { return board; }, get score() { return score; }, get lines() { return lines; }, setMode(m) { mode = m; }, get over() { return over; } };
 })();
 </script>
 </body>

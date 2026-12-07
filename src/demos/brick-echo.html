@@ -133,6 +133,20 @@ let last = performance.now();
 function loop(now) { const dt = Math.min(.033, (now - last) / 1000); last = now; if (!over && !paused) update(dt); draw(); requestAnimationFrame(loop); }
 function fit() { const s = Math.min((innerWidth - 16) / W, (innerHeight - 70) / H); cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px'; } fit(); addEventListener('resize', fit);
 score = 0; lives = 3; reset(1); requestAnimationFrame(loop);
+// ---- AI player: follows the lowest falling ball and hits it with a slightly different part of the paddle each time ----
+let aiOn = false, aiAim = 0;
+const aiBtn = document.createElement('button'); aiBtn.textContent = 'AI play: off'; aiBtn.style.cssText = 'position:fixed;right:10px;top:10px;z-index:5;padding:8px 14px;border-radius:99px;border:1px solid #fff3;background:#2a1a55;color:#fff;font:700 13px system-ui;cursor:pointer'; document.body.append(aiBtn);
+aiBtn.onclick = () => { aiOn = !aiOn; aiBtn.textContent = 'AI play: ' + (aiOn ? 'on' : 'off'); if (aiOn && over) start(); };
+addEventListener('keydown', e => { if (e.code === 'KeyI') aiBtn.click(); });
+setInterval(() => {
+  if (!aiOn || over || paused) return;
+  if (serve) { launch(); return; }
+  let ball = null; for (const b of balls) if (!b.dead && (!ball || (b.vy > 0 && (ball.vy <= 0 || b.y > ball.y)))) ball = b;
+  let goal = ball ? ball.x : W / 2;
+  if (ball && ball.vy > 0) { const t = (paddle.y - ball.y) / ball.vy; let x = ball.x + ball.vx * t; while (x < 0 || x > W) x = x < 0 ? -x : 2 * W - x; goal = x; if (ball.y > paddle.y - 160) { if (!ball.aimSet) { ball.aimSet = true; ball.aim = (Math.random() - 0.5) * paddle.w * 0.7; } goal -= ball.aim; } }
+  else { const d = drops.find(d => !d.got && d.y > 120); if (d) goal = d.x; }
+  paddle.x = clampP(paddle.x + Math.max(-12, Math.min(12, goal - paddle.x)));
+}, 16);
 window.__brick = { start, get bricks() { return bricks; }, get boss() { return boss; }, get level() { return level; }, get over() { return over; }, jump(n) { reset(n); }, update, launch, give(t) { if (t === 'shield') shield = 1; else effects[t] = 12; } };
 })();
 </script>

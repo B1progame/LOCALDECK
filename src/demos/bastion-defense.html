@@ -123,8 +123,31 @@
   }
   let acc = 0;
   function loop() { for (let i = 0; i < speed; i++) if (!over) update(); draw(); requestAnimationFrame(loop); }
+  // ---- AI commander: builds where towers can reach most of the road, mixes tower types, upgrades and calls the waves ----
+  let aiOn = false; const ORDER = ['arrow', 'cannon', 'arrow', 'frost', 'cannon', 'laser', 'arrow', 'frost'];
+  function aiTurn() {
+    if (!aiOn || over) return;
+    if (!running) startWave();
+    const n = towers.length, kind = ORDER[n % ORDER.length], v = TOWERS[kind];
+    let best = null, bs = -1;
+    if (gold >= v.cost && n < 30) {
+      for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) {
+        if (cells[y][x] !== 0) continue; let sc = 0;
+        path.forEach(([px, py], i) => { if (Math.hypot(px - x, py - y) <= v.range) sc += 1 + i * 0.01; });
+        if (kind === 'frost') sc *= 0.9; if (towers.some(t => t.x === x && t.y === y)) continue;
+        for (const t of towers) if (Math.hypot(t.x - x, t.y - y) < 1.5) sc *= 0.7;
+        if (sc > bs) { bs = sc; best = [x, y]; }
+      }
+      if (best) { gold -= v.cost; cells[best[1]][best[0]] = 2; towers.push({ x: best[0], y: best[1], k: kind, ...v, lvl: 0, cool: 0, spent: 0, ang: 0 }); upd(); return; }
+    }
+    const weakest = towers.filter(t => t.lvl < 4).sort((a, b) => a.lvl - b.lvl)[0];
+    if (weakest) { const up = Math.round(TOWERS[weakest.k].cost * 0.7 * (weakest.lvl + 1)); if (gold >= up && (n >= 5 || gold > 300)) { gold -= up; weakest.spent += up; weakest.lvl++; weakest.range += 0.18; if (sel === weakest) renderSel(); upd(); } }
+  }
+  const aiBtn = document.createElement('button'); aiBtn.textContent = 'AI: off'; $('auto').after(aiBtn);
+  aiBtn.onclick = () => { aiOn = !aiOn; aiBtn.textContent = 'AI: ' + (aiOn ? 'on' : 'off'); aiBtn.setAttribute('aria-pressed', aiOn); };
+  setInterval(aiTurn, 350);
   newGame(); requestAnimationFrame(loop);
-  window.__bastion = { startWave, get state() { return { hp, gold, wave, running, foes: foes.length, towers: towers.length }; }, build: (k, x, y) => { pick = k; cells[y][x] === 0 && (gold -= TOWERS[k].cost, cells[y][x] = 2, towers.push({ x, y, k, ...TOWERS[k], lvl: 0, cool: 0, spent: 0, ang: 0 })); } };
+  window.__bastion = { setAI: v => { if (aiOn !== v) aiBtn.click(); }, speed: n => { speed = n; }, startWave, get state() { return { hp, gold, wave, running, foes: foes.length, towers: towers.length }; }, build: (k, x, y) => { pick = k; cells[y][x] === 0 && (gold -= TOWERS[k].cost, cells[y][x] = 2, towers.push({ x, y, k, ...TOWERS[k], lvl: 0, cool: 0, spent: 0, ang: 0 })); } };
 })();
 </script>
 </body>

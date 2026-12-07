@@ -28,7 +28,7 @@
   <div class="head">
     <select id="level"><option value="9,9,10">Beginner 9×9</option><option value="16,16,40" selected>Intermediate 16×16</option><option value="24,16,70">Expert 24×16</option><option value="12,12,30">Custom 12×12</option></select>
     <div class="lcd" id="mines">010</div><button class="face" id="face">🙂</button><div class="lcd" id="time">000</div>
-    <button id="flagmode" aria-pressed="false">⚑ Flag mode</button><button id="hint">Hint</button>
+    <button id="flagmode" aria-pressed="false">⚑ Flag mode</button><button id="hint">Hint</button><button id="ai" aria-pressed="false">AI solve</button>
   </div>
   <div class="scroll"><div id="board"></div></div>
   <div class="msg" id="msg">Left click: open · Right click or flag mode: flag · Click a number to chord</div>
@@ -67,23 +67,36 @@
   $('board').addEventListener('contextmenu', e => { e.preventDefault(); const i = [...$('board').children].indexOf(e.target.closest('.c')); if (i >= 0) { clearHints(); toggle(cells[i]); } });
   let press; $('board').addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { const i = [...$('board').children].indexOf(e.target.closest('.c')); press = setTimeout(() => { press = 0; if (i >= 0) { toggle(cells[i]); navigator.vibrate?.(20); } }, 420); } });
   const cancel = () => { if (press) clearTimeout(press); press = null; }; $('board').addEventListener('pointerup', cancel); $('board').addEventListener('pointermove', cancel);
-  $('face').onclick = reset; $('level').onchange = reset;
+  $('face').onclick = () => { stopAi(); reset(); }; $('level').onchange = reset;
   $('flagmode').onclick = e => { flagMode = !flagMode; e.target.setAttribute('aria-pressed', flagMode); };
   function clearHints() { cells.forEach(c => c.el.classList.remove('hintc', 'guess')); }
-  // solver: single-cell rules, then subset rule; falls back to the safest guess
+  // solver: single-cell rules, then the subset rule, then the safest guess
+  function findMove() {
+    const info = c => { const nb = around(c.x, c.y), hid = nb.filter(o => !o.open && !o.flag); return { hid, need: c.n - nb.filter(o => o.flag).length }; };
+    const frontier = cells.filter(c => c.open && c.n && info(c).hid.length);
+    for (const c of frontier) { const { hid, need } = info(c); if (need === 0) return { cell: hid[0], kind: 'safe', why: 'These cells are safe: their number is already flagged.' }; if (need === hid.length) return { cell: hid[0], kind: 'mine', why: 'A mine hides here: all hidden neighbours must be mines.' }; }
+    for (const a of frontier) for (const b of frontier) { if (a === b) continue; const A = info(a), B = info(b), sa = new Set(A.hid); if (!A.hid.every(o => B.hid.includes(o)) || A.hid.length >= B.hid.length) continue; const diff = B.hid.filter(o => !sa.has(o)); if (B.need - A.need === 0) return { cell: diff[0], kind: 'safe', why: 'Two numbers overlap: this cell is safe.' }; if (B.need - A.need === diff.length) return { cell: diff[0], kind: 'mine', why: 'Two numbers overlap: this cell is a mine.' }; }
+    let bestC = null, bp = 2; for (const c of frontier) { const { hid, need } = info(c); for (const o of hid) { const p = need / hid.length; if (p < bp) { bp = p; bestC = o; } } }
+    if (!bestC) { const hidden = cells.filter(c => !c.open && !c.flag); if (!hidden.length) return null; bestC = hidden[Math.random() * hidden.length | 0]; bp = (M - flags) / hidden.length; }
+    return { cell: bestC, kind: 'guess', why: `No sure move. Safest guess: about ${Math.round(bp * 100)}% risk.` };
+  }
   function hint() {
     if (dead) return; clearHints();
     if (!started) { cells[(H / 2 | 0) * W + (W / 2 | 0)].el.classList.add('hintc'); return $('msg').textContent = 'Start anywhere — the first click is always safe.'; }
-    const info = c => { const nb = around(c.x, c.y), hid = nb.filter(o => !o.open && !o.flag); return { hid, need: c.n - nb.filter(o => o.flag).length }; };
-    const frontier = cells.filter(c => c.open && c.n && info(c).hid.length);
-    for (const c of frontier) { const { hid, need } = info(c); if (need === 0) { hid[0].el.classList.add('hintc'); return $('msg').textContent = 'These cells are safe: their number is already flagged.'; } if (need === hid.length) { hid[0].el.classList.add('hintc'); return $('msg').textContent = 'A mine hides here: all hidden neighbours must be mines.'; } }
-    for (const a of frontier) for (const b of frontier) { if (a === b) continue; const A = info(a), B = info(b), sa = new Set(A.hid); if (!A.hid.every(o => B.hid.includes(o)) || A.hid.length >= B.hid.length) continue; const diff = B.hid.filter(o => !sa.has(o)); if (B.need - A.need === 0) { diff[0].el.classList.add('hintc'); return $('msg').textContent = 'Two numbers overlap: this cell is safe.'; } if (B.need - A.need === diff.length) { diff[0].el.classList.add('hintc'); return $('msg').textContent = 'Two numbers overlap: this cell is a mine.'; } }
-    let bestC = null, bp = 2; for (const c of frontier) { const { hid, need } = info(c); for (const o of hid) { const p = need / hid.length; if (p < bp) { bp = p; bestC = o; } } }
-    if (bestC) { bestC.el.classList.add('guess'); $('msg').textContent = `No sure move. Safest guess: about ${Math.round(bp * 100)}% risk.`; }
+    const m = findMove(); if (!m) return; m.cell.el.classList.add(m.kind === 'guess' ? 'guess' : 'hintc'); $('msg').textContent = m.why;
   }
+  let ai = null;
+  function stopAi() { clearInterval(ai); ai = null; $('ai').setAttribute('aria-pressed', false); }
+  $('ai').onclick = () => { if (ai) return stopAi(); $('ai').setAttribute('aria-pressed', true); if (dead) reset(); ai = setInterval(() => {
+    if (dead) return stopAi(); clearHints();
+    if (!started) { open(cells[(H / 2 | 0) * W + (W / 2 | 0)]); update(); return; }
+    const m = findMove(); if (!m) return stopAi();
+    if (m.kind === 'mine') toggle(m.cell); else { open(m.cell); update(); if (m.kind === 'guess') $('msg').textContent = m.why; }
+    if (dead) stopAi();
+  }, 90); };
   $('hint').onclick = hint;
   reset();
-  window.__mines = { get cells() { return cells; }, open, hint, reset };
+  window.__mines = { get cells() { return cells; }, open, hint, reset, get dead() { return dead; }, get won() { return won; } };
 })();
 </script>
 </body>
