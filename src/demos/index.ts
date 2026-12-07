@@ -91,7 +91,7 @@ async function installDemoNow(file: string): Promise<boolean> {
   const items = (await db.items.bulkGet(existing)).filter((item): item is NonNullable<typeof item> => Boolean(item));
   const current = items.find(item => item.originalFilename === file);
   // A large demo may not be downloaded yet when there is no internet: leave it for next time.
-  const html = typeof demo.html === 'string' ? demo.html : await demo.html().then(module => module.default, () => null);
+  const html = typeof demo.html === 'string' ? demo.html : await demo.html().then(module => module.default, error => { console.warn('[Safari test] Demo download failed:', file, error); return null; });
   if (!html) return false;
   const [preview] = await analyzeFiles([new File([html], file, { type: 'text/html' })]);
   if (!preview) return false;

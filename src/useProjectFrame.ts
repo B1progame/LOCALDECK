@@ -7,7 +7,7 @@ import { projectPolicy, runtimeScript } from './services/playerRuntime';
 import { readProjectSave, writeProjectSave } from './services/projectSaves';
 import { formatRoutePath } from './shared';
 
-export type ProjectFrame = { state: 'loading' | 'ready' | 'unavailable'; url: string; sandbox: string | undefined };
+export type ProjectFrame = { state: 'loading' | 'ready' | 'unavailable'; url: string; sandbox: string | undefined; gameReady?: boolean; runtimeError?: string };
 const LOADING: ProjectFrame = { state: 'loading', url: '', sandbox: '' };
 const MB = 1024 * 1024;
 
@@ -26,8 +26,10 @@ export function useProjectFrame(itemId: string, startPath: string, version = 0):
     const show = (blob: Blob, sandbox: string | undefined) => { objectUrl = URL.createObjectURL(blob); setFrame({ state: 'ready', url: objectUrl, sandbox }); };
     // Only the page shown now can save or change the page. Its token is new every time.
     const receive = (event: MessageEvent) => {
-      const message = event.data as { localdeck?: unknown; token?: unknown; local?: unknown; cookies?: unknown; path?: unknown } | null;
+      const message = event.data as { localdeck?: unknown; token?: unknown; message?: unknown; line?: unknown; local?: unknown; cookies?: unknown; path?: unknown } | null;
       if (!message || message.token !== token) return;
+      if (message.localdeck === 'game-ready') setFrame(previous => ({ ...previous, gameReady: true }));
+      if (message.localdeck === 'runtime-error' && typeof message.message === 'string') { const reason = message.message.slice(0, 1000); console.error('[LOCALDECK Safari test]', reason); setFrame(previous => ({ ...previous, runtimeError: reason })); }
       if (message.localdeck === 'save') void writeProjectSave(itemId, message.local, message.cookies);
       if (message.localdeck === 'open' && typeof message.path === 'string') {
         const next = message.path;
@@ -50,7 +52,7 @@ export function useProjectFrame(itemId: string, startPath: string, version = 0):
         maxFile: 60 * MB, maxTotal: 160 * MB, named: () => true,
       });
       if (active) show(new Blob([html], { type: 'text/html' }), OPAQUE_SANDBOX);
-    })().catch(unavailable);
+    })().catch(error => { console.error('[LOCALDECK Safari test] Project preparation failed', error); unavailable(); });
     return () => { active = false; window.removeEventListener('message', receive); if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [itemId, path, version]);
   return frame;

@@ -1,4 +1,5 @@
 // One state for keyboard, touch, tilt and gamepad.
+import { createGamepadReader } from './safariCompat.js';
 // Touch: drag anywhere on the left half to steer, the round buttons on the right do the rest.
 
 const KEYS = {
@@ -12,6 +13,7 @@ export function createInput({ buttons = [] } = {}) {
   const down = new Set(), pressed = new Set(), held = new Set();
   const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   let stick = null, stickX = 0, stickY = 0, tilt = null, tiltZero = null, padPrev = null;
+  const readGamepad = createGamepadReader(); // Safari test: guarded controller polling
 
   addEventListener('keydown', event => {
     if (!down.has(event.code)) pressed.add(event.code);
@@ -86,7 +88,7 @@ export function createInput({ buttons = [] } = {}) {
       if (!lean && Math.abs(stickY) > 0.45) lean = -Math.sign(stickY);
       if (Math.abs(stickX) > 0.08) x = stickX;
       if (tilt !== null && Math.abs(tilt) > 0.06 && !stick) x = tilt;
-      const pad = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
+      const pad = readGamepad();
       if (pad) {
         if (Math.abs(pad.axes[0]) > 0.15) x = pad.axes[0];
         const b = i => pad.buttons[i]?.pressed, edge = i => b(i) && padPrev !== null && !padPrev[i];
@@ -97,7 +99,7 @@ export function createInput({ buttons = [] } = {}) {
         front = Math.max(front, pad.buttons[4]?.value ?? 0);
         enter ||= edge(4); fire ||= edge(5); fireHeld ||= b(5); gadget ||= edge(12);
         padPrev = pad.buttons.map(button => button.pressed);
-      }
+      } else { padPrev = null; } // Safari test: reconnect starts with fresh state
       const state = { lean, front, steer: x, up, down: back, jump, jumpHeld, boost, reset, camera, pause, stickY, horn, lookBack: back2, lights, map, radio, gearbox, gearUp, gearDown, enter, fire, fireHeld, gadget, any: pressed.size > 0 };
       pressed.clear();
       return state;

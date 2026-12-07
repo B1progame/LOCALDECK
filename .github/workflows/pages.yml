@@ -22,6 +22,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run games # Safari test: regenerate embedded game bundles
       - run: npm test
       - run: npm run typecheck
       - run: npm run build

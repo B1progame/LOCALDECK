@@ -1,5 +1,7 @@
 // Summit Line: downhill mountain biking on seven trails, with real riding physics.
 import * as THREE from 'three';
+import { safeRenderer, reportGameFailure, installGameDiagnostics, markGameReady } from '../shared/safariCompat.js';
+
 import { createAudio } from '../shared/audio.js';
 import { createInput } from '../shared/input.js';
 import { clamp, damp, angleDiff, particles } from '../shared/util.js';
@@ -16,9 +18,10 @@ const t = (german, english) => (de ? german : english);
 const $ = id => document.getElementById(id);
 for (const node of document.querySelectorAll('[data-de]')) node.innerHTML = de ? node.dataset.de : node.dataset.en;
 
+installGameDiagnostics();
 const phone = matchMedia('(pointer: coarse)').matches;
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, phone ? 1.5 : 2));
+const renderer = safeRenderer(THREE, { antialias: !phone, powerPreference: 'default' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, phone ? 1 : 1.5)); // Safari test: conservative pixel budget
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -30,11 +33,16 @@ const env = new THREE.Scene();
 env.background = new THREE.Color(0xbcd6f5);
 const bulb = new THREE.Mesh(new THREE.SphereGeometry(3), new THREE.MeshBasicMaterial({ color: 0xffffff }));
 bulb.position.set(-8, 10, 9); env.add(bulb);
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, 0.04).texture;
+// Safari test: environment lighting is optional; dispose temporary GPU resources.
+let pmrem, environmentTarget;
+try { pmrem = new THREE.PMREMGenerator(renderer); environmentTarget = pmrem.fromScene(env, 0.04); scene.environment = environmentTarget.texture; }
+catch (error) { console.warn('[Safari test] Environment map unavailable', error); scene.environment = null; }
+finally { pmrem?.dispose(); }
+addEventListener('pagehide', event => { if (!event.persisted) environmentTarget?.dispose(); });
 const hemi = new THREE.HemisphereLight();
 const sun = new THREE.DirectionalLight();
 sun.castShadow = true;
-sun.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048);
+sun.shadow.mapSize.set(phone ? 512 : 2048, phone ? 512 : 2048);
 Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 160 });
 sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
 const headlight = new THREE.SpotLight(0xfff2d6, 0, 70, 0.52, 0.6, 1.1);
@@ -113,6 +121,7 @@ function setBike(id) {
 }
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), want = new THREE.Vector3(), look = new THREE.Vector3(), euler = new THREE.Euler(), forward = new THREE.Vector3();
 let camHeading = 0;
+let worldReady = false, pendingStart = false; // Safari test: spread terrain work across frames
 
 function loadTrack(index) {
   if (info === TRACKS[index]) return;
@@ -133,7 +142,8 @@ function loadTrack(index) {
   if (info.weather) WEATHER[info.weather].pool.points.visible = true;
   $('marks').innerHTML = info.gates.map(z => `<i style="left:${z / info.length * 100}%"></i>`).join('');
   reset();
-  while (!world.update(rider.x, rider.z, 4)) { /* build the first view */ }
+  pendingStart = false;
+  worldReady = world.update(rider.x, rider.z, 4);
   camPos.set(rider.x + 4, rider.y + 2, rider.z + 4); camLook.set(rider.x, rider.y, rider.z);
 }
 
@@ -527,8 +537,8 @@ function show(name) {
   document.body.classList.toggle('playing', name === null);
   audio.hold(name === 'pause');
 }
-function go() { reset(); show(null); chime([440, 660], 0.12); popup(t('LOS!', 'GO!')); }
-function toMenu() { reset(); cards(); show('menu'); choose(state.track); refreshMenu(); }
+function go() { if (!worldReady) { pendingStart = true; return; } pendingStart = false; reset(); show(null); chime([440, 660], 0.12); popup(t('LOS!', 'GO!')); }
+function toMenu() { pendingStart = false; reset(); cards(); show('menu'); choose(state.track); refreshMenu(); }
 function refreshMenu() {
   for (const id of ['menuCash', 'shopCash']) { const el = $(id); el.querySelector('b')?.remove(); el.insertAdjacentHTML('beforeend', `<b>${wallet.cash.toLocaleString()}</b>`); }
   $('levels').innerHTML = LEVELS.map(l => `<button type="button" data-l="${l.id}" aria-pressed="${l.id === garage.level}">${t(...l.name)}<small>x${l.score}</small></button>`).join('');
@@ -595,7 +605,7 @@ choose(state.track);
 refreshMenu();
 
 let last = performance.now(), now = 0, owed = 0, held = 0, jumpWas = false;
-function frame(time) {
+function updateFrame(time) {
   const dt = Math.min(0.05, Math.max(0.001, (time - last) / 1000));
   last = time;
   const keys = input.read();
@@ -614,16 +624,20 @@ function frame(time) {
     const active = idle ? { ...STILL, down: state.mode === 'end' ? 0.5 : 0 } : keys;
     if (keys.camera) state.cam = (state.cam + 1) % 4;
     if (keys.reset && !idle) place(safeSpot(rider.z + 4), 4);
-    if (state.mode !== 'menu') {
+    if (worldReady && state.mode !== 'menu') {
       owed = Math.min(owed + dt, 0.1);
       for (; owed >= 1 / 120; owed -= 1 / 120) step(1 / 120, active);
     }
-    world.update(rider.x, rider.z, 1);
+    if (!worldReady) { worldReady = world.update(rider.x, rider.z, 4); if (pendingStart && worldReady) go(); } else world.update(rider.x, rider.z, 1);
     draw(dt, active, now);
     sound(dt, active);
     hud();
   }
   renderer.render(scene, camera);
+}
+// Safari test: exceptions in animation callbacks are not caught by startup code.
+function frame(time) {
+  try { updateFrame(time); markGameReady(); } catch (error) { reportGameFailure(error, 'Summit Line animation'); return; }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

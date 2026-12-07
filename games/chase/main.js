@@ -1,6 +1,8 @@
 // Night Pursuit: rob your way across Cobalt Island and get the money home. Original game; the island, the cars,
 // every picture and every sound are made in code.
 import * as THREE from 'three';
+import { safeRenderer, reportGameFailure, installGameDiagnostics, markGameReady } from '../shared/safariCompat.js';
+
 import RAPIER from '@dimforge/rapier3d-compat';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -53,13 +55,20 @@ const DIFFICULTY = {
 };
 const SHELL_OFFSET = [{ x: 0, y: 0.12, z: 0.02 }, { x: 0, y: 0.55, z: -0.25 }];
 
+installGameDiagnostics();
 async function boot() {
-  await RAPIER.init();
+  $('loading').textContent = 'Initializing physics (WebAssembly)...';
+  if (typeof WebAssembly !== 'object') throw new Error('WebAssembly is unavailable');
+  let initTimer;
+  try {
+    await Promise.race([RAPIER.init(), new Promise((_, reject) => { initTimer = setTimeout(() => reject(new Error('Physics initialization timed out')), 45000); })]);
+  } finally { clearTimeout(initTimer); }
+  $('loading').textContent = 'Initializing graphics (WebGL 2)...';
   const physics = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   physics.timestep = STEP;
 
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, phone ? 1.25 : 1.5));
+  const renderer = safeRenderer(THREE, { antialias: false, powerPreference: 'default' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, phone ? 1 : 1.5));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -68,16 +77,33 @@ async function boot() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(58, 1, 0.35, 12000);
   camera.layers.enable(1);
+  $('loading').textContent = 'Generating world...';
   const world = createWorld({ scene, renderer, RAPIER, physics, phone });
   const island = drawIsland(world.layout.buildings);
   const sight = createSight(world.layout.buildings);
 
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: phone ? 2 : 4 }));
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.12, 4.2);
+  // Safari test: basic rendering on mobile or when HDR render targets are unavailable.
+  let composer = null, bloom = null;
   const forwardView = new THREE.Vector3();
-  if (!phone) composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  const gl = renderer.getContext();
+  const hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+  function dropComposer() { bloom?.dispose(); composer?.dispose(); composer = null; bloom = null; }
+  if (!phone && hdr) {
+    try {
+      composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 0 }));
+      composer.addPass(new RenderPass(scene, camera));
+      bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.12, 4.2);
+      composer.addPass(bloom);
+      composer.addPass(new OutputPass());
+    } catch (error) { console.warn('[Safari test] Post-processing initialization failed', error); dropComposer(); }
+  }
+  function renderPicture() {
+    if (composer && set.graphics !== 'low') {
+      try { composer.render(); return; }
+      catch (error) { console.warn('[Safari test] Falling back to direct rendering', error); dropComposer(); }
+    }
+    renderer.render(scene, camera);
+  }
 
   const audio = createAudio(), sound = createSound(audio);
   const smoke = particles(520, { size: 1.9, color: '200,200,205', gravity: 0.9, drag: 1.3 });
@@ -197,8 +223,8 @@ async function boot() {
     const all = !key;
     if (all || key === 'time' || key === 'weather') weather.set(set.time, set.weather);
     if (all || key === 'graphics') {
-      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, { low: 0.85, medium: 1.2, high: 1.6 }[set.graphics]));
-      bloom.enabled = set.graphics !== 'low';
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, phone ? 1 : 1.5, { low: 0.85, medium: 1.2, high: 1.6 }[set.graphics]));
+      if (bloom) bloom.enabled = set.graphics !== 'low';
       const shadows = set.graphics !== 'low';
       if (renderer.shadowMap.enabled !== shadows) {
         renderer.shadowMap.enabled = shadows;
@@ -1444,9 +1470,8 @@ async function boot() {
 
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false);
-    composer.setPixelRatio(renderer.getPixelRatio());
-    composer.setSize(innerWidth, innerHeight);
-    bloom.setSize(innerWidth / 2, innerHeight / 2);
+    composer?.setPixelRatio(renderer.getPixelRatio());
+    composer?.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / Math.max(1, innerHeight);
     camera.updateProjectionMatrix();
   }
@@ -1463,7 +1488,7 @@ async function boot() {
 
   let last = performance.now(), bank = 0, slow = 0;
   const still = { throttle: 0, brake: 0, steer: 0, up: 0, down: 0, jumpHeld: false, boost: false, lookBack: false };
-  function frame(time) {
+  function updateFrame(time) {
     const real = (time - last) / 1000, dt = clamp(real, 0.001, 0.05);
     last = time;
     const keys = input.read();
@@ -1494,15 +1519,19 @@ async function boot() {
       draw(dt, game.mode === 'play' ? bank / STEP : 1, game.mode === 'play' ? keys : still);
       noises(dt);
       if (game.mode === 'play') hud(dt);
-      composer.render();
+      renderPicture();
     }
     // a weak device gets the plain picture
     slow = real > 0.034 && real < 0.5 ? slow + 1 : Math.max(0, slow - 1);
-    if (slow > 80 && game.mode === 'play') {
+    if (slow > 80 && (game.mode === 'play' || game.mode === 'menu')) {
       slow = 0;
-      if (bloom.enabled && !phone) bloom.enabled = false;
+      if (bloom?.enabled) bloom.enabled = false;
       else if (renderer.getPixelRatio() > 0.8) { renderer.setPixelRatio(Math.max(0.8, renderer.getPixelRatio() - 0.25)); resize(); }
     }
+  }
+  // Safari test: report frame failures instead of leaving a frozen canvas.
+  function frame(time) {
+    try { updateFrame(time); markGameReady(); } catch (error) { reportGameFailure(error, 'Night Pursuit animation'); return; }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -1514,7 +1543,7 @@ async function boot() {
     run(seconds, keys = {}) {
       const all = { steer: 0, up: 0, down: 0, jumpHeld: false, boost: false, ...keys };
       for (let i = 0; i < seconds * 60; i++) { if (game.mode === 'play') step(STEP, all); if (i % 3 === 0) { draw(STEP * 3, 1, all); hud(STEP * 3); } }
-      draw(STEP, 1, all); hud(STEP); composer.render();
+      draw(STEP, 1, all); hud(STEP); renderPicture();
       read(player);
       return { x: +player.x.toFixed(1), y: +player.y.toFixed(2), z: +player.z.toFixed(1), speed: +(Math.hypot(player.vx, player.vz) * 3.6).toFixed(0), health: +player.health.toFixed(0), stars: game.stars, cops: cops.length, debris: debris.length, over: game.why, flat: player.vehicle.state.flat.filter(Boolean).length };
     },
@@ -1528,7 +1557,7 @@ async function boot() {
 }
 
 boot().catch(error => {
-  console.error(error);
+  reportGameFailure(error, 'Night Pursuit startup');
   const box = $('loading');
   box.hidden = false;
   box.textContent = `${t('Das Spiel konnte nicht starten', 'The game could not start')}: ${error.message}`;

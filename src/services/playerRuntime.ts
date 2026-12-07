@@ -21,6 +21,11 @@ export function runtimeScript(saved: Saved, token: string, named: Record<string,
 /** Written as text, because it belongs to the page of the project. */
 export const RUNTIME = String.raw`function (saved, token, files, folder, limit) {
   var send = function (message) { message.localdeck = message.localdeck || 'save'; message.token = token; try { parent.postMessage(message, '*'); } catch (error) {} };
+  // Safari test: report game readiness and JS failures out of the opaque iframe.
+  addEventListener('localdeck-game-ready', function () { send({ localdeck:'game-ready' }); });
+  addEventListener('localdeck-game-error', function (event) { send({ localdeck:'runtime-error', message:String(event.detail).slice(0,1000) }); });
+  addEventListener('error', function (event) { if (event.message) send({ localdeck:'runtime-error', message:String(event.message).slice(0,1000), line:event.lineno || 0 }); });
+  addEventListener('unhandledrejection', function (event) { send({ localdeck:'runtime-error', message:String(event.reason).slice(0,1000) }); });
   var resolve = function (value) {
     var text = String(value || '');
     if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(text)) return null;
@@ -56,8 +61,8 @@ export const RUNTIME = String.raw`function (saved, token, files, folder, limit) 
     });
   };
   var local = storage(saved.local && typeof saved.local === 'object' ? saved.local : {}, true), session = storage({}, false);
-  try { Object.defineProperty(window, 'localStorage', { value: local, configurable: true }); } catch (error) {}
-  try { Object.defineProperty(window, 'sessionStorage', { value: session, configurable: true }); } catch (error) {}
+  try { Object.defineProperty(window, 'localStorage', { value: local, configurable: true }); } catch (error) { console.warn('[Safari test] localStorage emulation unavailable', error); }
+  try { Object.defineProperty(window, 'sessionStorage', { value: session, configurable: true }); } catch (error) { console.warn('[Safari test] sessionStorage emulation unavailable', error); }
   try {
     Object.defineProperty(document, 'cookie', { configurable: true,
       get: function () { return cookies; },

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'localdeck-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v7`;
+const CACHE_NAME = `${CACHE_PREFIX}v8-safari-test`; // Safari test: invalidate the old shell cache, not IndexedDB
 const BASE = new URL('./', self.location.href);
 const PRECACHE = '__LOCALDECK_PRECACHE__';
 const SHELL = ['.', 'index.html', 'manifest.webmanifest', 'favicon-64.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', ...(PRECACHE.startsWith('__') ? [] : JSON.parse(PRECACHE))];
