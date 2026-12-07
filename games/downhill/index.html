@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>Summit Line</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Summit Line","type":"game","genre":"Sport","description":"3D downhill mountain biking on seven trails with real riding physics: manuals, bunny hops, jumps, tricks, medals and a ghost of your best run. Keyboard, touch, tilt or gamepad.","tags":["demo","3d","mountain bike","racing","touch"],"controls":["keyboard","touch","gamepad"],"preferredOrientation":"landscape"}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Summit Line","type":"game","genre":"Sport","description":"3D downhill mountain biking on ten trails with real riding physics and rider crashes: manuals, bunny hops, jumps, tricks, four difficulty levels, a bike shop and a ghost of your best run. Keyboard, touch, tilt or gamepad.","tags":["demo","3d","mountain bike","racing","touch"],"controls":["keyboard","touch","gamepad"],"preferredOrientation":"landscape"}</script>
 <style>
 /*CSS*/
 .card.wide { max-width: 900px; width: 100%; gap: 12px; margin: auto; }
@@ -26,7 +26,28 @@
 .meter .bar { margin-top: 0; }
 .meter small { font-size: 9px; }
 .balance { position: absolute; left: 50%; bottom: calc(132px + var(--safe-b)); transform: translateX(-50%); font-weight: 900; font-style: italic; font-size: 18px; white-space: nowrap; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
-.medal { font-size: 54px; line-height: 1; }
+.medal { line-height: 1; display: flex; justify-content: center; }
+.m { display: inline-flex; vertical-align: -3px; } .m.gold { color: #ffcf40; } .m.silver { color: #d4dbe6; } .m.bronze { color: #d98b4a; }
+.ic { flex: none; } button[data-icon], .ghost[data-icon], .go[data-icon] { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.corner button { display: grid; place-items: center; }
+.brand { display: grid; gap: 4px; justify-items: center; } .brand h1 { display: flex; align-items: center; gap: 12px; } .brand h1 .ic { color: var(--accent); filter: drop-shadow(0 4px 14px rgba(255,106,31,.6)); }
+.cash { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; background: var(--glass); font-weight: 850; font-variant-numeric: tabular-nums; color: #7cf0a8; }
+.levels, .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.levels button, .chips button { min-height: 38px; padding: 0 16px; border-radius: 12px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); font-weight: 750; font-size: 13.5px; }
+.levels button[aria-pressed="true"], .chips button[aria-pressed="true"] { background: rgba(255,140,40,.4); border-color: #ff9a4a; }
+.levels small { display: block; font-size: 10px; opacity: .7; font-weight: 600; }
+.clear { background: linear-gradient(to top, rgba(6,9,20,.94) 8%, rgba(6,9,20,.5) 48%, rgba(6,9,20,0) 70%); align-items: end; }
+.shop-head { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 12px; padding: 14px 18px; text-align: left; } .shop-head h2 { margin-right: auto; }
+.shop-list { display: flex; gap: 12px; overflow-x: auto; width: 100%; padding: 6px 4px 10px; scroll-snap-type: x proximity; touch-action: pan-x; }
+.bk { flex: 0 0 min(250px, 74vw); scroll-snap-align: center; display: grid; gap: 7px; text-align: left; padding: 12px; border-radius: 16px; background: var(--glass); border: 2px solid rgba(255,255,255,.14); }
+.bk[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 8px 28px rgba(255,106,31,.4); }
+.bk .swatch { display: flex; gap: 5px; } .bk .swatch i { width: 16px; height: 16px; border-radius: 5px; border: 1px solid rgba(255,255,255,.4); }
+.bk b { font-size: 17px; font-weight: 900; } .bk p { font-size: 12px; min-height: 32px; }
+.bk .st { display: grid; grid-template-columns: 62px 1fr; gap: 6px; align-items: center; font-size: 10.5px; opacity: .85; } .bk .st .bar { margin-top: 0; height: 5px; }
+.bk button { min-height: 40px; border-radius: 12px; font-weight: 850; background: linear-gradient(180deg, #ff8a2b, #f0480f); } .bk button.own { background: rgba(255,255,255,.12); } .bk button[disabled] { opacity: .45; filter: grayscale(1); }
+.sheet { width: min(560px, 100%); display: grid; gap: 14px; text-align: left; margin: 60px auto auto; }
+.sheet fieldset { border: 0; display: grid; gap: 10px; padding: 0; } .sheet legend { font-weight: 850; letter-spacing: .1em; text-transform: uppercase; font-size: 12px; opacity: .7; margin-bottom: 6px; }
+.setting { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; } .setting label { font-weight: 650; } .setting .chips { justify-content: flex-end; } .setting input[type=range] { grid-column: 1; width: 100%; } .setting output { opacity: .8; font-variant-numeric: tabular-nums; }
 @media (max-width: 620px) {
   .tracks { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding: 4px 2px 8px; touch-action: pan-x; scroll-snap-type: x mandatory; }
   .track { flex: 0 0 150px; scroll-snap-align: center; }
@@ -45,39 +66,52 @@
   <div class="chip top-left"><small data-de="Zeit" data-en="Time">Time</small><b id="time">0:00.0</b><span id="delta"></span></div>
   <div class="chip top-mid"><small id="togo"></small><div class="bar way"><i id="progress"></i><span id="marks"></span></div></div>
   <div class="chip top-right"><small data-de="Punkte" data-en="Score">Score</small><b id="score">0</b></div>
-  <div class="chip speed"><b id="speed">0</b><small>km/h · <span id="alt"></span></small>
+  <div class="chip speed"><b id="speed">0</b><small><span id="unit">km/h</span> · <span id="alt"></span></small>
     <div class="meter"><small data-de="Puste" data-en="Stamina"></small><div class="bar"><i id="stamina"></i></div></div>
     <div class="meter"><small data-de="Sprung" data-en="Hop"></small><div class="bar"><i id="power"></i></div></div>
   </div>
   <div class="balance" id="balance" hidden></div>
   <div class="popup" id="popup"></div>
   <div class="corner">
-    <button id="pauseButton" aria-label="Pause">⏸</button>
-    <button id="camButton" aria-label="Camera">🎥</button>
-    <button id="soundButton" aria-label="Sound">🔊</button>
+    <button id="pauseButton" aria-label="Pause" data-icon="pause" data-size="18"></button>
+    <button id="camButton" aria-label="Camera" data-icon="camera" data-size="18"></button>
+    <button id="soundButton" aria-label="Sound" data-icon="sound" data-size="18"></button>
   </div>
 </div>
 
 <div class="screen" id="menu">
   <div class="card wide">
-    <h1>Summit Line</h1>
+    <div class="brand"><h1><span data-icon="bike" data-size="46"></span>Summit Line</h1><span class="cash" id="menuCash" data-icon="cash" data-size="16"></span></div>
     <div class="tracks" id="tracks" role="group" aria-label="Trails"></div>
     <p id="about"></p>
-    <button class="go" id="start" data-de="Abfahrt starten" data-en="Drop in">Drop in</button>
+    <div class="levels" id="levels" role="group" aria-label="Difficulty"></div>
+    <button class="go" id="start" data-icon="play" data-size="20"><span data-de="Abfahrt starten" data-en="Drop in"></span></button>
     <div class="row">
-      <button class="ghost" id="tiltButton" hidden data-de="Mit Neigen lenken" data-en="Steer by tilting"></button>
-      <button class="ghost" id="menuSound" aria-label="Sound">🔊</button>
-      <button class="ghost" id="fullButton" data-de="Vollbild" data-en="Full screen"></button>
+      <button class="ghost" id="shopButton" data-icon="store" data-size="18"><span data-de="Bike-Shop" data-en="Bike shop"></span></button>
+      <button class="ghost" id="settingsButton" data-icon="gear" data-size="18"><span data-de="Einstellungen" data-en="Settings"></span></button>
+      <button class="ghost" id="menuSound" aria-label="Sound" data-icon="sound" data-size="18"></button>
+      <button class="ghost" id="fullButton" data-icon="full" data-size="18"><span data-de="Vollbild" data-en="Full screen"></span></button>
+      <button class="ghost" id="tiltButton" hidden><span data-de="Mit Neigen lenken" data-en="Steer by tilting"></span></button>
     </div>
     <div class="keys" data-de="<span><kbd>A</kbd> <kbd>D</kbd> lenken</span><span><kbd>W</kbd> treten</span><span><kbd>Shift</kbd> Sprint</span><span><kbd>S</kbd> bremsen</span><span><kbd>F</kbd> nur Vorderbremse</span><span><kbd>Q</kbd> Gewicht nach hinten (Hinterrad)</span><span><kbd>E</kbd> Gewicht nach vorn</span><span><kbd>Leertaste</kbd> halten und loslassen: Sprung</span><span>In der Luft <kbd>Shift</kbd> + <kbd>W</kbd><kbd>S</kbd> Flip, + <kbd>A</kbd><kbd>D</kbd> Drehung</span><span><kbd>C</kbd> Kamera, <kbd>R</kbd> zurücksetzen</span>" data-en="<span><kbd>A</kbd> <kbd>D</kbd> steer</span><span><kbd>W</kbd> pedal</span><span><kbd>Shift</kbd> sprint</span><span><kbd>S</kbd> brake</span><span><kbd>F</kbd> front brake only</span><span><kbd>Q</kbd> weight back (manual)</span><span><kbd>E</kbd> weight forward</span><span><kbd>Space</kbd> hold and release: hop</span><span>In the air <kbd>Shift</kbd> + <kbd>W</kbd><kbd>S</kbd> flip, + <kbd>A</kbd><kbd>D</kbd> spin</span><span><kbd>C</kbd> camera, <kbd>R</kbd> reset</span>"></div>
     <div class="keys touch-hint" data-de="<span>Links ziehen: lenken, hoch und runter: Gewicht</span><span>SPRUNG halten und loslassen</span><span>SPRINT TRICK: am Boden schneller, in der Luft Tricks</span>" data-en="<span>Drag on the left: steer, up and down: weight</span><span>Hold HOP and release</span><span>SPRINT TRICK: faster on the ground, tricks in the air</span>"></div>
   </div>
 </div>
 
+<div class="screen clear" id="shop" hidden>
+  <div class="shop-head"><button class="ghost" id="shopBack" data-icon="back" data-size="18" aria-label="Back"></button><h2 data-de="Bike-Shop" data-en="Bike shop"></h2><span class="cash" id="shopCash" data-icon="cash" data-size="16"></span></div>
+  <div class="shop-list" id="shopList"></div>
+</div>
+
+<div class="screen" id="settingsScreen" hidden>
+  <div class="shop-head"><button class="ghost" id="settingsBack" data-icon="back" data-size="18" aria-label="Back"></button><h2 data-de="Einstellungen" data-en="Settings"></h2></div>
+  <div class="sheet" id="settingsBody"></div>
+</div>
+
 <div class="screen" id="pause" hidden>
   <div class="card">
     <h2>Pause</h2>
-    <button class="go" id="resume" data-de="Weiter" data-en="Resume"></button>
+    <button class="go" id="resume" data-icon="play" data-size="20"><span data-de="Weiter" data-en="Resume"></span></button>
     <button class="ghost" id="restart" data-de="Von oben neu starten" data-en="Restart from the top"></button>
     <button class="ghost" id="quit" data-de="Strecke wechseln" data-en="Change trail"></button>
   </div>
@@ -92,6 +126,7 @@
       <div><small data-de="Punkte" data-en="Score"></small><b id="endScore"></b></div>
       <div><small data-de="Bestzeit" data-en="Best time"></small><b id="endBest"></b></div>
     </div>
+    <div class="cash" id="endCash"></div>
     <p id="endNext"></p>
     <button class="go" id="again" data-de="Nochmal" data-en="Ride again"></button>
     <div class="row">

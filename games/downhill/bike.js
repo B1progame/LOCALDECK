@@ -40,7 +40,7 @@ function joint(root, target, upper, lower, bend, out) {
 }
 
 export function createBike(colors = {}) {
-  const model = loadModel(parts);
+  const model = loadModel(parts, (material, name) => { if (name === "paint" && colors.frame !== undefined) material.color.set(colors.frame); });
   const root = new THREE.Group();           // origin on the ground under the middle of the bike, +Z forward
   const body = new THREE.Group();           // model space: +X forward
   body.rotation.y = -Math.PI / 2;

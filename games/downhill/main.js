@@ -7,6 +7,9 @@ import { TRACKS, makeTerrain } from './tracks.js';
 import { createRider, stepRider, SAG } from './physics.js';
 import { createWorld, createSky } from './world.js';
 import { createBike } from './bike.js';
+import { createSettings } from '../shared/settings.js';
+import { icon, fillIcons } from '../shared/icons.js';
+import { BIKES, LEVELS, bikeOf, levelOf, kitFor, stats } from './garage.js';
 
 const de = (navigator.language || '').toLowerCase().startsWith('de');
 const t = (german, english) => (de ? german : english);
@@ -37,7 +40,7 @@ sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
 const headlight = new THREE.SpotLight(0xfff2d6, 0, 70, 0.52, 0.6, 1.1);
 scene.add(hemi, sun, sun.target, headlight, headlight.target);
 
-const bike = createBike();
+let bike = createBike();
 const bikePivot = new THREE.Group();   // position, heading, pitch and lean of bike and rider
 bikePivot.rotation.order = 'YXZ';
 bikePivot.add(bike.root);
@@ -82,13 +85,32 @@ const store = {
   set(key, value) { memory[key] = value; try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* no storage */ } },
 };
 
+const settings = createSettings('summit-settings', [
+  { key: 'shake', group: t('Bild', 'Picture'), label: t('Kamerawackeln', 'Camera shake'), type: 'switch', value: true },
+  { key: 'shadows', group: t('Bild', 'Picture'), label: t('Schatten', 'Shadows'), type: 'switch', value: !phone },
+  { key: 'dust', group: t('Bild', 'Picture'), label: t('Staub und Partikel', 'Dust and particles'), type: 'choice', options: [[0.4, t('Wenig', 'Few')], [1, 'Normal'], [1.6, t('Viel', 'Many')]], value: 1 },
+  { key: 'units', group: t('Anzeige', 'Display'), label: t('Tempo in', 'Speed in'), type: 'choice', options: [['kmh', 'km/h'], ['mph', 'mph']], value: 'kmh' },
+  { key: 'volume', group: t('Ton', 'Sound'), label: t('Lautstärke', 'Volume'), type: 'range', min: 0, max: 100, step: 5, value: 100, format: v => `${v}%` },
+], (key, value) => { if (key === 'shadows') applyShadows(); if (key === 'volume') audio.volume = value / 100; });
+function applyShadows() { sun.castShadow = settings.values.shadows; renderer.shadowMap.enabled = settings.values.shadows; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+
 const state = { mode: 'menu', track: store.get('track') || 0, time: 0, score: 0, gate: 0, finished: false, crashTime: 0, cam: 0, tick: 0, chirp: 1, sample: 0 };
 if (!TRACKS[state.track]) state.track = 0;
 let terrain, world, sky, rider, info, record = [], ghostRun = null;
 const crash = { vel: new THREE.Vector3() };
 
 const clock = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
-const medalOf = (track, time) => (time <= track.medals[0] ? '🥇' : time <= track.medals[1] ? '🥈' : time <= track.medals[2] ? '🥉' : '');
+const medalOf = (track, time) => (time <= track.medals[0] ? 'gold' : time <= track.medals[1] ? 'silver' : time <= track.medals[2] ? 'bronze' : '');
+const medalIcon = (kind, size = 16) => (kind ? `<span class="m ${kind}">${icon('trophy', size)}</span>` : '');
+const wallet = { get cash() { return store.get('cash') ?? 0; }, set cash(v) { store.set('cash', Math.max(0, Math.round(v))); } };
+const garage = { get owned() { return store.get('owned') ?? ['rookie']; }, get bike() { const id = store.get('bike'); return this.owned.includes(id) ? id : 'rookie'; }, get level() { return store.get('level') ?? 'normal'; } };
+function setBike(id) {
+  const wasVisible = bike.root.parent === bikePivot;
+  if (wasVisible) bikePivot.remove(bike.root);
+  bike = createBike(bikeOf(id).colors);
+  bikePivot.add(bike.root);
+  bike.root.traverse(o => { if (o.isMesh) o.castShadow = true; });
+}
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), want = new THREE.Vector3(), look = new THREE.Vector3(), euler = new THREE.Euler(), forward = new THREE.Vector3();
 let camHeading = 0;
 
@@ -116,7 +138,7 @@ function loadTrack(index) {
 }
 
 function place(z, speed) {
-  rider = createRider(terrain, z);
+  rider = createRider(terrain, z, kitFor(garage.bike, garage.level));
   rider.speed = speed;
   camHeading = rider.yaw;
   state.crashTime = 0;
@@ -160,6 +182,9 @@ function startCrash(reason) {
   state.crashTime = 0.001;
   rider.crashed = true;
   crash.vel.set(Math.sin(rider.course) * rider.speed * 0.55, 3.4, Math.cos(rider.course) * rider.speed * 0.55);
+  // the rider is thrown, hits the ground, bounces, rolls and lies still
+  const over = reason === 'bars' ? 1 : reason === 'loop' ? -1 : Math.random() < 0.5 ? 1 : -1;
+  crash.rag = { f: 0, h: 0, vf: clamp(rider.speed * 0.62, 2, 17), vh: 2.6 + clamp(rider.speed * 0.14, 0, 4), spin: over * (5 + clamp(rider.speed * 0.45, 0, 11)), rz: 0, ry: 0, ryv: (Math.random() - 0.5) * 6, bounces: 0 };
   audio.burst({ length: 0.5, gain: 0.7, freq: 900, to: 120 });
   audio.tone(110, { length: 0.35, gain: 0.45, to: 40 });
   audio.burst({ delay: 0.18, length: 0.25, gain: 0.35, freq: 2500, type: 'bandpass' });
@@ -258,7 +283,10 @@ function finish() {
   state.finished = true;
   const key = `run-${info.id}`, old = store.get(key);
   const medal = medalOf(info, state.time);
-  const total = state.score + Math.max(0, Math.round((info.medals[2] + 30 - state.time) * 25));
+  const level = levelOf(garage.level);
+  const total = Math.round((state.score + Math.max(0, Math.round((info.medals[2] + 30 - state.time) * 25))) * level.score);
+  const earned = Math.round((total / 22 + { gold: 500, silver: 300, bronze: 150, '': 40 }[medal]) * level.cash);
+  wallet.cash += earned;
   const fastest = !old || state.time < old.time;
   const best = { time: fastest ? state.time : old.time, score: Math.max(total, old?.score ?? 0) };
   store.set(key, best);
@@ -266,14 +294,15 @@ function finish() {
   chime([523, 659, 784, 1047, 784, 1047, 1319], 0.12, 0.16);
   for (let i = 0; i < 5; i++) audio.burst({ delay: i * 0.3, length: 0.9, gain: 0.14, freq: 1500, type: 'bandpass', q: 0.4 });
   for (let i = 0; i < 420; i++) confetti.emit(rider.x + (Math.random() - 0.5) * 8, rider.y + 2 + Math.random() * 5, rider.z + 4 + Math.random() * 8, (Math.random() - 0.5) * 8, Math.random() * 5, (Math.random() - 0.5) * 8, 2.5 + Math.random() * 2, [0xff4d4d, 0xffd23f, 0x35c46a, 0x38a3ff, 0xff7ad9][i % 5]);
-  popup(`${medal} ${t('ZIEL!', 'FINISH!')}`);
+  popup(`${t('ZIEL!', 'FINISH!')}`);
   const time = state.time, trail = info;
   setTimeout(() => {
     if (state.mode !== 'play' || !state.finished || info !== trail) return;
     $('endTime').textContent = clock(time);
     $('endScore').textContent = total.toLocaleString();
     $('endBest').textContent = clock(best.time);
-    $('endMedal').textContent = medal || '🏁';
+    $('endMedal').innerHTML = medal ? medalIcon(medal, 64) : icon('flag', 64);
+    $('endCash').innerHTML = `${icon('cash', 16)} +${earned.toLocaleString()}`;
     $('endTitle').textContent = fastest && old ? t('Neue Bestzeit!', 'New best time!') : medal ? t('Medaille geholt', 'Medal won') : t('Unten angekommen', 'You made it down');
     const next = trail.medals.findLast(limit => time > limit);
     $('endNext').textContent = next ? `${t('Nächste Medaille unter', 'Next medal under')} ${clock(next)}` : t('Gold auf dieser Strecke.', 'Gold on this trail.');
@@ -295,14 +324,15 @@ function draw(dt, keys, now) {
     const k = state.crashTime;
     bike.root.rotation.z = Math.min(1.45, k * 5);
     bike.root.position.y = -Math.min(0.1, k * 0.2);
-    // the rider flies off, tumbles and comes to rest
-    const air = Math.min(k, 0.75);
-    // (the rider tips over with the bike, so after the flight they only have to slide on ahead of it)
-    bike.rider.position.x = Math.min(1.9, crash.vel.length() * 0.22) * Math.min(1, k * 1.5);
-    bike.rider.position.y = Math.max(0, crash.vel.y * air - 4.6 * air * air);
-    const tumble = Math.min(1, k / 0.75);
-    euler.set(0, tumble * 0.7, -Math.sin(tumble * Math.PI) * 1.6 - tumble * 0.15);
-    bike.rider.rotation.copy(euler);
+    const r = crash.rag;
+    r.vh -= 14 * dt; r.h += r.vh * dt; r.f += r.vf * dt; r.rz += r.spin * dt; r.ry += r.ryv * dt; r.ryv *= 1 - Math.min(1, 1.2 * dt);
+    if (r.h < 0) {
+      r.h = 0;
+      if (Math.abs(r.vh) > 1.6) { r.vh = -r.vh * 0.36; r.vf *= 0.72; r.spin *= 0.62; r.bounces++; audio.tone(90, { length: 0.16, gain: clamp(Math.abs(r.vh) / 6, 0.12, 0.4), to: 45 }); puff(rider.x + fx * r.f, terrain.height(rider.x, rider.z) + 0.2, rider.z + fz * r.f, 10, 3, 1.4, rider.surface.dust); }
+      else { r.vh = 0; r.vf *= 1 - Math.min(1, 3.2 * dt); r.spin *= 1 - Math.min(1, 4.5 * dt); }
+    }
+    bike.rider.position.set(Math.min(14, r.f), Math.max(0, r.h), 0);
+    bike.rider.rotation.set(0, r.ry, r.rz);
   }
   const crouch = clamp((rider.squashF + rider.squashR) / 0.17 - 0.85 + rider.preload * 0.9);
   bike.update(dt, {
@@ -358,7 +388,7 @@ function draw(dt, keys, now) {
   camPos.x = damp(camPos.x, want.x, stiff, dt); camPos.y = damp(camPos.y, want.y, stiff * 0.8, dt); camPos.z = damp(camPos.z, want.z, stiff, dt);
   camLook.x = damp(camLook.x, look.x, stiff * 1.6, dt); camLook.y = damp(camLook.y, look.y, stiff * 1.6, dt); camLook.z = damp(camLook.z, look.z, stiff * 1.6, dt);
   camera.position.copy(camPos);
-  const rough = rider.air || crashed ? 0 : clamp((speed - 9) / 18) * (rider.surface.grip > 0.75 ? 0.025 : 0.06);
+  const rough = !settings.values.shake || rider.air || crashed ? 0 : clamp((speed - 9) / 18) * (rider.surface.grip > 0.75 ? 0.025 : 0.06);
   camera.position.y += (Math.random() - 0.5) * rough; camera.position.x += (Math.random() - 0.5) * rough;
   camera.lookAt(camLook);
   if (helmet) camera.rotateZ(-rider.roll * 0.35);
@@ -414,7 +444,8 @@ function sound(dt, keys) {
 }
 
 function hud() {
-  $('speed').textContent = Math.round(rider.speed * 3.6);
+  $('unit').textContent = settings.values.units === 'mph' ? 'mph' : 'km/h';
+  $('speed').textContent = Math.round(rider.speed * (settings.values.units === 'mph' ? 2.237 : 3.6));
   $('time').textContent = clock(state.time);
   $('score').textContent = Math.round(state.score).toLocaleString();
   $('alt').textContent = `${Math.round(1840 + terrain.ground(rider.x, rider.z))} m`;
@@ -471,8 +502,8 @@ function cards() {
     return `<button class="track" data-i="${i}" aria-pressed="${i === state.track}">
       <canvas width="240" height="110"></canvas>
       <span class="name">${t(...track.name)}</span>
-      <span class="meta"><span class="level" aria-label="${t('Schwierigkeit', 'Difficulty')} ${track.level}/4">${'●'.repeat(track.level)}<i>${'●'.repeat(4 - track.level)}</i></span>${(track.length / 1000).toFixed(1)} km</span>
-      <span class="best">${best ? `${medalOf(track, best.time)} ${clock(best.time)}` : t('noch offen', 'not ridden')}</span>
+      <span class="meta"><span class="level" aria-label="${t('Schwierigkeit', 'Difficulty')} ${track.level}/5">${'●'.repeat(track.level)}<i>${'●'.repeat(5 - track.level)}</i></span>${(track.length / 1000).toFixed(1)} km</span>
+      <span class="best">${best ? `${medalIcon(medalOf(track, best.time))} ${clock(best.time)}` : t('noch offen', 'not ridden')}</span>
     </button>`;
   }).join('');
   for (const button of $('tracks').children) {
@@ -484,20 +515,45 @@ function cards() {
 function choose(i) {
   loadTrack((i + TRACKS.length) % TRACKS.length);
   for (const button of $('tracks').children) button.setAttribute('aria-pressed', String(Number(button.dataset.i) === state.track));
-  $('about').textContent = `${t(...info.text)} 🥇 ${clock(info.medals[0])}`;
+  $('about').innerHTML = `${t(...info.text)} ${medalIcon('gold')} ${clock(info.medals[0])}`;
   const card = $('tracks').children[state.track];
   $('tracks').scrollLeft = card.offsetLeft - $('tracks').offsetLeft - ($('tracks').clientWidth - card.clientWidth) / 2;
 }
 
 function show(name) {
-  for (const id of ['menu', 'end', 'pause']) $(id).hidden = id !== name;
+  for (const id of ['menu', 'end', 'pause', 'shop', 'settingsScreen']) $(id).hidden = id !== name;
   $('hud').hidden = Boolean(name);
   state.mode = name === null ? 'play' : name;
   document.body.classList.toggle('playing', name === null);
   audio.hold(name === 'pause');
 }
 function go() { reset(); show(null); chime([440, 660], 0.12); popup(t('LOS!', 'GO!')); }
-function toMenu() { reset(); cards(); show('menu'); choose(state.track); }
+function toMenu() { reset(); cards(); show('menu'); choose(state.track); refreshMenu(); }
+function refreshMenu() {
+  for (const id of ['menuCash', 'shopCash']) { const el = $(id); el.querySelector('b')?.remove(); el.insertAdjacentHTML('beforeend', `<b>${wallet.cash.toLocaleString()}</b>`); }
+  $('levels').innerHTML = LEVELS.map(l => `<button type="button" data-l="${l.id}" aria-pressed="${l.id === garage.level}">${t(...l.name)}<small>x${l.score}</small></button>`).join('');
+  for (const b of $('levels').children) b.onclick = () => { store.set('level', b.dataset.l); refreshMenu(); };
+}
+function shop() {
+  refreshMenu();
+  $('shopList').innerHTML = BIKES.map(b => {
+    const own = garage.owned.includes(b.id), on = garage.bike === b.id, can = wallet.cash >= b.price;
+    const colors = [b.colors.frame, b.colors.jersey, b.colors.accent].map(c => `<i style="background:#${c.toString(16).padStart(6, '0')}"></i>`).join('');
+    const bars = stats(b.id).map(([de, en, v]) => `<div class="st"><span>${t(de, en)}</span><div class="bar"><i style="width:${Math.round(v * 100)}%"></i></div></div>`).join('');
+    const label = on ? t('Ausgewählt', 'Selected') : own ? t('Fahren', 'Ride') : `${b.price.toLocaleString()}`;
+    return `<div class="bk" data-id="${b.id}" aria-pressed="${on}"><div class="swatch">${colors}</div><b>${t(...b.name)}</b><p>${t(...b.text)}${b.kit.motor ? ` ${t('(Motor)', '(motor)')}` : ''}</p>${bars}<button type="button" class="${own ? 'own' : ''}" ${on || (!own && !can) ? 'disabled' : ''}>${own ? '' : icon('cash', 15) + ' '}${label}</button></div>`;
+  }).join('');
+  for (const card of $('shopList').children) card.querySelector('button').onclick = () => {
+    const b = bikeOf(card.dataset.id);
+    if (!garage.owned.includes(b.id)) { if (wallet.cash < b.price) return; wallet.cash -= b.price; store.set('owned', [...garage.owned, b.id]); chime([523, 784, 1047], 0.08, 0.12); }
+    store.set('bike', b.id); setBike(b.id); shop();
+  };
+  const own = $('shopList').querySelector(`[data-id="${garage.bike}"]`); if (own) own.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
+$('shopButton').onclick = () => { show('shop'); shop(); };
+$('shopBack').onclick = toMenu;
+$('settingsButton').onclick = () => { show('settingsScreen'); settings.render($('settingsBody'), { on: t('An', 'On'), off: t('Aus', 'Off'), text: t('Zurücksetzen', 'Reset') }); };
+$('settingsBack').onclick = toMenu;
 $('start').onclick = go;
 $('again').onclick = go;
 $('nextTrack').onclick = () => { loadTrack((state.track + 1) % TRACKS.length); go(); };
@@ -508,8 +564,8 @@ $('resume').onclick = () => show(null);
 $('restart').onclick = go;
 $('pauseButton').onclick = () => show('pause');
 $('camButton').onclick = () => { state.cam = (state.cam + 1) % 4; };
-for (const id of ['soundButton', 'menuSound']) $(id).onclick = () => { const muted = audio.toggle(); for (const b of ['soundButton', 'menuSound']) $(b).textContent = muted ? '🔇' : '🔊'; };
-if (audio.muted) $('soundButton').textContent = $('menuSound').textContent = '🔇';
+for (const id of ['soundButton', 'menuSound']) $(id).onclick = () => { const muted = audio.toggle(); for (const b of ['soundButton', 'menuSound']) $(b).innerHTML = icon(muted ? 'muted' : 'sound', 18); };
+if (audio.muted) $('soundButton').innerHTML = $('menuSound').innerHTML = icon('muted', 18);
 $('fullButton').onclick = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)?.call(document.documentElement)?.catch?.(() => {}); };
 if (input.touch) $('tiltButton').hidden = false;
 $('tiltButton').onclick = async () => {
@@ -528,10 +584,15 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
+fillIcons();
+audio.volume = settings.values.volume / 100;
+setBike(garage.bike);
+applyShadows();
 loadTrack(state.track);
 cards();
 show('menu');
 choose(state.track);
+refreshMenu();
 
 let last = performance.now(), now = 0, owed = 0, held = 0, jumpWas = false;
 function frame(time) {
@@ -572,6 +633,7 @@ window.__game = {
   get rider() { return rider; },
   get terrain() { return terrain; },
   start: go,
+  crash: reason => startCrash(reason || 'bars'),
   /** Rides `seconds` with an autopilot that follows the trail; `keys` override it. */
   run(seconds, keys = {}) {
     for (let i = 0; i < seconds * 60; i++) {

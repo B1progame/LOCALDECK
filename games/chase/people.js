@@ -2,6 +2,7 @@
 // Also the figure you control when you get out.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, angleDiff, random } from '../shared/util.js';
 import { EDGES, heightAt, insideness } from './map.js';
 
@@ -11,21 +12,29 @@ const TROUSERS = [0x2a3550, 0x1d1f24, 0x6b5a45, 0x41607a, 0xb9ad97];
 const HAIR = [0x1c120c, 0x4a2c17, 0x9a6a2f, 0x2b2b2b, 0xc9a15a];
 
 /** The parts of a figure, each pivoting where a joint would be. Height 1.75 m. */
+const tint = (geometry, r, g, b) => {
+  const n = geometry.attributes.position.count, colors = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) colors.set([r, g, b], i * 3);
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geometry;
+};
+const merge = list => mergeGeometries(list.map(g => (g.index ? g.toNonIndexed() : g)));
 const parts = () => ({
-  torso: new RoundedBoxGeometry(0.44, 0.6, 0.25, 3, 0.1).translate(0, 1.2, 0),
+  torso: merge([new RoundedBoxGeometry(0.42, 0.58, 0.25, 3, 0.1).translate(0, 1.2, 0), new RoundedBoxGeometry(0.5, 0.17, 0.24, 3, 0.07).translate(0, 1.43, 0)]),
   hips: new RoundedBoxGeometry(0.36, 0.2, 0.22, 2, 0.07).translate(0, 0.87, 0),
-  head: new THREE.SphereGeometry(0.135, 16, 12).scale(1, 1.15, 1).translate(0, 1.68, 0),
-  hair: new THREE.SphereGeometry(0.145, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(1, 1.15, 1.05).translate(0, 1.7, -0.012),
-  leg: new RoundedBoxGeometry(0.16, 0.86, 0.18, 2, 0.06).translate(0, -0.43, 0),
-  arm: new RoundedBoxGeometry(0.11, 0.66, 0.12, 2, 0.045).translate(0, -0.3, 0),
+  head: merge([new THREE.SphereGeometry(0.125, 18, 14).scale(1, 1.18, 1.05).translate(0, 1.68, 0.01), new THREE.CylinderGeometry(0.052, 0.06, 0.12, 10).translate(0, 1.54, 0)]),
+  hair: new THREE.SphereGeometry(0.138, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(1, 1.15, 1.08).translate(0, 1.7, -0.02),
+  // trousers with a dark shoe on the end (vertex colours: white keeps the trouser colour)
+  leg: merge([tint(new RoundedBoxGeometry(0.15, 0.82, 0.17, 2, 0.06).translate(0, -0.41, 0), 1, 1, 1), tint(new RoundedBoxGeometry(0.16, 0.1, 0.3, 2, 0.045).translate(0, -0.83, 0.06), 0.16, 0.16, 0.18)]),
+  arm: merge([tint(new RoundedBoxGeometry(0.1, 0.5, 0.11, 2, 0.045).translate(0, -0.25, 0), 1, 1, 1), tint(new THREE.SphereGeometry(0.052, 10, 8).translate(0, -0.56, 0), 0.92, 0.72, 0.58)]),
 });
-const JOINTS = { legL: ['leg', 0.1, 0.88], legR: ['leg', -0.1, 0.88], armL: ['arm', 0.285, 1.43], armR: ['arm', -0.285, 1.43] };
+const JOINTS = { legL: ['leg', 0.1, 0.88], legR: ['leg', -0.1, 0.88], armL: ['arm', 0.285, 1.47], armR: ['arm', -0.285, 1.47] };
 
 /** One figure as ordinary meshes, for the player. */
-export function createFigure(scene, { shirt = 0x1a1c22, trousers = 0x2a3550, skin = 0xd89c74, hair = 0x2a1a0e } = {}) {
+export function createFigure(scene, { shirt = 0xb85a34, trousers = 0x2a3550, skin = 0xd89c74, hair = 0x2a1a0e } = {}) {
   const P = parts(), root = new THREE.Group();
-  const mat = color => new THREE.MeshStandardMaterial({ color, roughness: 0.8 });
-  const colours = { torso: mat(shirt), hips: mat(trousers), head: mat(skin), hair: mat(hair), leg: mat(trousers), arm: mat(shirt) };
+  const mat = (color, vertexColors = false) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, vertexColors });
+  const colours = { torso: mat(shirt), hips: mat(trousers), head: mat(skin), hair: mat(hair), leg: mat(trousers, true), arm: mat(shirt, true) };
   const add = (name, x = 0, y = 0) => { const m = new THREE.Mesh(P[name], colours[name]); m.position.set(x, y, 0); m.castShadow = true; root.add(m); return m; };
   for (const name of ['torso', 'hips', 'head', 'hair']) add(name);
   const limbs = Object.fromEntries(Object.entries(JOINTS).map(([key, [name, x, y]]) => [key, add(name, x, y)]));
@@ -45,9 +54,10 @@ export function createFigure(scene, { shirt = 0x1a1c22, trousers = 0x2a3550, ski
 export function createCrowd(scene, count, beach) {
   const P = parts(), r = random(321);
   const material = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+  const limbMaterial = new THREE.MeshStandardMaterial({ roughness: 0.85, vertexColors: true });
   const names = ['torso', 'hips', 'head', 'hair', 'legL', 'legR', 'armL', 'armR'];
   const meshes = Object.fromEntries(names.map(name => {
-    const mesh = new THREE.InstancedMesh(P[JOINTS[name]?.[0] ?? name], material, count);
+    const mesh = new THREE.InstancedMesh(P[JOINTS[name]?.[0] ?? name], JOINTS[name] ? limbMaterial : material, count);
     mesh.frustumCulled = false; mesh.castShadow = true;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(mesh);

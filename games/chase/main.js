@@ -795,6 +795,7 @@ async function boot() {
     // stars
     const level = stars();
     if (level > game.stars) {
+      if (!game.stars) game.known.age = 0;   // they have just noticed you: the search starts now
       popup(`${t('FAHNDUNGSSTUFE', 'WANTED LEVEL')} ${level}`, de ? TIERS[level].de : TIERS[level].en);
       sound.chime([57, 64, 69, 76], 0.11, 0.13);
     }
@@ -804,7 +805,8 @@ async function boot() {
     game.spawn -= dt;
     const active = cops.filter(c => !c.dead && !c.brain.parked).length;
     const most = level ? Math.max(1, WANTED_COPS[level] + hard().cops) : 0;
-    if (game.spawn <= 0 && active < (phone ? Math.min(4, most) : most)) { addCop(spawnSpot(110, 220)); game.spawn = Math.max(2.5, 8 - level); }
+    // no new patrols while you are out of sight: that is what makes losing them possible
+    if (game.spawn <= 0 && (game.seen || game.known.age < 6) && active < (phone ? Math.min(4, most) : most)) { addCop(spawnSpot(110, 220)); game.spawn = Math.max(2.5, 8 - level); }
     for (let i = cops.length - 1; i >= 0; i--) {
       const cop = cops[i], d = Math.hypot(cop.x - here.x, cop.z - here.z);
       cop.deadFor = cop.dead ? cop.deadFor + dt : 0;
@@ -989,11 +991,11 @@ async function boot() {
     for (const [name, craft] of Object.entries(crafts)) if (craft.canopy) craft.canopy.visible = !(inside && game.on === name);
     const stretch = game.cam < 2 ? set.distance / 100 : 1;
     if (showroom) {
-      const a = now * 0.14 + 2.3, shop = game.mode === 'panel' && game.panel === 'dealer', reach = shop ? 6.4 : 7.2;
-      camPos.set(at.x + Math.sin(a) * reach, at.y + (shop ? 1.5 : 1.25), at.z + Math.cos(a) * reach);
-      // the car sits beside the menu, not behind it
-      const aside = camera.aspect > 1.1 ? (shop ? 2.1 : 1.9) : 0;
-      camLook.set(at.x - Math.cos(a) * aside, at.y + 0.05, at.z + Math.sin(a) * aside);
+      // the panel stands beside the car on wide screens and above the cards on narrow ones (same limit as the style sheet)
+      const a = now * 0.14 + 2.3, shop = game.mode === 'panel' && game.panel === 'dealer', side = innerWidth > 760, reach = shop ? (side ? 8.8 : 9.8) : 7.2;
+      camPos.set(at.x + Math.sin(a) * reach, at.y + (shop ? 1.9 : 1.25), at.z + Math.cos(a) * reach);
+      const aside = side ? (shop ? 2.7 : 1.9) : 0;
+      camLook.set(at.x - Math.cos(a) * aside, at.y + 0.05 - (shop && !side ? 1.6 : 0), at.z + Math.sin(a) * aside);
       camYaw = self.yaw;
       camera.position.copy(camPos);
       camera.up.set(0, 1, 0);
