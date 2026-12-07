@@ -4,73 +4,146 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wave Lab</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Wave Lab","type":"simulation","subject":"Physik","topic":"Wellen","description":"Mix two sine waves, watch interference, beats and standing waves, see the spectrum and listen to the result. Includes presets for beats, octaves and a square wave.","tags":["demo","physics","waves","sound"],"controls":["mouse","touch"]}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Wave Lab","type":"simulation","subject":"Physik","topic":"Wellen","description":"Five experiments in one lab: mix two waves with square, saw and triangle shapes and a harmonic builder, watch beats and standing waves with an exact spectrum, a ripple tank with up to four sources and a double slit, the Doppler effect with a sonic boom cone, Lissajous figures, and a piano keyboard that plays what you see.","tags":["demo","physics","waves","sound"],"controls":["mouse","touch","keyboard"]}</script>
 <style>
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; background: radial-gradient(circle at 70% 0, #0e2a47, #050b16 70%); color: #e0f2fe; font: 14px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
   body { display: flex; flex-direction: column; height: 100dvh; }
-  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 14px; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 14px; }
   h1 { margin-right: auto; font-size: 19px; font-weight: 850; color: #7dd3fc; letter-spacing: .04em; }
-  button, select { height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #ffffff2b; background: #ffffff14; color: #fff; font: 600 13px system-ui; cursor: pointer; }
-  option { background: #0b1d33; } button.primary { background: linear-gradient(90deg, #0284c7, #6366f1); border: 0; } button[aria-pressed="true"] { background: #0ea5e9aa; }
-  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 290px 1fr; gap: 12px; padding: 0 14px 14px; }
+  button, select { height: 34px; padding: 0 13px; border-radius: 10px; border: 1px solid #ffffff2b; background: #ffffff14; color: #fff; font: 600 13px system-ui; cursor: pointer; }
+  option { background: #0b1d33; } button.primary { background: linear-gradient(90deg, #0284c7, #6366f1); border: 0; } button[aria-pressed="true"] { background: #0ea5e9aa; border-color: #7dd3fc; }
+  nav { display: flex; gap: 6px; padding: 0 14px 8px; flex-wrap: wrap; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px 1fr; gap: 12px; padding: 0 14px 14px; }
   .panel { background: #ffffff0d; border: 1px solid #ffffff1c; border-radius: 14px; padding: 12px; overflow: auto; }
-  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .1em; color: #7dd3fc; margin: 4px 0 8px; }
-  label { display: block; font-size: 12px; color: #9fd5f1; margin-top: 8px; } label b { float: right; color: #fff; font-variant-numeric: tabular-nums; }
-  input[type=range] { width: 100%; accent-color: #38bdf8; height: 28px; }
-  .plots { display: grid; grid-template-rows: 1.2fr 1.2fr 1fr; gap: 10px; min-height: 0; }
-  canvas { width: 100%; height: 100%; border-radius: 12px; background: #04101e; border: 1px solid #ffffff1c; display: block; }
-  .tag { position: absolute; left: 10px; top: 6px; font-size: 11px; color: #7dd3fc; text-transform: uppercase; letter-spacing: .1em; pointer-events: none; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: #7dd3fc; margin: 8px 0 4px; }
+  label { display: block; font-size: 12px; color: #9fd5f1; margin-top: 7px; } label b { float: right; color: #fff; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #38bdf8; height: 26px; }
+  .plots { display: grid; gap: 10px; min-height: 0; } .v { display: none; } .v.on { display: grid; }
+  #v-mix { grid-template-rows: 1.2fr 1.2fr 1fr; } #v-tank, #v-dop, #v-lis { grid-template-rows: 1fr; }
+  canvas { width: 100%; height: 100%; border-radius: 12px; background: #04101e; border: 1px solid #ffffff1c; display: block; touch-action: none; }
+  .tag { position: absolute; left: 10px; top: 6px; font-size: 11px; color: #7dd3fc; text-transform: uppercase; letter-spacing: .1em; pointer-events: none; text-shadow: 0 0 4px #000; }
   .cell { position: relative; min-height: 0; }
-  @media (max-width: 760px) { main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; overflow: auto; } .plots { min-height: 480px; } }
+  .ctl { display: none; } .ctl.on { display: block; }
+  #keys { display: flex; gap: 2px; margin-top: 8px; height: 64px; } #keys button { flex: 1; height: 100%; padding: 0; border-radius: 0 0 6px 6px; background: #e2e8f0; color: #0f172a; font-size: 10px; border: 0; align-self: stretch; } #keys button.k { background: #0f172a; color: #fff; border: 1px solid #475569; height: 62%; }
+  .note { font-size: 12px; color: #8bb8d0; margin-top: 10px; }
+  #readout { font-variant-numeric: tabular-nums; font-size: 12px; color: #fde68a; margin-top: 6px; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; grid-template-rows: auto minmax(460px, 1fr); overflow: auto; } }
 </style>
 </head>
 <body>
-<header><h1>WAVE LAB</h1><select id="preset" aria-label="Preset"><option value="">Presets</option><option value="beats">Beats</option><option value="octave">Octave</option><option value="fifth">Perfect fifth</option><option value="square">Square wave</option><option value="stand">Standing wave</option></select><button id="play" class="primary" type="button">Play sound</button><button id="freeze" type="button" aria-pressed="false">Freeze</button></header>
+<header><h1>WAVE LAB</h1><select id="preset" aria-label="Preset"><option value="">Presets</option><option value="beats">Beats</option><option value="octave">Octave</option><option value="fifth">Perfect fifth</option><option value="square">Square from sines</option><option value="stand">Standing wave</option><option value="saw">Sawtooth</option></select><button id="play" class="primary" type="button">Play sound</button><button id="freeze" type="button" aria-pressed="false">Freeze</button></header>
+<nav id="tabs"><button type="button" data-v="mix" aria-pressed="true">Mixer</button><button type="button" data-v="tank" aria-pressed="false">Ripple tank</button><button type="button" data-v="dop" aria-pressed="false">Doppler</button><button type="button" data-v="lis" aria-pressed="false">Lissajous</button></nav>
 <main>
 <div class="panel">
-<h2>Wave A</h2><label>Frequency <b id="fa-v"></b><input id="fa" type="range" min="1" max="12" step="0.05" value="3"></label><label>Amplitude <b id="aa-v"></b><input id="aa" type="range" min="0" max="1" step="0.01" value="0.8"></label>
-<h2>Wave B</h2><label>Frequency <b id="fb-v"></b><input id="fb" type="range" min="1" max="12" step="0.05" value="3.5"></label><label>Amplitude <b id="ab-v"></b><input id="ab" type="range" min="0" max="1" step="0.01" value="0.8"></label><label>Phase <b id="pb-v"></b><input id="pb" type="range" min="0" max="6.283" step="0.01" value="0"></label>
+<div class="ctl on" data-c="mix">
+<h2>Wave A</h2><label>Shape <select id="sa"><option value="sine">Sine</option><option value="square">Square</option><option value="saw">Sawtooth</option><option value="tri">Triangle</option><option value="custom">Harmonic builder</option></select></label><label>Frequency <b id="fa-v"></b><input id="fa" type="range" min="1" max="12" step="0.05" value="3"></label><label>Amplitude <b id="aa-v"></b><input id="aa" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+<h2>Wave B</h2><label>Shape <select id="sb"><option value="sine">Sine</option><option value="square">Square</option><option value="saw">Sawtooth</option><option value="tri">Triangle</option><option value="custom">Harmonic builder</option></select></label><label>Frequency <b id="fb-v"></b><input id="fb" type="range" min="1" max="12" step="0.05" value="3.5"></label><label>Amplitude <b id="ab-v"></b><input id="ab" type="range" min="0" max="1" step="0.01" value="0.8"></label><label>Phase <b id="pb-v"></b><input id="pb" type="range" min="0" max="6.283" step="0.01" value="0"></label>
 <h2>Medium</h2><label>Speed <b id="sp-v"></b><input id="sp" type="range" min="0" max="3" step="0.05" value="1"></label>
 <label><input type="checkbox" id="rev"> Wave B travels backwards (standing wave)</label>
-<p style="margin-top:12px;font-size:12px;color:#8bb8d0">Two waves of similar frequency produce beats: the sum grows and shrinks at the difference frequency. Same frequency and opposite directions give a standing wave with fixed nodes.</p>
+<h2>Harmonic builder (shape "builder")</h2><div id="harm"></div>
+<p class="note">Beats: similar frequencies make the sum swell at the difference frequency. Any shape is a sum of sines: the spectrum shows exactly which ones.</p>
+<h2>Keyboard (sets Wave A, one octave)</h2><div id="keys"></div>
 </div>
-<div class="plots"><div class="cell"><canvas id="wa"></canvas><span class="tag">Waves A and B</span></div><div class="cell"><canvas id="ws"></canvas><span class="tag">Sum</span></div><div class="cell"><canvas id="sp2"></canvas><span class="tag">Spectrum</span></div></div>
+<div class="ctl" data-c="tank"><h2>Sources</h2><label>Number <b id="tn-v"></b><input id="tn" type="range" min="1" max="4" step="1" value="2"></label><label>Spacing <b id="td-v"></b><input id="td" type="range" min="0.05" max="0.6" step="0.01" value="0.25"></label><label>Wavelength <b id="tl-v"></b><input id="tl" type="range" min="0.04" max="0.3" step="0.005" value="0.12"></label><label>Phase of second source <b id="tp-v"></b><input id="tp" type="range" min="0" max="6.283" step="0.01" value="0"></label>
+<label><input type="checkbox" id="tw"> Barrier with two slits (double slit)</label><label>Color <select id="tc"><option value="0">Water</option><option value="1">Fire</option><option value="2">Grayscale</option></select></label>
+<p class="note">Bright and dark lines are constructive and destructive interference. Click the picture to move the nearest source.</p><div id="readout"></div></div>
+<div class="ctl" data-c="dop"><h2>Source</h2><label>Speed (in sound speeds) <b id="dv-v"></b><input id="dv" type="range" min="0" max="2" step="0.01" value="0.5"></label><label>Pitch <b id="df-v"></b><input id="df" type="range" min="1" max="8" step="0.1" value="3"></label><label>Observer <select id="dob"><option value="0.82">Right side, below the path</option><option value="0.18">Left side, below the path</option></select></label>
+<p class="note">A source moving toward you squeezes the waves (higher pitch); moving away stretches them (lower). Above 1.0 the waves pile into a Mach cone, the sonic boom.</p><div id="readout2"></div></div>
+<div class="ctl" data-c="lis"><h2>Signals</h2><label>x frequency <b id="lx-v"></b><input id="lx" type="range" min="1" max="8" step="1" value="3"></label><label>y frequency <b id="ly-v"></b><input id="ly" type="range" min="1" max="8" step="1" value="2"></label><label>Phase <b id="lp-v"></b><input id="lp" type="range" min="0" max="6.283" step="0.01" value="1.57"></label><label><input type="checkbox" id="lt" checked> Moving phase</label>
+<p class="note">Two sine waves drawn against each other. Whole-number ratios give closed figures. The ratio of the loops on each side tells you the frequency ratio.</p></div>
+</div>
+<div class="plots">
+<div class="plots v on" id="v-mix"><div class="cell"><canvas id="wa"></canvas><span class="tag">Waves A and B</span></div><div class="cell"><canvas id="ws"></canvas><span class="tag">Sum</span></div><div class="cell"><canvas id="sp2"></canvas><span class="tag">Spectrum</span></div></div>
+<div class="plots v" id="v-tank"><div class="cell"><canvas id="ct"></canvas><span class="tag">Ripple tank</span></div></div>
+<div class="plots v" id="v-dop"><div class="cell"><canvas id="cd"></canvas><span class="tag">Doppler</span></div></div>
+<div class="plots v" id="v-lis"><div class="cell"><canvas id="cl"></canvas><span class="tag">Lissajous</span></div></div>
+</div>
 </main>
 <script>
 (() => {
 'use strict';
-const $ = id => document.getElementById(id), P = { fa: 3, aa: .8, fb: 3.5, ab: .8, pb: 0, sp: 1, rev: false };
+const $ = id => document.getElementById(id), DPR = () => devicePixelRatio || 1;
+const P = { fa: 3, aa: .8, fb: 3.5, ab: .8, pb: 0, sp: 1, rev: false, sa: 'sine', sb: 'sine' };
+const H = new Array(8).fill(0); H[0] = 1; H[2] = .33; H[4] = .2;
+const harmDiv = $('harm'); H.forEach((v, i) => { const l = document.createElement('label'); l.innerHTML = `Harmonic ${i + 1} <b></b><input type="range" min="0" max="1" step="0.01" value="${v}">`; harmDiv.append(l); const inp = l.querySelector('input'), b = l.querySelector('b'); b.textContent = v.toFixed(2); inp.oninput = () => { H[i] = +inp.value; b.textContent = H[i].toFixed(2); updAudio(); }; });
 const ids = ['fa', 'aa', 'fb', 'ab', 'pb', 'sp'];
-function sync() { for (const k of ids) { P[k] = +$(k).value; $(k + '-v').textContent = k.startsWith('f') ? P[k].toFixed(2) + ' Hz' : k === 'pb' ? (P[k] / Math.PI).toFixed(2) + ' pi' : P[k].toFixed(2); } P.rev = $('rev').checked; if (osc) { osc[0].frequency.value = 110 * P.fa; osc[1].frequency.value = 110 * P.fb; gains[0].gain.value = P.aa * .12; gains[1].gain.value = P.ab * .12; } }
-ids.forEach(k => $(k).oninput = sync); $('rev').onchange = sync;
-const PRE = { beats: { fa: 4, fb: 4.4, aa: .8, ab: .8, rev: false }, octave: { fa: 3, fb: 6, aa: .8, ab: .6, rev: false }, fifth: { fa: 4, fb: 6, aa: .8, ab: .8, rev: false }, square: { fa: 2, fb: 6, aa: .8, ab: .27, rev: false }, stand: { fa: 3, fb: 3, aa: .7, ab: .7, rev: true } };
-$('preset').onchange = e => { const p = PRE[e.target.value]; if (!p) return; for (const k of Object.keys(p)) { if (k === 'rev') $('rev').checked = p.rev; else $(k).value = p[k]; } sync(); };
-let ac, osc, gains, frozen = false; $('freeze').onclick = () => { frozen = !frozen; $('freeze').setAttribute('aria-pressed', frozen); };
-$('play').onclick = () => { if (osc) { osc.forEach(o => o.stop()); osc = null; $('play').textContent = 'Play sound'; return; } ac = ac || new (window.AudioContext || window.webkitAudioContext)(); gains = [ac.createGain(), ac.createGain()]; osc = [ac.createOscillator(), ac.createOscillator()]; osc.forEach((o, i) => { o.connect(gains[i]); gains[i].connect(ac.destination); o.start(); }); sync(); $('play').textContent = 'Stop sound'; };
-const cw = $('wa'), cs = $('ws'), cf = $('sp2');
-function fit(c) { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1; c.width = Math.max(10, r.width * d); c.height = Math.max(10, r.height * d); }
-function fitAll() { [cw, cs, cf].forEach(fit); } addEventListener('resize', fitAll); fitAll();
+function coef(type, k) { if (type === 'sine') return k === 1 ? 1 : 0; if (type === 'square') return k % 2 ? 4 / (Math.PI * k) : 0; if (type === 'saw') return 2 / (Math.PI * k) * (k % 2 ? 1 : -1); if (type === 'tri') return k % 2 ? 8 / (Math.PI * Math.PI * k * k) * (((k - 1) / 2) % 2 ? -1 : 1) : 0; return k <= 8 ? H[k - 1] : 0; }
+const KMAX = 24;
+function shape(type, ph) { if (type === 'sine') return Math.sin(ph); let s = 0; for (let k = 1; k <= (type === 'custom' ? 8 : KMAX); k++) { const c = coef(type, k); if (c) s += c * Math.sin(k * ph); } return s; }
+function sync() { for (const k of ids) { P[k] = +$(k).value; $(k + '-v').textContent = k.startsWith('f') ? P[k].toFixed(2) + ' Hz' : k === 'pb' ? (P[k] / Math.PI).toFixed(2) + ' pi' : P[k].toFixed(2); } P.rev = $('rev').checked; P.sa = $('sa').value; P.sb = $('sb').value; updAudio(); }
+ids.forEach(k => $(k).oninput = sync); $('rev').onchange = sync; $('sa').onchange = sync; $('sb').onchange = sync;
+const PRE = { beats: { fa: 4, fb: 4.4, aa: .8, ab: .8, rev: false, sa: 'sine', sb: 'sine' }, octave: { fa: 3, fb: 6, aa: .8, ab: .6, rev: false, sa: 'sine', sb: 'sine' }, fifth: { fa: 4, fb: 6, aa: .8, ab: .8, rev: false, sa: 'sine', sb: 'sine' }, square: { fa: 2, fb: 6, aa: .8, ab: .27, rev: false, sa: 'sine', sb: 'sine' }, stand: { fa: 3, fb: 3, aa: .7, ab: .7, rev: true, sa: 'sine', sb: 'sine' }, saw: { fa: 2, fb: 2, aa: .6, ab: 0, rev: false, sa: 'saw', sb: 'sine' } };
+$('preset').onchange = e => { const p = PRE[e.target.value]; if (!p) return; setTab('mix'); for (const k of Object.keys(p)) { if (k === 'rev') $('rev').checked = p.rev; else $(k).value = p[k]; } sync(); };
+let ac, osc = null, gains, frozen = false, view = 'mix'; $('freeze').onclick = () => { frozen = !frozen; $('freeze').setAttribute('aria-pressed', frozen); };
+function wave(type) { const re = new Float32Array(KMAX + 1), im = new Float32Array(KMAX + 1); for (let k = 1; k <= KMAX; k++) im[k] = coef(type, k); return ac.createPeriodicWave(re, im); }
+function updAudio() { if (!osc) return; osc[0].frequency.value = 110 * P.fa; osc[1].frequency.value = 110 * P.fb; gains[0].gain.value = P.aa * .1; gains[1].gain.value = P.ab * .1; osc[0].setPeriodicWave(wave(P.sa)); osc[1].setPeriodicWave(wave(P.sb)); }
+$('play').onclick = () => { if (osc) { osc.forEach(o => o.stop()); osc = null; $('play').textContent = 'Play sound'; return; } ac = ac || new (window.AudioContext || window.webkitAudioContext)(); gains = [ac.createGain(), ac.createGain()]; osc = [ac.createOscillator(), ac.createOscillator()]; osc.forEach((o, i) => { o.connect(gains[i]); gains[i].connect(ac.destination); o.start(); }); updAudio(); $('play').textContent = 'Stop sound'; };
+const KEYS = [['C', 261.6], ['C#', 277.2], ['D', 293.7], ['D#', 311.1], ['E', 329.6], ['F', 349.2], ['F#', 370], ['G', 392], ['G#', 415.3], ['A', 440], ['A#', 466.2], ['B', 493.9], ['C', 523.3]];
+KEYS.forEach(([n, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; if (n.includes('#')) b.className = 'k'; b.onclick = () => { const v = Math.min(12, f / 110 / 1); $('fa').value = v; sync(); if (!osc) $('play').click(); }; $('keys').append(b); });
+const cvs = { wa: $('wa'), ws: $('ws'), sp2: $('sp2'), ct: $('ct'), cd: $('cd'), cl: $('cl') };
+function fit(c) { const r = c.getBoundingClientRect(), d = DPR(); c.width = Math.max(10, r.width * d); c.height = Math.max(10, r.height * d); }
+function fitAll() { Object.values(cvs).forEach(fit); } addEventListener('resize', fitAll);
+function setTab(v) { view = v; document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); document.querySelectorAll('.ctl').forEach(c => c.classList.toggle('on', c.dataset.c === v)); document.querySelectorAll('.plots.v').forEach(c => c.classList.toggle('on', c.id === 'v-' + v)); fitAll(); }
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.v));
 let t = 0, last = performance.now();
-const ya = (x, tt) => P.aa * Math.sin(2 * Math.PI * (P.fa * x - P.fa * tt * .25));
-const yb = (x, tt) => P.ab * Math.sin(2 * Math.PI * (P.fb * x + (P.rev ? 1 : -1) * P.fb * tt * .25) + P.pb);
+const ya = (x, tt) => P.aa * shape(P.sa, 2 * Math.PI * (P.fa * x - P.fa * tt * .25));
+const yb = (x, tt) => P.ab * shape(P.sb, 2 * Math.PI * (P.fb * x + (P.rev ? 1 : -1) * P.fb * tt * .25) + P.pb);
 function grid(g, w, h) { g.strokeStyle = '#ffffff12'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i <= 10; i++) { g.moveTo(w * i / 10, 0); g.lineTo(w * i / 10, h); } for (let i = 0; i <= 4; i++) { g.moveTo(0, h * i / 4); g.lineTo(w, h * i / 4); } g.stroke(); g.strokeStyle = '#ffffff30'; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke(); }
-function trace(g, w, h, fn, color, width = 2, scale = .42) { g.strokeStyle = color; g.lineWidth = width * (devicePixelRatio || 1); g.beginPath(); for (let i = 0; i <= w; i += 2) { const y = h / 2 - fn(i / w) * h * scale; if (i) g.lineTo(i, y); else g.moveTo(i, y); } g.stroke(); }
+function trace(g, w, h, fn, color, width = 2, scale = .42) { g.strokeStyle = color; g.lineWidth = width * DPR(); g.beginPath(); for (let i = 0; i <= w; i += 2) { const y = h / 2 - fn(i / w) * h * scale; if (i) g.lineTo(i, y); else g.moveTo(i, y); } g.stroke(); }
+function drawMix() {
+  let g = cvs.wa.getContext('2d'), w = cvs.wa.width, h = cvs.wa.height; g.clearRect(0, 0, w, h); grid(g, w, h); g.shadowBlur = 8; g.shadowColor = '#38bdf8'; trace(g, w, h, x => ya(x * 2, t), '#38bdf8', 2, .3); g.shadowColor = '#f472b6'; trace(g, w, h, x => yb(x * 2, t), '#f472b6', 2, .3); g.shadowBlur = 0;
+  g = cvs.ws.getContext('2d'); w = cvs.ws.width; h = cvs.ws.height; g.clearRect(0, 0, w, h); grid(g, w, h); g.shadowBlur = 10; g.shadowColor = '#facc15'; trace(g, w, h, x => ya(x * 2, t) + yb(x * 2, t), '#facc15', 2.4, .24);
+  if (Math.abs(P.fa - P.fb) < 2 && !P.rev && P.sa === 'sine' && P.sb === 'sine') { g.shadowBlur = 0; g.setLineDash([6, 6]); const env = x => Math.abs(2 * Math.cos(Math.PI * (P.fa - P.fb) * (x * 2) - P.pb / 2) * (P.aa + P.ab) / 2); trace(g, w, h, env, '#ffffff66', 1, .24); trace(g, w, h, x => -env(x), '#ffffff66', 1, .24); g.setLineDash([]); }
+  g.shadowBlur = 0;
+  g = cvs.sp2.getContext('2d'); w = cvs.sp2.width; h = cvs.sp2.height; g.clearRect(0, 0, w, h);
+  const lines = []; for (const [f, a, ty, c] of [[P.fa, P.aa, P.sa, '#38bdf8'], [P.fb, P.ab, P.sb, '#f472b6']]) for (let k = 1; k <= KMAX; k++) { const cf = Math.abs(coef(ty, k)) * a; if (cf > .01) lines.push([f * k, cf, c]); }
+  const maxF = Math.max(12, Math.ceil(Math.max(0, ...lines.map(l => l[0])) / 6) * 6), bw = Math.max(3, w / 160);
+  g.strokeStyle = '#ffffff22'; g.fillStyle = '#7dd3fc'; g.font = `${11 * DPR()}px system-ui`; const stepF = maxF > 48 ? 12 : maxF > 24 ? 6 : 2; for (let f = 0; f <= maxF; f += stepF) { const x = f / maxF * w; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h - 16); g.stroke(); g.fillText(f + ' Hz', x + 2, h - 3); }
+  for (const [f, a, c] of lines) { const x = f / maxF * w, bh = Math.min(1, a) * (h - 30); g.fillStyle = c; g.fillRect(x - bw / 2, h - 16 - bh, bw, bh); }
+}
+let tankImg = null, tw = 0, th = 0; const SRC = [[.18, .3], [.18, .5], [.18, .7], [.18, .2]];
+const tk = { n: 2, d: .25, l: .12, p: 0, wall: false, col: 0 }; for (const k of ['tn', 'td', 'tl', 'tp']) $(k).oninput = () => { tk.n = +$('tn').value; tk.d = +$('td').value; tk.l = +$('tl').value; tk.p = +$('tp').value; $('tn-v').textContent = tk.n; $('td-v').textContent = tk.d.toFixed(2); $('tl-v').textContent = tk.l.toFixed(3); $('tp-v').textContent = (tk.p / Math.PI).toFixed(2) + ' pi'; layoutSrc(); }; $('tw').onchange = () => { tk.wall = $('tw').checked; layoutSrc(); }; $('tc').onchange = () => { tk.col = +$('tc').value; };
+let srcs = []; function layoutSrc() { srcs = []; const wall = tk.wall; for (let i = 0; i < tk.n; i++) srcs.push([wall ? .2 : .25, .5 + (i - (tk.n - 1) / 2) * tk.d * .8, i === 1 ? tk.p : 0]); if (wall) srcs = [[.15, .5, 0]]; } layoutSrc(); ['tn', 'td', 'tl', 'tp'].forEach(k => $(k).oninput());
+cvs.ct.addEventListener('pointerdown', e => { const r = cvs.ct.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; let b = 0, bd = 9; srcs.forEach((s, i) => { const d = Math.hypot(s[0] - x, s[1] - y); if (d < bd) { bd = d; b = i; } }); if (!tk.wall) { srcs[b][0] = x; srcs[b][1] = y; } });
+function drawTank() {
+  const c = cvs.ct, g = c.getContext('2d'), RES = 3; tw = Math.floor(c.width / RES / DPR() * 1.2) + 1; th = Math.floor(c.height / RES / DPR() * 1.2) + 1; if (!tankImg || tankImg.width !== tw || tankImg.height !== th) tankImg = g.createImageData(tw, th);
+  const d = tankImg.data, k = 2 * Math.PI / tk.l, asp = c.width / c.height, wt = t * 6, wallX = .45, slits = tk.wall ? [.38, .62] : null;
+  const emit = tk.wall ? slits.map(y => [wallX, y, 0]) : srcs;
+  for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) { const px = x / tw, py = y / th; let s = 0; if (tk.wall && px < wallX) { const r = Math.hypot((px - srcs[0][0]) * asp, py - srcs[0][1]); s = Math.sin(k * r - wt) / (1 + r * 2); } else for (const e of emit) { if (tk.wall && px < wallX) continue; const r = Math.hypot((px - e[0]) * asp, py - e[1]); s += Math.sin(k * r - wt + e[2]) / (1 + r * 2.4); } const v = Math.max(-1, Math.min(1, s * (tk.wall ? 1.2 : .9))), o = (y * tw + x) * 4; let r8, g8, b8; if (tk.col === 0) { r8 = 12 + (v > 0 ? v * 90 : 0); g8 = 40 + v * 90 + 40 * Math.abs(v); b8 = 90 + v * 130; } else if (tk.col === 1) { const u = (v + 1) / 2; r8 = u * 300; g8 = Math.max(0, u * 300 - 110); b8 = Math.max(0, u * 300 - 230); } else { r8 = g8 = b8 = (v + 1) * 127; } if (tk.wall && Math.abs(px - wallX) < .008 && !slits.some(sy => Math.abs(py - sy) < .035)) { r8 = g8 = b8 = 210; } d[o] = r8; d[o + 1] = g8; d[o + 2] = b8; d[o + 3] = 255; }
+  const off = tankCanvas(tw, th); off.getContext('2d').putImageData(tankImg, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(off, 0, 0, c.width, c.height);
+  g.fillStyle = '#fde68a'; for (const s of (tk.wall ? [srcs[0]] : srcs)) { g.beginPath(); g.arc(s[0] * c.width, s[1] * c.height, 6 * DPR(), 0, 7); g.fill(); }
+  if (tk.wall) { g.strokeStyle = '#ffffff55'; g.setLineDash([5, 5]); g.beginPath(); g.moveTo(.9 * c.width, 0); g.lineTo(.9 * c.width, c.height); g.stroke(); g.setLineDash([]); g.fillStyle = '#fff'; g.fillText('screen', .9 * c.width + 6, 14 * DPR()); }
+  $('readout').textContent = tk.n === 2 && !tk.wall ? `Spacing ${tk.d.toFixed(2)}, wavelength ${tk.l.toFixed(3)}: first bright line off-axis at ${(Math.asin(Math.min(1, tk.l / (tk.d * .8))) * 180 / Math.PI).toFixed(1)} degrees` : '';
+}
+let tcv; function tankCanvas(w, h) { if (!tcv) tcv = document.createElement('canvas'); if (tcv.width !== w || tcv.height !== h) { tcv.width = w; tcv.height = h; } return tcv; }
+const dp = { v: .5, f: 3, rings: [], x: 0, acc: 0, obs: .82 }; for (const k of ['dv', 'df']) $(k).oninput = () => { dp.v = +$('dv').value; dp.f = +$('df').value; $('dv-v').textContent = dp.v.toFixed(2) + ' c'; $('df-v').textContent = dp.f.toFixed(1) + ' Hz'; }; $('dv').oninput(); $('dob').onchange = () => { dp.obs = +$('dob').value; dp.rings = []; };
+let dOsc, dGain; function dopAudio(freq) { if (!osc) { if (dOsc) { try { dOsc.stop(); } catch (e) { /* stopped */ } dOsc = null; } return; } }
+function drawDop(dt) {
+  const c = cvs.cd, g = c.getContext('2d'), w = c.width, h = c.height; g.clearRect(0, 0, w, h); const cs = .26 * w, vs = dp.v * cs;
+  dp.x += vs * dt; if (dp.x > w * 1.1) { dp.x = -w * .1; dp.rings = []; }
+  dp.acc += dt; const iv = 1 / (dp.f * .5); while (dp.acc > iv) { dp.acc -= iv; dp.rings.push({ x: dp.x, y: h * .4, t: 0 }); }
+  for (const r of dp.rings) r.t += dt; dp.rings = dp.rings.filter(r => r.t * cs < w * 1.4);
+  g.lineWidth = 1.5 * DPR(); for (const r of dp.rings) { g.strokeStyle = `rgba(125,211,252,${Math.max(0, 1 - r.t * cs / (w * .9))})`; g.beginPath(); g.arc(r.x, r.y, r.t * cs, 0, 7); g.stroke(); }
+  if (dp.v > 1) { const ang = Math.asin(1 / dp.v), L = w; g.strokeStyle = '#fbbf24'; g.lineWidth = 2.5 * DPR(); g.beginPath(); g.moveTo(dp.x, h * .4); g.lineTo(dp.x - Math.cos(ang) * L, h * .4 - Math.sin(ang) * L); g.moveTo(dp.x, h * .4); g.lineTo(dp.x - Math.cos(ang) * L, h * .4 + Math.sin(ang) * L); g.stroke(); }
+  g.fillStyle = '#f472b6'; g.beginPath(); g.arc(dp.x, h * .4, 9 * DPR(), 0, 7); g.fill();
+  const ox = dp.obs * w, oy = h * .85; g.fillStyle = '#4ade80'; g.beginPath(); g.arc(ox, oy, 8 * DPR(), 0, 7); g.fill(); g.fillStyle = '#e0f2fe'; g.font = `${12 * DPR()}px system-ui`; g.fillText('listener', ox - 24 * DPR(), oy + 22 * DPR());
+  const dx = ox - dp.x, dy = oy - h * .4, dist = Math.hypot(dx, dy) || 1, vr = vs * dx / dist, fobs = dp.f / (1 - vr / cs * Math.sign(1)); const fo = vr >= cs ? 99 : dp.f * cs / (cs - vr);
+  $('readout2').textContent = `Emitted ${dp.f.toFixed(1)} Hz, heard ${Math.min(fo, 99).toFixed(1)} Hz${dp.v > 1 ? '  (supersonic)' : ''}`;
+  if (osc && view === 'dop') { osc[0].frequency.value = Math.min(4000, 110 * Math.min(fo, 20)); gains[0].gain.value = .1; gains[1].gain.value = 0; }
+}
+function drawLis(dt) {
+  const c = cvs.cl, g = c.getContext('2d'), w = c.width, h = c.height, fx = +$('lx').value, fy = +$('ly').value; $('lx-v').textContent = fx; $('ly-v').textContent = fy; const ph = +$('lp').value + ($('lt').checked ? t * .4 : 0); $('lp-v').textContent = ((ph % 6.283) / Math.PI).toFixed(2) + ' pi';
+  g.fillStyle = '#04101e'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffffff14'; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+  const R = Math.min(w, h) * .42; g.shadowBlur = 14; g.shadowColor = '#38bdf8'; g.strokeStyle = '#7dd3fc'; g.lineWidth = 2.2 * DPR(); g.beginPath(); for (let i = 0; i <= 1200; i++) { const a = i / 1200 * 2 * Math.PI; const x = w / 2 + Math.sin(fx * a + ph) * R, y = h / 2 + Math.sin(fy * a) * R; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.shadowBlur = 0;
+}
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; if (!frozen) t += dt * P.sp;
-  let g = cw.getContext('2d'), w = cw.width, h = cw.height; g.clearRect(0, 0, w, h); grid(g, w, h); g.shadowBlur = 8; g.shadowColor = '#38bdf8'; trace(g, w, h, x => ya(x * 2, t), '#38bdf8'); g.shadowColor = '#f472b6'; trace(g, w, h, x => yb(x * 2, t), '#f472b6'); g.shadowBlur = 0;
-  g = cs.getContext('2d'); w = cs.width; h = cs.height; g.clearRect(0, 0, w, h); grid(g, w, h); g.shadowBlur = 10; g.shadowColor = '#facc15';
-  const sum = x => ya(x * 2, t) + yb(x * 2, t);
-  const env = x => Math.abs(P.aa + P.ab) > 0 ? 1 : 0; trace(g, w, h, sum, '#facc15', 2.4, .3);
-  if (Math.abs(P.fa - P.fb) < 2 && !P.rev) { g.shadowBlur = 0; g.setLineDash([6, 6]); trace(g, w, h, x => Math.abs(2 * Math.cos(Math.PI * (P.fa - P.fb) * (x * 2 - t * .25 * 0)) * (P.aa + P.ab) / 2), '#ffffff55', 1, .3); trace(g, w, h, x => -Math.abs(2 * Math.cos(Math.PI * (P.fa - P.fb) * (x * 2)) * (P.aa + P.ab) / 2), '#ffffff55', 1, .3); g.setLineDash([]); }
-  g.shadowBlur = 0;
-  g = cf.getContext('2d'); w = cf.width; h = cf.height; g.clearRect(0, 0, w, h); const maxF = 12, bw = Math.max(3, w / 120);
-  g.strokeStyle = '#ffffff22'; g.fillStyle = '#7dd3fc'; g.font = `${11 * (devicePixelRatio || 1)}px system-ui`; for (let f = 0; f <= maxF; f += 2) { const x = f / maxF * w; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h - 16); g.stroke(); g.fillText(f + ' Hz', x + 2, h - 3); }
-  for (const [f, a, c] of [[P.fa, P.aa, '#38bdf8'], [P.fb, P.ab, '#f472b6']]) { const x = f / maxF * w, bh = a * (h - 30); g.fillStyle = c; g.fillRect(x - bw / 2, h - 16 - bh, bw, bh); }
+  if (view === 'mix') drawMix(); else if (view === 'tank') drawTank(); else if (view === 'dop') drawDop(frozen ? 0 : dt); else drawLis(dt);
   requestAnimationFrame(frame);
 }
-sync(); requestAnimationFrame(frame);
-window.__wave = { P, sync };
+sync(); fitAll(); requestAnimationFrame(frame);
+window.__wave = { P, sync, setTab, get view() { return view; }, H };
 })();
 </script>
 </body>

@@ -4,78 +4,107 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Fractal Explorer</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Fractal Explorer","type":"simulation","subject":"Mathematik","topic":"Fraktale","description":"Zoom into the Mandelbrot and Julia sets with smooth colours. Drag to move, scroll or pinch to zoom, pick a colour scheme and watch the Julia set change as you move the point.","tags":["demo","math","fractal"],"controls":["mouse","touch"]}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Fractal Explorer","type":"simulation","subject":"Mathematik","topic":"Fraktale","description":"Seven fractals (Mandelbrot, Multibrot, Burning Ship, Tricorn, Phoenix, Julia, Newton), light and shadow shading, ten palettes with live colour cycling, an orbit viewer that shows how a point escapes, famous places to fly to, an iteration slider and picture export. Drag, scroll or pinch.","tags":["demo","math","fractal"],"controls":["mouse","touch"]}</script>
 <style>
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; background: #04050c; color: #e8e6ff; font: 14px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; overflow: hidden; touch-action: none; }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; } canvas:active { cursor: grabbing; }
-  .bar { position: fixed; left: 10px; right: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; pointer-events: none; }
+  #c, #ov { position: fixed; inset: 0; width: 100%; height: 100%; } #c { cursor: grab; } #c:active { cursor: grabbing; } #ov { pointer-events: none; }
+  .bar { position: fixed; left: 10px; right: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; }
   .bar > * { pointer-events: auto; }
   h1 { font-size: 18px; font-weight: 850; letter-spacing: .04em; margin-right: auto; text-shadow: 0 1px 8px #000; }
-  button, select { height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #ffffff33; background: #0b0a1acc; color: #fff; font: 600 13px system-ui; cursor: pointer; backdrop-filter: blur(6px); }
-  button[aria-pressed="true"] { background: #6d28d9cc; } option { background: #130f2b; }
-  .info { position: fixed; left: 10px; bottom: 10px; padding: 8px 12px; border-radius: 10px; background: #0b0a1acc; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
+  button, select { height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid #ffffff33; background: #0b0a1acc; color: #fff; font: 600 12.5px system-ui; cursor: pointer; backdrop-filter: blur(6px); }
+  button[aria-pressed="true"] { background: #6d28d9cc; border-color: #c4b5fd; } option { background: #130f2b; }
+  .panel { position: fixed; left: 10px; top: 56px; width: 200px; padding: 10px; border-radius: 12px; background: #0b0a1acc; backdrop-filter: blur(6px); font-size: 12px; display: grid; gap: 6px; }
+  .panel label { display: grid; gap: 2px; color: #c9c2ee; } .panel input[type=range] { width: 100%; accent-color: #a78bfa; } .panel b { color: #fff; float: right; font-weight: 600; }
+  .info { position: fixed; left: 10px; bottom: 10px; padding: 8px 12px; border-radius: 10px; background: #0b0a1acc; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; max-width: 70vw; }
   #mini { position: fixed; right: 10px; bottom: 10px; width: 150px; height: 120px; border-radius: 12px; border: 1px solid #ffffff44; display: none; touch-action: none; cursor: crosshair; }
-  .julia #mini { display: block; }
+  body.needmini #mini { display: block; }
+  @media (max-width: 640px) { .panel { top: auto; bottom: 52px; width: 170px; } }
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="Fractal"></canvas><canvas id="mini" aria-label="Pick the Julia constant on the Mandelbrot set"></canvas>
-<div class="bar"><h1>FRACTAL EXPLORER</h1><button id="mode" type="button" aria-pressed="false">Julia mode</button><select id="pal" aria-label="Colours"><option value="0">Aurora</option><option value="1">Fire</option><option value="2">Ocean</option><option value="3">Mono</option></select><button id="reset" type="button">Reset</button><button id="deeper" type="button">Dive</button></div>
+<canvas id="c" aria-label="Fractal"></canvas><canvas id="ov"></canvas><canvas id="mini" aria-label="Pick the Julia constant on the Mandelbrot set"></canvas>
+<div class="bar"><h1>FRACTAL EXPLORER</h1>
+<select id="type" aria-label="Fractal"><option value="mandel">Mandelbrot</option><option value="multi">Multibrot</option><option value="ship">Burning Ship</option><option value="tricorn">Tricorn</option><option value="phoenix">Phoenix</option><option value="julia">Julia</option><option value="newton">Newton z^3 - 1</option></select>
+<select id="pal" aria-label="Colours"></select>
+<select id="go" aria-label="Fly to"><option value="">Fly to...</option></select>
+<button id="light" type="button" aria-pressed="false">Light</button><button id="cycle" type="button" aria-pressed="false">Cycle</button><button id="orbit" type="button" aria-pressed="false">Orbit</button><button id="save" type="button">Save PNG</button><button id="reset" type="button">Reset</button></div>
+<div class="panel"><label>Iterations <b id="itv">auto</b><input id="it" type="range" min="0" max="2000" step="10" value="0"></label><label>Power (Multibrot) <b id="pwv">3</b><input id="pw" type="range" min="2" max="8" step="0.1" value="3"></label><label>Quality <b id="qv">1.0</b><input id="q" type="range" min="0.4" max="2" step="0.1" value="1"></label></div>
 <div class="info" id="info"></div>
 <script>
 (() => {
 'use strict';
-const cv = document.getElementById('c'), g = cv.getContext('2d'), mini = document.getElementById('mini'), mg = mini.getContext('2d');
-let view = { cx: -0.6, cy: 0, scale: 3 }, julia = false, jc = [-0.8, 0.156], pal = 0, scale = 1, job = 0, dirty = true;
-const PAL = [t => [.5 + .5 * Math.cos(6.283 * (t + .0)), .5 + .5 * Math.cos(6.283 * (t + .33)), .5 + .5 * Math.cos(6.283 * (t + .67))], t => [Math.min(1, t * 3), Math.max(0, Math.min(1, t * 3 - 1)), Math.max(0, t * 3 - 2)], t => [.1 + .2 * t, .3 + .6 * t, .6 + .4 * Math.sin(t * 3.14)], t => { const v = .5 + .5 * Math.sin(t * 9); return [v, v, v]; }];
-function render(c, ctx, v, isJulia, jconst, maxIter, w, h, done) {
-  const img = ctx.createImageData(w, h), d = img.data, aspect = w / h, ys = v.scale, xs = ys * aspect, id = c === cv ? ++job : 0;
-  let row = 0; const colorOf = PAL[pal];
-  function chunk() {
-    if (c === cv && id !== job) return; const end = Math.min(h, row + 12);
-    for (; row < end; row++) for (let x = 0; x < w; x++) {
-      const re = v.cx + (x / w - .5) * xs, im = v.cy + (row / h - .5) * ys; let zr = isJulia ? re : 0, zi = isJulia ? im : 0; const cr = isJulia ? jconst[0] : re, ci = isJulia ? jconst[1] : im; let i = 0, zr2 = zr * zr, zi2 = zi * zi;
-      while (zr2 + zi2 <= 256 && i < maxIter) { zi = 2 * zr * zi + ci; zr = zr2 - zi2 + cr; zr2 = zr * zr; zi2 = zi * zi; i++; }
-      const o = (row * w + x) * 4;
-      if (i >= maxIter) { d[o] = d[o + 1] = d[o + 2] = 6; } else { const sm = i + 1 - Math.log2(Math.log(zr2 + zi2) / 2), col = colorOf((sm * .035) % 1); d[o] = col[0] * 255; d[o + 1] = col[1] * 255; d[o + 2] = col[2] * 255; }
-      d[o + 3] = 255;
-    }
-    ctx.putImageData(img, 0, 0); if (row < h) requestAnimationFrame(chunk); else done && done();
-  }
-  chunk();
+const $ = id => document.getElementById(id);
+const cv = $('c'), g = cv.getContext('2d'), ov = $('ov'), og = ov.getContext('2d'), mini = $('mini'), mg = mini.getContext('2d');
+let type = 'mandel', view = { cx: -0.6, cy: 0, scale: 3 }, jc = [-0.8, 0.156], pal = 0, quality = 1, interactiveQ = 1, job = 0, dirty = false, light = false, cycling = false, orbitOn = false, power = 3, userIter = 0, shift = 0, field = null, shade = null, fw = 0, fh = 0, mouse = null;
+const hex = s => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
+const ramp = stops => { const cs = stops.map(hex); return t => { t = ((t % 1) + 1) % 1; const p = t * (cs.length - 1), i = Math.floor(p), f = p - i, a = cs[i], b = cs[Math.min(cs.length - 1, i + 1)]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; }; };
+const loop = arr => ramp([...arr, arr[0]]);
+const PALS = [['Aurora', t => [.5 + .5 * Math.cos(6.283 * t), .5 + .5 * Math.cos(6.283 * (t + .33)), .5 + .5 * Math.cos(6.283 * (t + .67))].map(v => v * 255)], ['Fire', loop(['#000004', '#420a68', '#932667', '#dd513a', '#fca50a', '#fcffa4'])], ['Ocean', loop(['#001b3a', '#0a6aa1', '#35c3d9', '#e3fbff', '#35c3d9', '#0a6aa1'])], ['Gold', loop(['#1a0f00', '#6b4200', '#d9a520', '#fff3b0', '#d9a520', '#6b4200'])], ['Neon', loop(['#0d0221', '#ff2a6d', '#05d9e8', '#d1f7ff', '#ff2a6d', '#7b2cbf'])], ['Forest', loop(['#041a0d', '#0f5132', '#5aa469', '#d8f3dc', '#5aa469', '#0f5132'])], ['Candy', loop(['#ff99c8', '#fcf6bd', '#d0f4de', '#a9def9', '#e4c1f9'])], ['Ice', loop(['#02111c', '#1b4965', '#62b6cb', '#cae9ff', '#62b6cb', '#1b4965'])], ['Sunset', loop(['#10002b', '#5a189a', '#c9184a', '#ff7b00', '#ffd60a', '#c9184a'])], ['Mono', t => { const v = (.5 + .5 * Math.sin(t * 6.283 * 3)) * 255; return [v, v, v]; }]];
+PALS.forEach((p, i) => { const o = document.createElement('option'); o.value = i; o.textContent = p[0]; $('pal').append(o); });
+const SPOTS = [['Seahorse Valley', 'mandel', -0.7436438870371, 0.1318259042053, 2e-10], ['Elephant Valley', 'mandel', 0.2549, 0.0005, 2e-5], ['Spiral', 'mandel', -0.761574, -0.0847596, 3e-8], ['Mini Mandelbrot', 'mandel', -1.7497, 0, 1e-4], ['Lightning', 'mandel', -0.1011, 0.9563, 1e-4], ['Burning ship at the mast', 'ship', -1.7620, -0.0283, 3e-3], ['Dragon', 'julia', 0, 0, 3, -0.8, 0.156], ['Rabbit', 'julia', 0, 0, 3, -0.123, 0.745], ['Dendrite', 'julia', 0, 0, 3, 0, 1], ['Starfish', 'multi', -0.2, 0, 3.4, 0, 0]];
+SPOTS.forEach((s, i) => { const o = document.createElement('option'); o.value = i; o.textContent = s[0]; $('go').append(o); });
+function iterFor() { if (userIter) return userIter; return Math.min(1800, Math.floor(100 + 60 * Math.log2(3 / view.scale + 1) * 3)); }
+const DEFAULT = { mandel: { cx: -0.6, cy: 0 }, multi: { cx: 0, cy: 0 }, ship: { cx: -0.4, cy: -0.5 }, tricorn: { cx: -.2, cy: 0 }, phoenix: { cx: 0, cy: 0 }, julia: { cx: 0, cy: 0 }, newton: { cx: 0, cy: 0 } };
+function reset() { view = { ...DEFAULT[type], scale: 3 }; if (type === 'ship') view.scale = 3.4; }
+function compute(re, im, maxIter, idx) {
+  let zr = 0, zi = 0, cr = re, ci = im, i = 0, dr = 1, di = 0;
+  if (type === 'newton') { zr = re; zi = im; for (; i < maxIter; i++) { const fr = zr * zr * zr - 3 * zr * zi * zi - 1, fi = 3 * zr * zr * zi - zi * zi * zi, gr = 3 * (zr * zr - zi * zi), gi = 6 * zr * zi, gd = gr * gr + gi * gi || 1e-9, qr = (fr * gr + fi * gi) / gd, qi = (fi * gr - fr * gi) / gd; zr -= qr; zi -= qi; if (qr * qr + qi * qi < 1e-14) break; } const root = Math.atan2(zi, zr), r = root > 1 ? 1 : root < -1 ? 2 : 0; shade[idx] = 1 - Math.min(.85, i / 30); field[idx] = r * 10000 + i; return; }
+  if (type === 'julia') { zr = re; zi = im; cr = jc[0]; ci = jc[1]; }
+  if (type === 'phoenix') { zr = re; zi = im; cr = .56667; ci = 0; }
+  let zr2 = zr * zr, zi2 = zi * zi;
+  if (type === 'mandel' || type === 'julia') { while (zr2 + zi2 <= 1e4 && i < maxIter) { const ndr = 2 * (zr * dr - zi * di) + 1, ndi = 2 * (zr * di + zi * dr); dr = ndr; di = ndi; zi = 2 * zr * zi + ci; zr = zr2 - zi2 + cr; zr2 = zr * zr; zi2 = zi * zi; i++; } }
+  else if (type === 'multi') { const p = power; while (zr2 + zi2 <= 1e4 && i < maxIter) { const r = Math.pow(zr2 + zi2, p / 2), a = Math.atan2(zi, zr) * p; zr = r * Math.cos(a) + re; zi = r * Math.sin(a) + im; zr2 = zr * zr; zi2 = zi * zi; i++; } }
+  else if (type === 'ship') { while (zr2 + zi2 <= 1e4 && i < maxIter) { zi = Math.abs(2 * zr * zi) + ci; zr = zr2 - zi2 + cr; zr2 = zr * zr; zi2 = zi * zi; i++; } }
+  else if (type === 'tricorn') { while (zr2 + zi2 <= 1e4 && i < maxIter) { zi = -2 * zr * zi + ci; zr = zr2 - zi2 + cr; zr2 = zr * zr; zi2 = zi * zi; i++; } }
+  else if (type === 'phoenix') { let xr = 0, xi = 0; while (zr2 + zi2 <= 1e4 && i < maxIter) { const nr = zr2 - zi2 + cr + (-.5) * xr, ni = 2 * zr * zi + (-.5) * xi; xr = zr; xi = zi; zr = nr; zi = ni; zr2 = zr * zr; zi2 = zi * zi; i++; } }
+  if (i >= maxIter || !(zr2 + zi2 < 1e300)) { field[idx] = -1; shade[idx] = 0; return; }
+  { const sm = i + 1 - Math.log2(Math.max(1e-9, Math.log(zr2 + zi2) / 2)); field[idx] = Number.isFinite(sm) ? sm : -1; }
+  if (light && (type === 'mandel' || type === 'julia')) { const dd = dr * dr + di * di || 1, ux = (zr * dr + zi * di) / dd, uy = (zi * dr - zr * di) / dd, l = Math.hypot(ux, uy) || 1, h = (ux / l * .7071 + uy / l * .7071); shade[idx] = Math.max(.15, .55 + .45 * h); } else shade[idx] = 1;
 }
-function iterFor() { return Math.min(1500, Math.floor(80 + 60 * Math.log2(3 / view.scale + 1) * 3)); }
-function draw() {
-  const q = Math.max(.3, scale), w = Math.floor(innerWidth * (devicePixelRatio > 1 ? 1 : 1) * q), h = Math.floor(innerHeight * q);
-  cv.width = w; cv.height = h; render(cv, g, view, julia, jc, iterFor(), w, h);
-  document.getElementById('info').textContent = `${julia ? `Julia c = ${jc[0].toFixed(3)} ${jc[1] < 0 ? '-' : '+'} ${Math.abs(jc[1]).toFixed(3)}i  |  ` : ''}Zoom ${(3 / view.scale).toExponential(2)}x  |  ${iterFor()} iterations`;
+function allocate(w, h) { if (w !== fw || h !== fh) { fw = w; fh = h; field = new Float32Array(w * h); shade = new Float32Array(w * h); } }
+function paint() { if (!field) return; const img = g.createImageData(fw, fh), d = img.data, P = PALS[pal][1], newt = type === 'newton'; for (let i = 0; i < fw * fh; i++) { const f = field[i], o = i * 4; if (newt) { const r = Math.max(0, Math.min(2, Math.floor(f / 10000))), base = [[255, 70, 90], [70, 220, 130], [90, 140, 255]][r], k = shade[i]; d[o] = base[0] * k; d[o + 1] = base[1] * k; d[o + 2] = base[2] * k; } else if (f < 0) { d[o] = d[o + 1] = d[o + 2] = 6; } else { const c = P((f * .03 + shift) % 1), s = shade[i]; d[o] = c[0] * s; d[o + 1] = c[1] * s; d[o + 2] = c[2] * s; } d[o + 3] = 255; } g.putImageData(img, 0, 0); }
+function render() {
+  const q = Math.max(.25, quality * interactiveQ), w = Math.max(40, Math.floor(innerWidth * q)), h = Math.max(40, Math.floor(innerHeight * q)); cv.width = w; cv.height = h; allocate(w, h); const id = ++job, maxIter = iterFor(), ys = view.scale, xs = ys * w / h; let row = 0;
+  $('info').textContent = `${type === 'julia' ? `c = ${jc[0].toFixed(3)} ${jc[1] < 0 ? '-' : '+'} ${Math.abs(jc[1]).toFixed(3)}i  |  ` : ''}Zoom ${(3 / view.scale).toExponential(2)}x  |  ${maxIter} iterations  |  centre ${view.cx.toPrecision(10)}, ${view.cy.toPrecision(10)}`;
+  $('itv').textContent = userIter || 'auto'; document.body.classList.toggle('needmini', type === 'julia');
+  (function chunk() { if (id !== job) return; const t0 = performance.now(); while (row < h && performance.now() - t0 < 14) { for (let x = 0; x < w; x++) { compute(view.cx + (x / w - .5) * xs, view.cy + (row / h - .5) * ys, maxIter, row * w + x); } row++; if (row % 8 === 0) paint(); } paint(); if (row < h) requestAnimationFrame(chunk); else drawOverlay(); })();
 }
-function drawMini() { mini.width = 150; mini.height = 120; render(mini, mg, { cx: -.6, cy: 0, scale: 2.6 }, false, [0, 0], 60, 150, 120, () => { const x = ((jc[0] + .6) / (2.6 * 1.25) + .5) * 150, y = ((jc[1]) / 2.6 + .5) * 120; mg.fillStyle = '#fff'; mg.beginPath(); mg.arc(x, y, 4, 0, 7); mg.fill(); }); }
-function request() { if (dirty) return; dirty = true; requestAnimationFrame(() => { dirty = false; draw(); }); }
+function request() { if (dirty) return; dirty = true; requestAnimationFrame(() => { dirty = false; render(); }); }
 const worldAt = (px, py) => [view.cx + (px / innerWidth - .5) * view.scale * innerWidth / innerHeight, view.cy + (py / innerHeight - .5) * view.scale];
-function zoomAt(px, py, f) { const [wx, wy] = worldAt(px, py); view.scale = Math.max(1e-13, Math.min(6, view.scale * f)); const [nx, ny] = worldAt(px, py); view.cx += wx - nx; view.cy += wy - ny; request(); }
+function drawOverlay() {
+  ov.width = innerWidth; ov.height = innerHeight; og.clearRect(0, 0, ov.width, ov.height); if (!orbitOn || !mouse || type === 'newton') return;
+  const [mx, my] = worldAt(mouse[0], mouse[1]); let zr = type === 'julia' ? mx : 0, zi = type === 'julia' ? my : 0; const cr = type === 'julia' ? jc[0] : mx, ci = type === 'julia' ? jc[1] : my; const sx = x => ((x - view.cx) / (view.scale * innerWidth / innerHeight) + .5) * innerWidth, sy = y => ((y - view.cy) / view.scale + .5) * innerHeight;
+  og.strokeStyle = '#fff'; og.fillStyle = '#fde68a'; og.lineWidth = 1.4; og.beginPath(); og.moveTo(sx(zr), sy(zi)); let esc = -1; for (let i = 0; i < 80; i++) { let nr, ni; if (type === 'ship') { ni = Math.abs(2 * zr * zi) + ci; nr = zr * zr - zi * zi + cr; } else if (type === 'tricorn') { ni = -2 * zr * zi + ci; nr = zr * zr - zi * zi + cr; } else if (type === 'multi') { const r = Math.pow(zr * zr + zi * zi, power / 2), a = Math.atan2(zi, zr) * power; nr = r * Math.cos(a) + mx; ni = r * Math.sin(a) + my; } else { ni = 2 * zr * zi + ci; nr = zr * zr - zi * zi + cr; } zr = nr; zi = ni; if (zr * zr + zi * zi > 400) { esc = i; break; } og.lineTo(sx(zr), sy(zi)); } og.stroke(); og.beginPath(); og.arc(mouse[0], mouse[1], 5, 0, 7); og.fill(); og.font = '12px system-ui'; og.fillText(esc < 0 ? 'stays bounded' : `escapes after ${esc} steps`, mouse[0] + 10, mouse[1] - 8);
+}
+function zoomAt(px, py, f) { const [wx, wy] = worldAt(px, py); view.scale = Math.max(1e-13, Math.min(8, view.scale * f)); const [nx, ny] = worldAt(px, py); view.cx += wx - nx; view.cy += wy - ny; request(); }
 cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY * .0015)); }, { passive: false });
-const pts = new Map(); let pinch = 0, drag = null;
-cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; pinch = 0; });
+const pts = new Map(); let pinch = 0, drag = null, moved = false;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = [e.clientX, e.clientY]; pinch = 0; moved = false; });
 cv.addEventListener('pointermove', e => {
+  mouse = [e.clientX, e.clientY]; if (orbitOn && !pts.size) drawOverlay();
   if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
   if (pts.size === 2) { const [a, b] = [...pts.values()], dist = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, pinch / dist); pinch = dist; return; }
-  if (drag) { view.cx -= (e.clientX - drag[0]) / innerWidth * view.scale * innerWidth / innerHeight; view.cy -= (e.clientY - drag[1]) / innerHeight * view.scale; drag = [e.clientX, e.clientY]; scale = .35; request(); }
+  if (drag) { moved = true; view.cx -= (e.clientX - drag[0]) / innerWidth * view.scale * innerWidth / innerHeight; view.cy -= (e.clientY - drag[1]) / innerHeight * view.scale; drag = [e.clientX, e.clientY]; interactiveQ = .35; request(); }
 });
-const up = e => { pts.delete(e.pointerId); pinch = 0; drag = pts.size === 1 ? [...pts.values()][0] : null; scale = 1; request(); };
-cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-cv.addEventListener('dblclick', e => zoomAt(e.clientX, e.clientY, .35));
-function pickJulia(e) { const r = mini.getBoundingClientRect(); jc = [((e.clientX - r.left) / r.width - .5) * 2.6 * 1.25 - .6, ((e.clientY - r.top) / r.height - .5) * 2.6]; scale = .5; drawMini(); request(); }
-mini.addEventListener('pointerdown', e => { mini.setPointerCapture(e.pointerId); pickJulia(e); }); mini.addEventListener('pointermove', e => { if (e.buttons) pickJulia(e); }); mini.addEventListener('pointerup', () => { scale = 1; request(); });
-document.getElementById('mode').onclick = e => { julia = !julia; e.target.setAttribute('aria-pressed', julia); document.body.classList.toggle('julia', julia); view = julia ? { cx: 0, cy: 0, scale: 3 } : { cx: -.6, cy: 0, scale: 3 }; if (julia) drawMini(); request(); };
-document.getElementById('pal').onchange = e => { pal = +e.target.value; request(); if (julia) drawMini(); };
-document.getElementById('reset').onclick = () => { view = julia ? { cx: 0, cy: 0, scale: 3 } : { cx: -.6, cy: 0, scale: 3 }; request(); };
-const dives = [[-0.743643887037151, 0.13182590420533], [-1.7497, 0], [-0.1011, 0.9563], [0.2549, 0.0005]];
-let dive = 0; document.getElementById('deeper').onclick = () => { if (julia) return; const [x, y] = dives[dive++ % dives.length]; view = { cx: x, cy: y, scale: 3 }; let n = 0; const id = setInterval(() => { view.scale *= .93; request(); if (++n > 90) clearInterval(id); }, 55); };
-addEventListener('resize', request);
-dirty = false; request();
-window.__fractal = { view };
+const up = e => { if (orbitOn && !moved) { mouse = [e.clientX, e.clientY]; drawOverlay(); } pts.delete(e.pointerId); pinch = 0; drag = pts.size === 1 ? [...pts.values()][0] : null; if (interactiveQ !== 1) { interactiveQ = 1; request(); } };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('dblclick', e => zoomAt(e.clientX, e.clientY, .3));
+function drawMini() { const w = 150, h = 120; mini.width = w; mini.height = h; const img = mg.createImageData(w, h), d = img.data, P = PALS[pal][1]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const cr = (x / w - .5) * 3.25 - .6, ci = (y / h - .5) * 2.6; let zr = 0, zi = 0, i = 0; while (zr * zr + zi * zi < 16 && i < 60) { const t = zr * zr - zi * zi + cr; zi = 2 * zr * zi + ci; zr = t; i++; } const o = (y * w + x) * 4, c = i >= 60 ? [8, 8, 20] : P(i * .04); d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255; } mg.putImageData(img, 0, 0); const mx = ((jc[0] + .6) / 3.25 + .5) * w, my = (jc[1] / 2.6 + .5) * h; mg.fillStyle = '#fff'; mg.strokeStyle = '#000'; mg.beginPath(); mg.arc(mx, my, 4, 0, 7); mg.fill(); mg.stroke(); }
+function pickJulia(e) { const r = mini.getBoundingClientRect(); jc = [((e.clientX - r.left) / r.width - .5) * 3.25 - .6, ((e.clientY - r.top) / r.height - .5) * 2.6]; interactiveQ = .5; drawMini(); request(); }
+mini.addEventListener('pointerdown', e => { mini.setPointerCapture(e.pointerId); pickJulia(e); }); mini.addEventListener('pointermove', e => { if (e.buttons) pickJulia(e); }); mini.addEventListener('pointerup', () => { interactiveQ = 1; request(); });
+$('type').onchange = e => { type = e.target.value; reset(); if (type === 'julia') drawMini(); request(); };
+$('pal').onchange = e => { pal = +e.target.value; paint(); if (type === 'julia') drawMini(); };
+$('light').onclick = e => { light = !light; e.target.setAttribute('aria-pressed', light); request(); };
+$('cycle').onclick = e => { cycling = !cycling; e.target.setAttribute('aria-pressed', cycling); };
+$('orbit').onclick = e => { orbitOn = !orbitOn; e.target.setAttribute('aria-pressed', orbitOn); drawOverlay(); };
+$('it').oninput = e => { userIter = +e.target.value; request(); }; $('pw').oninput = e => { power = +e.target.value; $('pwv').textContent = power.toFixed(1); if (type === 'multi') request(); }; $('q').oninput = e => { quality = +e.target.value; $('qv').textContent = quality.toFixed(1); request(); };
+$('reset').onclick = () => { reset(); request(); };
+$('save').onclick = () => { cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `fractal-${type}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }); };
+$('go').onchange = e => { const s = SPOTS[+e.target.value]; e.target.value = ''; if (!s) return; type = s[1]; $('type').value = type; if (type === 'julia') { jc = [s[5], s[6]]; drawMini(); } if (type === 'multi') { power = s[5] || 3; $('pw').value = power; $('pwv').textContent = power.toFixed(1); } view = { cx: s[2], cy: s[3], scale: 3 }; const target = s[4], n = 70; let k = 0; const id = setInterval(() => { k++; view.scale = 3 * Math.pow(target / 3, k / n); request(); if (k >= n) clearInterval(id); }, 45); };
+let lastT = performance.now(); (function anim(now) { const dt = (now - lastT) / 1000; lastT = now; if (cycling) { shift = (shift + dt * .12) % 1; paint(); } requestAnimationFrame(anim); })(lastT);
+addEventListener('resize', request); addEventListener('keydown', e => { if (e.key === '+' || e.key === '=') zoomAt(innerWidth / 2, innerHeight / 2, .7); if (e.key === '-') zoomAt(innerWidth / 2, innerHeight / 2, 1.4); });
+request();
+window.__fractal = { get view() { return view; }, setType(t) { type = t; $('type').value = t; reset(); request(); }, get type() { return type; }, get field() { return field; } };
 })();
 </script>
 </body>
