@@ -76,7 +76,14 @@ export async function demosEnabled(): Promise<boolean> {
 }
 
 /** Adds one demo, or brings the installed copy up to date. Resolves with true when it was added new. */
-export async function installDemo(file: string): Promise<boolean> {
+let queue: Promise<unknown> = Promise.resolve();
+/** One at a time: two overlapping runs (a double start) would each add the same demo. */
+export function installDemo(file: string): Promise<boolean> {
+  const run = queue.then(() => installDemoNow(file));
+  queue = run.catch(() => undefined);
+  return run;
+}
+async function installDemoNow(file: string): Promise<boolean> {
   const demo = DEMOS.find(d => d.file === file);
   if (!demo) return false;
   const existing = await getSettings<string[]>(KEY, []);
@@ -119,13 +126,33 @@ export async function installDemos(): Promise<number> {
 }
 
 /** Keeps the installed demos up to date. Safe to call on every start. Adds nothing new. */
-export async function syncDemos(): Promise<void> {
+export function syncDemos(): Promise<void> {
+  const run = queue.then(syncNow);
+  queue = run.catch(() => undefined);
+  return run;
+}
+async function syncNow(): Promise<void> {
   const have = await installedDemos();
   // everyone who has all the demos of the first release gets the new ones too, as the switch in Settings promises
   let all = await getSettings<boolean | null>(ALL, null);
   if (all === null && FIRST_THIRTEEN.every(file => have.has(file))) { all = true; await setSettings(ALL, true); }
-  for (const file of have) await installDemo(file);
-  if (all) for (const demo of DEMOS) if (!have.has(demo.file)) await installDemo(demo.file);
+  for (const file of have) await installDemoNow(file);
+  if (all) for (const demo of DEMOS) if (!have.has(demo.file)) await installDemoNow(demo.file);
+  await removeDoubles();
+}
+
+/** Earlier versions could add a demo twice; keep the one that is tracked and drop the copies. */
+async function removeDoubles(): Promise<void> {
+  const tracked = new Set(await getSettings<string[]>(KEY, []));
+  const ids = [...tracked];
+  for (const demo of DEMOS) {
+    const same = await db.items.filter(item => item.originalFilename === demo.file).toArray();
+    if (same.length < 2) continue;
+    const keep = same.find(item => tracked.has(item.id)) ?? same[0];
+    for (const item of same) if (item !== keep) { await deleteItem(item.id); tracked.delete(item.id); }
+    if (!tracked.has(keep.id)) { ids.push(keep.id); tracked.add(keep.id); }
+  }
+  await setSettings(KEY, ids.filter(id => tracked.has(id)));
 }
 
 /** Removes one demo again. Projects the user imported stay. */
