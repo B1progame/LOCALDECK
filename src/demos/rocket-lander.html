@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <title>Rocket Lander</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Rocket Lander","type":"game","genre":"Physics","description":"Land a rocket softly with real thrust, gravity and fuel on the Moon, Mars and a stormy Earth-like world. Ten generated landscapes, wind, a flight recorder graph, star ratings and keyboard or touch controls.","tags":["demo","physics","space","keyboard","touch"],"controls":["keyboard","touch"]}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Rocket Lander","type":"game","genre":"Physics","description":"Land a rocket softly with real thrust, gravity and fuel on the Moon, Mars and a stormy Earth-like world. Ten generated landscapes, wind, a flight recorder graph, star ratings, an autopilot and an AI that learns to land by evolution. Keyboard or touch.","tags":["demo","physics","space","keyboard","touch"],"controls":["keyboard","touch"]}</script>
 <style>
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; overflow: hidden; background: #02040c; color: #e5ecff; font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: none; user-select: none; }
@@ -15,6 +15,9 @@
   button, select { padding: 8px 14px; border-radius: 99px; border: 1px solid #ffffff26; background: #14214a; color: #e5ecff; font: 700 12px system-ui; cursor: pointer; }
   button:hover { background: #1f3170; }
   .ov { position: fixed; inset: 0; display: none; place-items: center; text-align: center; background: #02040ccc; backdrop-filter: blur(4px); } .ov.on { display: grid; } .ov h2 { font-size: 38px; margin-bottom: 6px; } .ov p { color: #9db0d6; margin-bottom: 14px; } .stars { font-size: 32px; color: #fbbf24; letter-spacing: 6px; margin-bottom: 8px; }
+  .lab { position: fixed; left: 12px; bottom: 12px; width: 284px; padding: 10px 12px; border-radius: 14px; background: #0a1226e6; border: 1px solid #ffffff1a; font-size: 12px; color: #c7d4f5; }
+  .lab .lh { display: flex; justify-content: space-between; align-items: center; } .lab .lh button { padding: 2px 10px; } .lab canvas { width: 100%; height: 70px; border-radius: 8px; margin: 6px 0; } .lab .lr { display: flex; gap: 6px; margin-top: 6px; } .lab.min .lb { display: none; }
+  @media (pointer: coarse) { .lab { bottom: 104px; } }
   .pad { position: fixed; bottom: 18px; display: none; gap: 10px; } .pad.l { left: 14px; } .pad.r { right: 14px; }
   .pad button { width: 74px; height: 74px; border-radius: 22px; font-size: 24px; } @media (pointer: coarse) { .pad { display: flex; } }
 </style>
@@ -23,6 +26,7 @@
 <canvas id="c"></canvas>
 <div class="hud" id="hud"></div>
 <div class="top"><select id="world"><option value="moon">Moon</option><option value="mars">Mars</option><option value="storm">Storm world</option></select><button id="ai">AI pilot: off</button><button id="lvl">Level 1</button><button id="restart">Restart</button></div>
+<div class="lab" id="lab"><div class="lh"><b>Learning AI</b><button id="labtoggle">–</button></div><div class="lb"><canvas id="chart" width="260" height="70"></canvas><div id="labtxt"></div><div class="lr"><button id="train">Train</button><button id="forget">Forget</button></div></div></div>
 <div class="pad l"><button id="bl">⟲</button><button id="br">⟳</button></div><div class="pad r"><button id="bt">▲</button></div>
 <div class="ov" id="ov"><div><div class="stars" id="stars"></div><h2 id="t"></h2><p id="s"></p><button id="next">Next level</button></div></div>
 <script>
@@ -36,11 +40,16 @@
   let level = 1, ship, terr, pad, W0 = 1600, cam = 0, parts = [], state = 'fly', keys = {}, fuelMax = 100, rec = [], t = 0, seed = 1, stars = [];
   const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const store = { get(k) { try { return +localStorage.getItem(k) || 0; } catch { return 0; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
+  /** The same level every time for a number and world, so a trained brain can practise on it. */
+  function makeLevel(lv, wi) {
+    seed = lv * 977 + wi * 31; const terr = [], n = 160, padAt = 25 + Math.floor(rng() * 110), padW = Math.max(5, 12 - lv);
+    let y = 520; for (let i = 0; i <= n; i++) { y += (rng() - 0.5) * (14 + lv * 3); y = Math.max(380, Math.min(640, y)); terr.push(y); }
+    const flat = terr[padAt]; for (let i = padAt - 1; i <= padAt + padW; i++) terr[i] = flat;
+    return { terr, pad: { i: padAt, w: padW }, x: 120 + rng() * 300, vx: 0.6 + lv * 0.1, W0: n * 10 };
+  }
   function build() {
-    seed = level * 977 + $('world').selectedIndex * 31; terr = []; const n = 160, padAt = 25 + Math.floor(rng() * 110), padW = Math.max(5, 12 - level);
-    let y = 520; for (let i = 0; i <= n; i++) { y += (rng() - 0.5) * (14 + level * 3); y = Math.max(380, Math.min(640, y)); terr.push(y); }
-    const flat = terr[padAt]; pad = { i: padAt, w: padW }; for (let i = padAt - 1; i <= padAt + padW; i++) terr[i] = flat;
-    ship = { x: 120 + rng() * 300, y: 90, vx: 0.6 + level * 0.1, vy: 0, a: 0, fuel: fuelMax, thrust: false }; W0 = n * 10; parts = []; rec = []; state = 'fly'; t = 0;
+    const L = makeLevel(level, $('world').selectedIndex); terr = L.terr; pad = L.pad;
+    ship = { x: L.x, y: 90, vx: L.vx, vy: 0, a: 0, fuel: fuelMax, thrust: false }; W0 = L.W0; parts = []; rec = []; state = 'fly'; t = 0;
     stars = Array.from({ length: 90 }, () => ({ x: rng(), y: rng() * 0.7, s: rng() * 1.6 + 0.3 }));
     $('ov').classList.remove('on'); $('lvl').textContent = 'Level ' + level;
   }
@@ -50,7 +59,8 @@
     t += dt; const w = WORLDS[$('world').value];
     if (state === 'fly') {
       let rot = ((keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0)), burn = keys.ArrowUp || keys.w || keys[' '];
-      if (aiOn) { const c = pilot(w, t); rot = c.rot; burn = c.burn; }
+      if (aiMode === 1) { const c = pilot(w, t); rot = c.rot; burn = c.burn; }
+      else if (aiMode === 2) { const c = brainAct(brain.champ || brain.best, ship, terr, pad, w, W0); rot = c.rot; burn = c.burn; }
       ship.a += rot * 2.2 * dt;
       ship.thrust = burn && ship.fuel > 0;
       const wind = w.wind * Math.sin(t * 0.7 + level) * 0.3;
@@ -66,10 +76,70 @@
       }
     }
     for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += 0.06; p.life--; } parts = parts.filter(p => p.life > 0);
-    if (aiOn && state !== 'fly') { aiWait += dt; if (aiWait > 2.2) { aiWait = 0; $('next').click(); } }
+    if (aiMode && state !== 'fly') { aiWait += dt; if (aiWait > 2.2) { aiWait = 0; $('next').click(); } }
     cam += (Math.max(0, Math.min(W0 - W / sc(), ship.x - W / sc() / 2)) - cam) * 0.1;
   }
-  let aiOn = false, aiWait = 0;
+  let aiMode = 0, aiWait = 0;
+  // ---------- a brain that learns to land ----------
+  // A small neural network (8 inputs, 10 hidden, 2 outputs) is improved by evolution: every generation the best
+  // networks have children with small random changes, and all of them practise on the same random levels.
+  const NI = 8, NH = 10, NP = NI * NH + NH + NH * 2 + 2, WN = ['moon', 'mars', 'storm'];
+  const brain = { pop: [], best: null, champ: null, champRate: -1, gen: 0, rate: 0, history: [], fit: 0, training: false };
+  const gauss = () => { let u = 0; for (let i = 0; i < 6; i++) u += Math.random(); return (u - 3) * 1.4; };
+  const randomNet = () => Float32Array.from({ length: NP }, () => gauss() * 0.5);
+  function brainAct(net, s, terr, pad, w, W0) {
+    const padX = (pad.i + pad.w / 2) * 10, gy = (() => { const i = Math.max(0, Math.min(terr.length - 2, Math.floor(s.x / 10))), f = s.x / 10 - i; return terr[i] * (1 - f) + terr[i + 1] * f; })();
+    let ahead = gy; for (let k = 1; k <= 8; k++) { const x = Math.max(0, Math.min(W0 - 20, s.x + Math.sign(padX - s.x) * k * 14)), i = Math.floor(x / 10); ahead = Math.min(ahead, terr[i]); }
+    const inp = [(padX - s.x) / 250, (gy - s.y - 14) / 250, s.vx / 3, s.vy / 3, Math.sin(s.a) * 2, Math.cos(s.a), (gy - ahead) / 100, w.g / 4];
+    let o = NI * NH, out0 = o + NH * 0, out = [net[NI * NH + NH + NH * 2], net[NI * NH + NH + NH * 2 + 1]];
+    for (let h = 0; h < NH; h++) { let sum = net[NI * NH + h]; for (let i = 0; i < NI; i++) sum += inp[i] * net[h * NI + i]; const v = Math.tanh(sum); out[0] += v * net[NI * NH + NH + h * 2]; out[1] += v * net[NI * NH + NH + h * 2 + 1]; }
+    return { rot: Math.tanh(out[0] * 1.5), burn: out[1] > 0 };
+  }
+  /** Flies one level without drawing. Higher fitness means a better landing. */
+  function flight(net, lv, wi) {
+    const L = makeLevel(lv, wi), terr = L.terr, pad = L.pad, w = WORLDS[WN[wi]], s = { x: L.x, y: 90, vx: L.vx, vy: 0, a: 0, fuel: 100 }, dt = 1 / 60, F = 6 + w.g * 1.44 * 1.1, padX = (pad.i + pad.w / 2) * 10;
+    for (let n = 0; n < 2700; n++) {
+      const c = brainAct(net, s, terr, pad, w, L.W0), tm = n * dt;
+      s.a += c.rot * 2.2 * dt;
+      if (c.burn && s.fuel > 0) { s.vx += Math.sin(s.a) * F * dt; s.vy -= Math.cos(s.a) * F * dt; s.fuel -= 9 * dt; }
+      s.vy += w.g * dt * 2.4 * 0.6; s.vx += w.wind * Math.sin(tm * 0.7 + lv) * 0.3 * dt * 2; s.x += s.vx * dt * 20; s.y += s.vy * dt * 20;
+      if (s.x < 0 || s.x > L.W0) { s.vx *= -0.5; s.x = Math.max(0, Math.min(L.W0, s.x)); }
+      const i = Math.max(0, Math.min(terr.length - 2, Math.floor(s.x / 10))), f = s.x / 10 - i, gy = terr[i] * (1 - f) + terr[i + 1] * f;
+      if (gy - s.y - 14 <= 0) {
+        const onPad = s.x > pad.i * 10 + 6 && s.x < (pad.i + pad.w) * 10 - 6, ang = Math.abs(((s.a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI), spd = Math.hypot(s.vx, s.vy);
+        if (onPad && spd < 1.5 && ang < 0.25) return { fit: 1000 + s.fuel * 2 + (1.5 - spd) * 60, win: true };
+        return { fit: Math.max(0, 500 - Math.min(380, Math.abs(s.x - padX) * 0.9) - spd * 25 - ang * 50 + (onPad ? 60 : 0)), win: false };
+      }
+    }
+    return { fit: Math.max(0, 120 - Math.abs(s.x - padX) * 0.3), win: false };
+  }
+  const ALL = []; for (let wi = 0; wi < 3; wi++) for (let lv = 1; lv <= 10; lv++) ALL.push([lv, wi]);
+  function evalRate(net) { let w = 0; for (const [lv, wi] of ALL) if (flight(net, lv, wi).win) w++; return w / ALL.length; }
+  function trainGen() {
+    if (!brain.pop.length) brain.pop = Array.from({ length: 36 }, randomNet);
+    const maxLv = Math.min(10, 2 + Math.floor(brain.gen / 12)), tasks = Array.from({ length: 6 }, () => [1 + Math.floor(Math.random() * maxLv), Math.floor(Math.random() * 3)]);
+    const scored = brain.pop.map(net => { let sum = 0; for (const [lv, wi] of tasks) sum += flight(net, lv, wi).fit; return { net, fit: sum / tasks.length }; }).sort((a, b) => b.fit - a.fit);
+    brain.fit = scored[0].fit; brain.best = scored[0].net; brain.gen++;
+    const sigma = Math.max(0.05, 0.3 * Math.pow(0.985, brain.gen)), elite = scored.slice(0, 6).map(e => e.net), next = [...elite];
+    while (next.length < 36) { const p = elite[Math.floor(Math.random() * elite.length)], q = elite[Math.floor(Math.random() * elite.length)], child = new Float32Array(NP), mix = Math.random() < 0.3; for (let i = 0; i < NP; i++) child[i] = (mix && Math.random() < 0.5 ? q[i] : p[i]) + (Math.random() < 0.25 ? gauss() * sigma : 0); next.push(child); }
+    brain.pop = next;
+    if (brain.gen % 3 === 0) { brain.rate = evalRate(brain.best); if (brain.rate >= brain.champRate) { brain.champ = new Float32Array(brain.best); brain.champRate = brain.rate; } brain.history.push([brain.gen, brain.rate, brain.fit]); }
+    if (brain.gen % 10 === 0) saveBrain();
+  }
+  function saveBrain() { try { localStorage.setItem('lander-brain', JSON.stringify({ gen: brain.gen, rate: brain.rate, history: brain.history.slice(-300), best: Array.from(brain.best), champ: brain.champ && Array.from(brain.champ), champRate: brain.champRate, pop: brain.pop.map(p => Array.from(p)) })); } catch { } }
+  function loadBrain() { try { const d = JSON.parse(localStorage.getItem('lander-brain')); if (d && d.best && d.best.length === NP) { brain.gen = d.gen; brain.rate = d.rate; brain.history = d.history || []; brain.best = Float32Array.from(d.best); if (d.champ) { brain.champ = Float32Array.from(d.champ); brain.champRate = d.champRate; } brain.pop = (d.pop || []).map(p => Float32Array.from(p)); } } catch { } if (!brain.best) brain.best = randomNet(); }
+  loadBrain();
+  let trainTimer = 0;
+  function trainLoop() { if (!brain.training) return; const t0 = performance.now(); do { trainGen(); } while (performance.now() - t0 < 25); labDraw(); trainTimer = setTimeout(trainLoop, 0); }
+  function labDraw() {
+    const c = $('chart'), x = c.getContext('2d'), w = c.width, h = c.height; x.clearRect(0, 0, w, h); x.fillStyle = '#0006'; x.fillRect(0, 0, w, h);
+    const hs = brain.history; x.strokeStyle = '#4ade80'; x.lineWidth = 2; x.beginPath(); hs.forEach(([gen, r], i) => { const px = 4 + i / Math.max(1, hs.length - 1) * (w - 8), py = h - 4 - r * (h - 8); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke();
+    $('labtxt').innerHTML = `Generation <b>${brain.gen}</b> · best brain lands on <b>${Math.round(Math.max(0, brain.champRate) * 100)}%</b> of 30 levels<br>${brain.training ? 'Training … the best brain is ready to fly in "learned AI" mode.' : 'Press Train. Early brains crash; later ones land.'}`;
+  }
+  $('train').onclick = () => { brain.training = !brain.training; $('train').textContent = brain.training ? 'Stop training' : 'Train'; if (brain.training) { if (!aiMode) setMode(2); trainLoop(); } else { clearTimeout(trainTimer); saveBrain(); labDraw(); } };
+  $('forget').onclick = () => { brain.pop = []; brain.gen = 0; brain.rate = 0; brain.history = []; brain.best = randomNet(); brain.champ = null; brain.champRate = -1; try { localStorage.removeItem('lander-brain'); } catch { } labDraw(); };
+  $('labtoggle').onclick = () => $('lab').classList.toggle('min');
+
   /** Autopilot: aims for a safe sink speed over the pad, steering the tilt from the sideways speed it still needs. */
   function pilot(w, tm) {
     const padX = (pad.i + pad.w / 2) * 10, dx = padX - ship.x, gy = groundAt(ship.x), alt = Math.max(0, gy - ship.y - 14);
@@ -87,7 +157,9 @@
     const upright = Math.cos(ship.a - aWant) > 0.9;
     return { rot, burn: ship.vy > vyWant && upright };
   }
-  $('ai').onclick = () => { aiOn = !aiOn; $('ai').textContent = 'AI pilot: ' + (aiOn ? 'on' : 'off'); aiWait = 0; if (aiOn && state !== 'fly') build(); };
+  const AI_NAMES = ['off', 'autopilot', 'learned AI'];
+  const setMode = m => { aiMode = m; $('ai').textContent = 'AI pilot: ' + AI_NAMES[m]; aiWait = 0; if (m && state !== 'fly') build(); };
+  $('ai').onclick = () => setMode((aiMode + 1) % 3);
   addEventListener('keydown', e => { if (e.key === 'p') $('ai').click(); });
   const sc = () => Math.min(1.4, Math.max(0.6, H / 640));
   function finish(win, stars, spd, ang, onPad) {
@@ -118,8 +190,8 @@
     if (state !== 'fly' && rec.length > 2) { g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = '#0008'; g.fillRect(W - 232, H - 112, 220, 100); g.strokeStyle = '#38bdf8'; g.beginPath(); rec.forEach((r, i) => { const x = W - 226 + i / rec.length * 208, y = H - 62 + r.vy * 14; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); g.fillStyle = '#9db0d6'; g.font = '10px system-ui'; g.textAlign = 'left'; g.fillText('vertical speed', W - 226, H - 98); }
   }
   let last = performance.now(); function loop(tm) { const dt = Math.min(0.033, (tm - last) / 1000); last = tm; step(dt); draw(); requestAnimationFrame(loop); }
-  build(); requestAnimationFrame(loop);
-  window.__lander = { get ship() { return ship; }, get state() { return state; }, build, keys, step, setLevel: n => { level = n; build(); }, ai: v => { if (aiOn !== v) $('ai').click(); }, get level() { return level; } };
+  build(); labDraw(); requestAnimationFrame(loop);
+  window.__lander = { get ship() { return ship; }, get state() { return state; }, build, keys, step, setLevel: n => { level = n; build(); }, ai: v => setMode(v === true ? 1 : v === false ? 0 : v), brain, train: n => { for (let i = 0; i < n; i++) trainGen(); return { gen: brain.gen, win: brain.rate }; }, evalRate, get level() { return level; } };
 })();
 </script>
 </body>
