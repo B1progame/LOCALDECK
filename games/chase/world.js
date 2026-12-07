@@ -653,28 +653,46 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
   }
 
   // ---------- things that can be knocked over ----------
-  const loose = [], poles = [];
-  /** parts: [geometry, material]; the body sits at the middle of its height */
-  function movable(parts, items, { half, mass, collider, onWake, anchored } = {}) {
+  const loose = [], poles = [], groups = [];
+  /** parts: [geometry, material]; the body sits at the middle of its height. Only items near the camera are drawn (and cast shadows). */
+  function movable(parts, items, { half, mass, collider, onWake, anchored, reach = 150 } = {}) {
     const meshes = parts.map(([geometry, material]) => {
       const mesh = new THREE.InstancedMesh(geometry, material, items.length);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+      mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.count = 0;
       scene.add(mesh);
       return mesh;
     });
+    const group = { meshes, entries: [], reach, seen: new THREE.Vector3(1e9, 0, 1e9), paint: [] };
+    groups.push(group);
     items.forEach((item, i) => {
       const y = item.y + half + 0.02;
       // anchored things stand like a wall until something hits them hard enough to shear them off
       const body = physics.createRigidBody((anchored ? RAPIER.RigidBodyDesc.fixed() : RAPIER.RigidBodyDesc.dynamic()).setTranslation(item.x, y, item.z).setRotation({ x: 0, y: Math.sin(item.turn / 2), z: 0, w: Math.cos(item.turn / 2) }).setSleeping(true).setLinearDamping(0.15).setAngularDamping(0.5));
       physics.createCollider(collider().setMass(mass).setFriction(0.6), body);
-      const matrix = place(item.x, y, item.z, item.turn);
-      for (const mesh of meshes) mesh.setMatrixAt(i, matrix);
-      const entry = { body, meshes, i, home: { x: item.x, y, z: item.z, turn: item.turn }, onWake, woke: false, anchored };
+      const entry = { body, meshes, i, home: { x: item.x, y, z: item.z, turn: item.turn }, onWake, woke: false, anchored, slot: -1, group, matrix: place(item.x, y, item.z, item.turn), color: null };
+      group.entries.push(entry);
       loose.push(entry);
       if (anchored) poles.push(entry);
     });
-    return meshes;
+    return group;
+  }
+  /** Packs the entries that are close to the focus into the first instance slots of each mesh. */
+  function cullGroups(focus, force) {
+    for (const group of groups) {
+      if (!force && Math.hypot(focus.x - group.seen.x, focus.z - group.seen.z) < 12) continue;
+      group.seen.set(focus.x, 0, focus.z);
+      const r2 = group.reach * group.reach;
+      let n = 0;
+      for (const entry of group.entries) {
+        const dx = (entry.live ? entry.live.x : entry.home.x) - focus.x, dz = (entry.live ? entry.live.z : entry.home.z) - focus.z;
+        if (dx * dx + dz * dz > r2) { entry.slot = -1; continue; }
+        entry.slot = n++;
+        for (const mesh of group.meshes) mesh.setMatrixAt(entry.slot, entry.matrix);
+        for (const k of group.paint) if (entry.color) group.meshes[k].setColorAt(entry.slot, entry.color);
+      }
+      for (const mesh of group.meshes) { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+    }
   }
   const painted = (color, extra = {}) => standard({ color, roughness: 0.45, metalness: 0.5, ...extra });
   // street lamps: pole, arm, head
@@ -710,9 +728,10 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
   {
     const parts = parkedParts();
     const colors = [0xb7352c, 0x1f3f73, 0xd9d9d9, 0x17181b, 0x6b7076, 0x2f5d45, 0xc89a2e, 0x7a8fa6].map(c => new THREE.Color(c));
-    const meshes = movable(parts.map(p => [p.geometry, p.material]), L.parked.map(p => ({ ...p, y: p.y })), { half: 0.66, mass: 1250, collider: () => RAPIER.ColliderDesc.roundCuboid(0.8, 0.52, 2.05, 0.1).setTranslation(0, -0.04, 0) });
-    for (const mesh of meshes) mesh.layers.set(1);
-    parts.forEach((part, k) => { if (part.paint) L.parked.forEach((car, i) => meshes[k].setColorAt(i, colors[car.color])); });
+    const group = movable(parts.map(p => [p.geometry, p.material]), L.parked.map(p => ({ ...p, y: p.y })), { half: 0.66, mass: 1250, reach: 170, collider: () => RAPIER.ColliderDesc.roundCuboid(0.8, 0.52, 2.05, 0.1).setTranslation(0, -0.04, 0) });
+    for (const mesh of group.meshes) mesh.layers.set(1);
+    parts.forEach((part, k) => { if (part.paint) { group.paint.push(k); group.meshes[k].setColorAt(0, colors[0]); } });
+    L.parked.forEach((car, i) => { group.entries[i].color = colors[car.color]; });
   }
 
   function syncLoose() {
@@ -721,27 +740,26 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
       if (item.body.isSleeping() || item.body.isFixed()) continue;
       const p = item.body.translation(), q = item.body.rotation();
       M.compose(V.set(p.x, p.y, p.z), Q.set(q.x, q.y, q.z, q.w), S);
-      for (const mesh of item.meshes) { mesh.setMatrixAt(item.i, M); touched.add(mesh); }
+      item.matrix.copy(M); item.live = { x: p.x, z: p.z };
+      if (item.slot >= 0) for (const mesh of item.meshes) { mesh.setMatrixAt(item.slot, M); touched.add(mesh); }
       if (!item.woke && Math.hypot(p.x - item.home.x, p.z - item.home.z) > 0.25) { item.woke = true; item.onWake?.(item.i); }
     }
     for (const mesh of touched) mesh.instanceMatrix.needsUpdate = true;
   }
   /** Everything back where it was. */
   function restore() {
-    const touched = new Set();
     for (const item of loose) {
       const h = item.home;
       item.body.setTranslation({ x: h.x, y: h.y, z: h.z }, false);
       item.body.setRotation({ x: 0, y: Math.sin(h.turn / 2), z: 0, w: Math.cos(h.turn / 2) }, false);
       item.body.setLinvel({ x: 0, y: 0, z: 0 }, false); item.body.setAngvel({ x: 0, y: 0, z: 0 }, false);
       if (item.anchored) item.body.setBodyType(RAPIER.RigidBodyType.Fixed, false); else item.body.sleep();
-      const matrix = place(h.x, h.y, h.z, h.turn);
-      for (const mesh of item.meshes) { mesh.setMatrixAt(item.i, matrix); touched.add(mesh); }
+      item.matrix = place(h.x, h.y, h.z, h.turn); item.live = null;
       item.woke = false;
     }
     L.lamps.forEach((lamp, i) => pools.setMatrixAt(i, place(lamp.x + Math.sin(lamp.turn + Math.PI / 2) * 1.6, lamp.y + 0.16, lamp.z + Math.cos(lamp.turn + Math.PI / 2) * 1.6)));
     pools.instanceMatrix.needsUpdate = true;
-    for (const mesh of touched) mesh.instanceMatrix.needsUpdate = true;
+    cullGroups(lastFocus, true);
   }
 
   // ---------- on the beach ----------
@@ -821,7 +839,8 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
 
   batch.finish();
 
-  let time = 0;
+  let time = 0, lastFocus = { x: 0, z: 0 };
+  cullGroups(lastFocus, true);
   return {
     ambient, sun, sunDir, water, pools,
     streets: [road2, road4, plain, walk, lot].map(m => { m.userData.dry = m.roughness; return m; }),
@@ -836,6 +855,8 @@ export function createWorld({ scene, renderer, RAPIER, physics, phone }) {
     restore,
     update(dt, focus) {
       time += dt;
+      lastFocus = focus;
+      cullGroups(focus, false);
       syncLoose();
       if (water.material.uniforms) water.material.uniforms.time.value += dt * 0.55;
       else water.userData.wave.offset.set(time * 0.004, time * 0.0025);

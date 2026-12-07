@@ -47,28 +47,68 @@ SPOTS.forEach((s, i) => { const o = document.createElement('option'); o.value = 
 function iterFor() { if (userIter) return userIter; return Math.min(1800, Math.floor(100 + 60 * Math.log2(3 / view.scale + 1) * 3)); }
 const DEFAULT = { mandel: { cx: -0.6, cy: 0 }, multi: { cx: 0, cy: 0 }, ship: { cx: -0.4, cy: -0.5 }, tricorn: { cx: -.2, cy: 0 }, phoenix: { cx: 0, cy: 0 }, julia: { cx: 0, cy: 0 }, newton: { cx: 0, cy: 0 } };
 function reset() { view = { ...DEFAULT[type], scale: 3 }; if (type === 'ship') view.scale = 3.4; }
-function compute(re, im, maxIter, idx) {
-  let zr = 0, zi = 0, cr = re, ci = im, i = 0, dr = 1, di = 0;
-  if (type === 'newton') { zr = re; zi = im; for (; i < maxIter; i++) { const fr = zr * zr * zr - 3 * zr * zi * zi - 1, fi = 3 * zr * zr * zi - zi * zi * zi, gr = 3 * (zr * zr - zi * zi), gi = 6 * zr * zi, gd = gr * gr + gi * gi || 1e-9, qr = (fr * gr + fi * gi) / gd, qi = (fi * gr - fr * gi) / gd; zr -= qr; zi -= qi; if (qr * qr + qi * qi < 1e-14) break; } const root = Math.atan2(zi, zr), r = root > 1 ? 1 : root < -1 ? 2 : 0; shade[idx] = 1 - Math.min(.85, i / 30); field[idx] = r * 10000 + i; return; }
-  if (type === 'julia') { zr = re; zi = im; cr = jc[0]; ci = jc[1]; }
-  if (type === 'phoenix') { zr = re; zi = im; cr = .56667; ci = 0; }
-  let zr2 = zr * zr, zi2 = zi * zi;
-  if (type === 'mandel' || type === 'julia') { while (zr2 + zi2 <= 1e4 && i < maxIter) { const ndr = 2 * (zr * dr - zi * di) + 1, ndi = 2 * (zr * di + zi * dr); dr = ndr; di = ndi; zi = 2 * zr * zi + ci; zr = zr2 - zi2 + cr; zr2 = zr * zr; zi2 = zi * zi; i++; } }
-  else if (type === 'multi') { const p = power; while (zr2 + zi2 <= 1e4 && i < maxIter) { const r = Math.pow(zr2 + zi2, p / 2), a = Math.atan2(zi, zr) * p; zr = r * Math.cos(a) + re; zi = r * Math.sin(a) + im; zr2 = zr * zr; zi2 = zi * zi; i++; } }
-  else if (type === 'ship') { while (zr2 + zi2 <= 1e4 && i < maxIter) { zi = Math.abs(2 * zr * zi) + ci; zr = zr2 - zi2 + cr; zr2 = zr * zr; zi2 = zi * zi; i++; } }
-  else if (type === 'tricorn') { while (zr2 + zi2 <= 1e4 && i < maxIter) { zi = -2 * zr * zi + ci; zr = zr2 - zi2 + cr; zr2 = zr * zr; zi2 = zi * zi; i++; } }
-  else if (type === 'phoenix') { let xr = 0, xi = 0; while (zr2 + zi2 <= 1e4 && i < maxIter) { const nr = zr2 - zi2 + cr + (-.5) * xr, ni = 2 * zr * zi + (-.5) * xi; xr = zr; xi = zi; zr = nr; zi = ni; zr2 = zr * zr; zi2 = zi * zi; i++; } }
-  if (i >= maxIter || !(zr2 + zi2 < 1e300)) { field[idx] = -1; shade[idx] = 0; return; }
-  { const sm = i + 1 - Math.log2(Math.max(1e-9, Math.log(zr2 + zi2) / 2)); field[idx] = Number.isFinite(sm) ? sm : -1; }
-  if (light && (type === 'mandel' || type === 'julia')) { const dd = dr * dr + di * di || 1, ux = (zr * dr + zi * di) / dd, uy = (zi * dr - zr * di) / dd, l = Math.hypot(ux, uy) || 1, h = (ux / l * .7071 + uy / l * .7071); shade[idx] = Math.max(.15, .55 + .45 * h); } else shade[idx] = 1;
+function computeRows(p, rows) {
+  const w = p.w, h = p.h, ys = p.scale, xs = ys * w / h, maxIter = p.maxIter, type = p.type, power = p.power, light = p.light, jc = p.jc;
+  const field = new Float32Array(rows.length * w), shade = new Float32Array(rows.length * w);
+  for (let ri = 0; ri < rows.length; ri++) {
+    const row = rows[ri], im = p.cy + (row / h - .5) * ys;
+    for (let x = 0; x < w; x++) {
+      const re = p.cx + (x / w - .5) * xs, idx = ri * w + x;
+      let zr = 0, zi = 0, cr = re, ci = im, i = 0, dr = 1, di = 0;
+      if (type === 'newton') {
+        zr = re; zi = im;
+        for (; i < maxIter; i++) { const fr = zr * zr * zr - 3 * zr * zi * zi - 1, fi = 3 * zr * zr * zi - zi * zi * zi, gr = 3 * (zr * zr - zi * zi), gi = 6 * zr * zi, gd = gr * gr + gi * gi || 1e-9, qr = (fr * gr + fi * gi) / gd, qi = (fi * gr - fr * gi) / gd; zr -= qr; zi -= qi; if (qr * qr + qi * qi < 1e-14) break; }
+        const root = Math.atan2(zi, zr), r = root > 1 ? 1 : root < -1 ? 2 : 0; shade[idx] = 1 - Math.min(.85, i / 30); field[idx] = r * 10000 + i; continue;
+      }
+      if (type === 'julia') { zr = re; zi = im; cr = jc[0]; ci = jc[1]; } else if (type === 'phoenix') { zr = re; zi = im; cr = .56667; ci = 0; }
+      if (type === 'mandel') { const q = (re - .25) * (re - .25) + im * im; if (q * (q + (re - .25)) <= .25 * im * im || (re + 1) * (re + 1) + im * im <= .0625) { field[idx] = -1; continue; } }
+      let zr2 = zr * zr, zi2 = zi * zi, sr = 0, si = 0, lim = 8;
+      if (type === 'mandel' || type === 'julia') { while (zr2 + zi2 <= 1e4 && i < maxIter) { const ndr = 2 * (zr * dr - zi * di) + 1, ndi = 2 * (zr * di + zi * dr); dr = ndr; di = ndi; zi = 2 * zr * zi + ci; zr = zr2 - zi2 + cr; zr2 = zr * zr; zi2 = zi * zi; i++; if (Math.abs(zr - sr) < 1e-13 && Math.abs(zi - si) < 1e-13) { i = maxIter; break; } if (i === lim) { sr = zr; si = zi; lim *= 2; } } }
+      else if (type === 'multi') { while (zr2 + zi2 <= 1e4 && i < maxIter) { const r = Math.pow(zr2 + zi2, power / 2), a = Math.atan2(zi, zr) * power; zr = r * Math.cos(a) + re; zi = r * Math.sin(a) + im; zr2 = zr * zr; zi2 = zi * zi; i++; } }
+      else if (type === 'ship') { while (zr2 + zi2 <= 1e4 && i < maxIter) { zi = Math.abs(2 * zr * zi) + ci; zr = zr2 - zi2 + cr; zr2 = zr * zr; zi2 = zi * zi; i++; } }
+      else if (type === 'tricorn') { while (zr2 + zi2 <= 1e4 && i < maxIter) { zi = -2 * zr * zi + ci; zr = zr2 - zi2 + cr; zr2 = zr * zr; zi2 = zi * zi; i++; } }
+      else { let xr = 0, xi = 0; while (zr2 + zi2 <= 1e4 && i < maxIter) { const nr = zr2 - zi2 + cr - .5 * xr, ni = 2 * zr * zi - .5 * xi; xr = zr; xi = zi; zr = nr; zi = ni; zr2 = zr * zr; zi2 = zi * zi; i++; } }
+      if (i >= maxIter || !(zr2 + zi2 < 1e300)) { field[idx] = -1; continue; }
+      const sm = i + 1 - Math.log2(Math.max(1e-9, Math.log(zr2 + zi2) / 2)); field[idx] = Number.isFinite(sm) ? sm : -1;
+      if (light && (type === 'mandel' || type === 'julia')) { const dd = dr * dr + di * di || 1, ux = (zr * dr + zi * di) / dd, uy = (zi * dr - zr * di) / dd, l = Math.hypot(ux, uy) || 1; shade[idx] = Math.max(.15, .55 + .45 * (ux / l * .7071 + uy / l * .7071)); } else shade[idx] = 1;
+    }
+  }
+  return { field, shade };
 }
-function allocate(w, h) { if (w !== fw || h !== fh) { fw = w; fh = h; field = new Float32Array(w * h); shade = new Float32Array(w * h); } }
-function paint() { if (!field) return; const img = g.createImageData(fw, fh), d = img.data, P = PALS[pal][1], newt = type === 'newton'; for (let i = 0; i < fw * fh; i++) { const f = field[i], o = i * 4; if (newt) { const r = Math.max(0, Math.min(2, Math.floor(f / 10000))), base = [[255, 70, 90], [70, 220, 130], [90, 140, 255]][r], k = shade[i]; d[o] = base[0] * k; d[o + 1] = base[1] * k; d[o + 2] = base[2] * k; } else if (f < 0) { d[o] = d[o + 1] = d[o + 2] = 6; } else { const c = P((f * .03 + shift) % 1), s = shade[i]; d[o] = c[0] * s; d[o + 1] = c[1] * s; d[o + 2] = c[2] * s; } d[o + 3] = 255; } g.putImageData(img, 0, 0); }
+const WORKER_SRC = `${computeRows.toString()}\nonmessage = e => { const t = e.data, r = computeRows(t.p, t.rows); postMessage({ job: t.job, rows: t.rows, field: r.field, shade: r.shade }, [r.field.buffer, r.shade.buffer]); };`;
+const NW = Math.max(2, Math.min(8, (navigator.hardwareConcurrency || 4)));
+let pool = null, queue = [], busy = 0;
+function makePool() {
+  pool = [];
+  let url = null; try { url = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' })); } catch (e) { url = null; }
+  for (let i = 0; i < NW; i++) {
+    let wk = null; if (url) { try { wk = new Worker(url); } catch (e) { wk = null; } }
+    const slot = { wk, busy: false };
+    if (!wk) { slot.fake = true; slot.send = t => setTimeout(() => { const r = computeRows(t.p, t.rows); onResult(slot, { job: t.job, rows: t.rows, field: r.field, shade: r.shade }); }, 0); }
+    else { wk.onmessage = e => onResult(slot, e.data); wk.onerror = () => { slot.busy = false; pump(); }; slot.send = t => wk.postMessage(t); }
+    pool.push(slot);
+  }
+}
+function onResult(slot, r) { slot.busy = false; if (r.job === job) { for (let k = 0; k < r.rows.length; k++) { const y = r.rows[k]; field.set(r.field.subarray(k * fw, (k + 1) * fw), y * fw); shade.set(r.shade.subarray(k * fw, (k + 1) * fw), y * fw); have[y] = 1; } rowsDone += r.rows.length; paintSoon(); } pump(); }
+function pump() { if (!pool) return; for (const slot of pool) { if (slot.busy || !queue.length) continue; slot.busy = true; slot.send(queue.shift()); } if (!queue.length && !pool.some(s => s.busy) && rowsDone >= fh) { drawOverlay(); } }
+let have = new Uint8Array(0), rowsDone = 0, painting = false;
+function allocate(w, h) { if (w !== fw || h !== fh || !field) { fw = w; fh = h; field = new Float32Array(w * h); shade = new Float32Array(w * h); } have = new Uint8Array(h); rowsDone = 0; }
+let imgData = null, lut = null, lutKey = '';
+function buildLut() { const key = pal + ':' + shift.toFixed(3); if (key === lutKey) return; lutKey = key; lut = new Uint8Array(2048 * 3); const P = PALS[pal][1]; for (let i = 0; i < 2048; i++) { const c = P((i / 2048 + shift) % 1); lut[i * 3] = c[0]; lut[i * 3 + 1] = c[1]; lut[i * 3 + 2] = c[2]; } }
+function paintSoon() { if (painting) return; painting = true; requestAnimationFrame(() => { painting = false; paint(); }); }
+function paint() {
+  if (!field) return; if (!imgData || imgData.width !== fw || imgData.height !== fh) imgData = g.createImageData(fw, fh); buildLut(); const d = imgData.data, newt = type === 'newton', NB = [[255, 70, 90], [70, 220, 130], [90, 140, 255]];
+  let srcRow = 0;
+  for (let y = 0; y < fh; y++) { if (have[y]) srcRow = y; else if (!have[srcRow]) { let k = y; while (k < fh && !have[k]) k++; if (k < fh) srcRow = k; } const base = srcRow * fw, o0 = y * fw * 4;
+    for (let x = 0; x < fw; x++) { const f = field[base + x], o = o0 + x * 4, sh = shade[base + x]; if (newt) { const r = NB[Math.max(0, Math.min(2, Math.floor(f / 10000)))]; d[o] = r[0] * sh; d[o + 1] = r[1] * sh; d[o + 2] = r[2] * sh; } else if (f < 0 || !have[srcRow] && f === 0) { d[o] = d[o + 1] = d[o + 2] = 6; } else { const li = (((f * .03) % 1 + 1) % 1 * 2047 | 0) * 3; d[o] = lut[li] * sh; d[o + 1] = lut[li + 1] * sh; d[o + 2] = lut[li + 2] * sh; } d[o + 3] = 255; } }
+  g.putImageData(imgData, 0, 0);
+}
 function render() {
-  const q = Math.max(.25, quality * interactiveQ), w = Math.max(40, Math.floor(innerWidth * q)), h = Math.max(40, Math.floor(innerHeight * q)); cv.width = w; cv.height = h; allocate(w, h); const id = ++job, maxIter = iterFor(), ys = view.scale, xs = ys * w / h; let row = 0;
-  $('info').textContent = `${type === 'julia' ? `c = ${jc[0].toFixed(3)} ${jc[1] < 0 ? '-' : '+'} ${Math.abs(jc[1]).toFixed(3)}i  |  ` : ''}Zoom ${(3 / view.scale).toExponential(2)}x  |  ${maxIter} iterations  |  centre ${view.cx.toPrecision(10)}, ${view.cy.toPrecision(10)}`;
-  $('itv').textContent = userIter || 'auto'; document.body.classList.toggle('needmini', type === 'julia');
-  (function chunk() { if (id !== job) return; const t0 = performance.now(); while (row < h && performance.now() - t0 < 14) { for (let x = 0; x < w; x++) { compute(view.cx + (x / w - .5) * xs, view.cy + (row / h - .5) * ys, maxIter, row * w + x); } row++; if (row % 8 === 0) paint(); } paint(); if (row < h) requestAnimationFrame(chunk); else drawOverlay(); })();
+  const q = Math.max(.25, quality * interactiveQ), w = Math.max(40, Math.floor(innerWidth * q)), h = Math.max(40, Math.floor(innerHeight * q)); cv.width = w; cv.height = h; allocate(w, h); const id = ++job, maxIter = iterFor();
+  $('info').textContent = `${type === 'julia' ? `c = ${jc[0].toFixed(3)} ${jc[1] < 0 ? '-' : '+'} ${Math.abs(jc[1]).toFixed(3)}i  |  ` : ''}Zoom ${(3 / view.scale).toExponential(2)}x  |  ${maxIter} iterations  |  ${NW} threads  |  centre ${view.cx.toPrecision(10)}, ${view.cy.toPrecision(10)}`;
+  $('itv').textContent = userIter || 'auto'; document.body.classList.toggle('needmini', type === 'julia'); if (!pool) makePool();
+  const p = { type, w, h, cx: view.cx, cy: view.cy, scale: view.scale, maxIter, jc: [...jc], power, light }; const order = []; for (const m of [[0, 4], [2, 4], [1, 2]]) for (let y = m[0]; y < h; y += m[1]) order.push(y);
+  queue = []; for (let i = 0; i < order.length; i += 6) queue.push({ job: id, p, rows: order.slice(i, i + 6) }); pump();
 }
 function request() { if (dirty) return; dirty = true; requestAnimationFrame(() => { dirty = false; render(); }); }
 const worldAt = (px, py) => [view.cx + (px / innerWidth - .5) * view.scale * innerWidth / innerHeight, view.cy + (py / innerHeight - .5) * view.scale];
@@ -104,7 +144,7 @@ $('go').onchange = e => { const s = SPOTS[+e.target.value]; e.target.value = '';
 let lastT = performance.now(); (function anim(now) { const dt = (now - lastT) / 1000; lastT = now; if (cycling) { shift = (shift + dt * .12) % 1; paint(); } requestAnimationFrame(anim); })(lastT);
 addEventListener('resize', request); addEventListener('keydown', e => { if (e.key === '+' || e.key === '=') zoomAt(innerWidth / 2, innerHeight / 2, .7); if (e.key === '-') zoomAt(innerWidth / 2, innerHeight / 2, 1.4); });
 request();
-window.__fractal = { get view() { return view; }, setType(t) { type = t; $('type').value = t; reset(); request(); }, get type() { return type; }, get field() { return field; } };
+window.__fractal = { get view() { return view; }, setType(t) { type = t; $('type').value = t; reset(); request(); }, get type() { return type; }, get field() { return field; }, get done() { return fh > 0 && rowsDone >= fh; }, get workers() { return pool ? pool.filter(x => !x.fake).length : 0; }, jump(cx, cy, sc) { view = { cx, cy, scale: sc }; request(); } };
 })();
 </script>
 </body>

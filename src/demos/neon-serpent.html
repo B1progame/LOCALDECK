@@ -27,10 +27,15 @@
   .chips button:disabled { opacity: .35; cursor: not-allowed; }
   .lab { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; opacity: .55; margin: 8px 0 4px; }
   #ach { font-size: 12px; opacity: .8; } #toast { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: #22d3eeee; color: #04141a; padding: 6px 16px; border-radius: 99px; font-weight: 700; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #tabs { width: 100%; max-width: 680px; display: flex; gap: 6px; padding: 0 14px 6px; } #tabs button { height: 34px; padding: 0 16px; border-radius: 10px; background: #ffffff14; border: 1px solid #ffffff26; color: #fff; font: 700 13px system-ui; cursor: pointer; } #tabs button[aria-pressed="true"] { background: #8b5cf6aa; border-color: #c4b5fd; }
+  #ai { display: none; flex: 1; min-height: 0; width: 100%; max-width: 760px; padding: 0 12px 12px; gap: 12px; grid-template-columns: minmax(0, 1fr) 250px; align-items: start; overflow: auto; } body.ai #ai { display: grid; } body.ai #wrap, body.ai #pw, body.ai header .stat { display: none; }
+  #ai canvas { width: 100%; height: auto; aspect-ratio: 1; max-height: 70vh; } #aside { display: grid; gap: 8px; font-size: 12.5px; } #aside .box { background: #ffffff10; border: 1px solid #ffffff1f; border-radius: 12px; padding: 8px 10px; } #aside b { color: #fff; font-variant-numeric: tabular-nums; } #aside .row { display: flex; justify-content: space-between; gap: 6px; } #aside label { display: grid; gap: 2px; color: #c9bff5; } #aside input[type=range] { width: 100%; accent-color: #a78bfa; } #aside button { height: 34px; border-radius: 9px; background: #ffffff14; border: 1px solid #ffffff2a; color: #fff; font: 600 12px system-ui; cursor: pointer; } #aside button[aria-pressed="true"] { background: #22c55e88; } #chart { width: 100%; height: 110px !important; aspect-ratio: auto !important; border-radius: 8px; }
+  @media (max-width: 640px) { #ai { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header><h1>NEON SERPENT</h1><span class="stat">Score<b id="score">0</b></span><span class="stat">Best<b id="best">0</b></span><span class="stat">Combo<b id="combo">x1</b></span><button class="ib" id="pauseB" type="button" aria-label="Pause">II</button><button class="ib" id="muteB" type="button" aria-label="Sound">&#9835;</button></header>
+<div id="tabs"><button type="button" id="tPlay" aria-pressed="true">Play</button><button type="button" id="tAi" aria-pressed="false">AI Lab (learns)</button></div>
 <div id="pw"></div>
 <div id="wrap"><canvas id="c" width="600" height="600" aria-label="Snake playing field"></canvas><div id="toast"></div>
 <div class="over" id="over"><div><h2 id="title">Neon Serpent</h2><p id="sub">Arrow keys, WASD or swipe. Eat orbs, chain them for combos, grab power-ups. P pauses, M mutes.</p>
@@ -38,6 +43,13 @@
 <div class="lab">Speed</div><div class="chips" id="speeds"><button type="button" data-s="0">Calm</button><button type="button" data-s="1" aria-pressed="true">Normal</button><button type="button" data-s="2">Fast</button></div>
 <div class="lab">Skin (unlock by best score)</div><div class="chips" id="skins"></div>
 <button class="go" id="start" type="button">Play</button><p id="ach" style="margin-top:12px"></p></div></div></div>
+<div id="ai"><div><canvas id="ac" width="480" height="480" aria-label="The AI snake"></canvas></div>
+<div id="aside"><div class="box"><div class="row"><span>Episode</span><b id="aEp">0</b></div><div class="row"><span>Score now</span><b id="aSc">0</b></div><div class="row"><span>Best</span><b id="aBest">0</b></div><div class="row"><span>Average (last 50)</span><b id="aAvg">0</b></div><div class="row"><span>Exploration</span><b id="aEps">100%</b></div><div class="row"><span>States learned</span><b id="aSt">0</b></div></div>
+<canvas id="chart" width="250" height="110" aria-label="Average score over time"></canvas>
+<label>Speed <b id="aSpv">normal</b><input id="aSp" type="range" min="0" max="5" step="1" value="2"></label>
+<div style="display:flex;gap:6px"><button id="aRun" type="button" aria-pressed="true" style="flex:1">Training</button><button id="aGreedy" type="button" aria-pressed="false" style="flex:1">Show best</button></div>
+<div style="display:flex;gap:6px"><button id="aReset" type="button" style="flex:1">Forget all</button><button id="aSave" type="button" style="flex:1">Save brain</button></div>
+<p style="opacity:.7">Q-learning: the snake sees only 11 yes/no facts (danger ahead, left, right, its heading, where the food is). It gets +10 for food, -10 for dying and a nudge for moving closer. At first it dies at once. After a few hundred games it chases food and avoids walls and itself.</p></div></div>
 <script>
 (() => {
 'use strict';
@@ -146,6 +158,50 @@ function loop(now) {
 }
 function fit() { const s = Math.min(innerWidth - 20, innerHeight - 120); cv.style.width = cv.style.height = Math.max(200, s) + 'px'; } fit(); addEventListener('resize', fit);
 buildMenu(); requestAnimationFrame(loop);
+/* ===== AI Lab: tabular Q-learning ===== */
+(() => {
+  const AN = 16, ac = $('ac'), ag = ac.getContext('2d'), ch = $('chart'), cg = ch.getContext('2d'), cs = ac.width / AN;
+  const DIRS4 = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // up right down left
+  let Q = new Map(), ep = 0, eps = 1, scores = [], avgs = [], best = 0, run = true, greedy = false, speed = 2, sn, hd, food, steps, since, sc, prevD, flashT = 0, total = 0;
+  try { const sv = JSON.parse(localStorage.getItem('serpent-brain') || 'null'); if (sv) { Q = new Map(sv.q); ep = sv.ep; best = sv.best; scores = sv.scores || []; avgs = sv.avgs || []; eps = Math.max(.02, 1 - ep / 400); } } catch (e) { /* no brain saved */ }
+  const R = n => Math.floor(Math.random() * n);
+  function reset() { sn = [{ x: 8, y: 8 }, { x: 7, y: 8 }, { x: 6, y: 8 }]; hd = 1; steps = 0; since = 0; sc = 0; place(); prevD = dist(); }
+  function place() { for (;;) { const f = { x: R(AN), y: R(AN) }; if (!sn.some(s => s.x === f.x && s.y === f.y)) { food = f; return; } } }
+  const dist = () => Math.abs(sn[0].x - food.x) + Math.abs(sn[0].y - food.y);
+  const hit = (x, y) => x < 0 || y < 0 || x >= AN || y >= AN || sn.some((s, i) => i < sn.length - 1 && s.x === x && s.y === y);
+  function state() { const h = sn[0], ahead = DIRS4[hd], left = DIRS4[(hd + 3) % 4], right = DIRS4[(hd + 1) % 4]; const d = (v) => hit(h.x + v[0], h.y + v[1]); const dx = food.x - h.x, dy = food.y - h.y; let k = 0; const bits = [d(ahead), d(right), d(left), hd === 0, hd === 1, hd === 2, hd === 3, dy < 0, dx > 0, dy > 0, dx < 0]; bits.forEach((b, i) => { if (b) k |= 1 << i; }); return k; }
+  const qrow = k => { let r = Q.get(k); if (!r) { r = [0, 0, 0]; Q.set(k, r); } return r; };
+  function act(k) { const r = qrow(k); if (!greedy && Math.random() < eps) return R(3); let b = 0; for (let i = 1; i < 3; i++) if (r[i] > r[b] || (r[i] === r[b] && Math.random() < .5)) b = i; return b; }
+  function stepAI() {
+    const k = state(), a = act(k); hd = (hd + (a === 0 ? 0 : a === 1 ? 1 : 3)) % 4; const h = sn[0], nx = h.x + DIRS4[hd][0], ny = h.y + DIRS4[hd][1]; steps++; since++; let rew = 0, done = false;
+    if (hit(nx, ny) || since > 120 + sn.length * 40) { rew = -10; done = true; }
+    else { sn.unshift({ x: nx, y: ny }); if (nx === food.x && ny === food.y) { rew = 10; sc++; since = 0; place(); } else sn.pop(); const d = dist(); if (!done && rew === 0) rew = d < prevD ? .3 : -.3; prevD = d; }
+    if (!greedy) { const r = qrow(k), nk = done ? null : state(), mx = nk === null ? 0 : Math.max(...qrow(nk)); r[a] += .12 * (rew + .9 * mx - r[a]); }
+    if (done) endEpisode();
+  }
+  function endEpisode() { ep++; total += sc; scores.push(sc); if (sc > best) best = sc; const last = scores.slice(-50), avg = last.reduce((a, b) => a + b, 0) / last.length; avgs.push(avg); if (avgs.length > 600) { avgs.shift(); } if (!greedy) eps = Math.max(.02, 1 - ep / 400); flashT = .3; ui(); reset(); }
+  function ui() { $('aEp').textContent = ep; $('aSc').textContent = sc; $('aBest').textContent = best; $('aAvg').textContent = (avgs[avgs.length - 1] || 0).toFixed(1); $('aEps').textContent = Math.round((greedy ? 0 : eps) * 100) + '%'; $('aSt').textContent = Q.size; }
+  function drawChart() { cg.clearRect(0, 0, ch.width, ch.height); cg.fillStyle = '#0a0618'; cg.fillRect(0, 0, ch.width, ch.height); if (avgs.length < 2) { cg.fillStyle = '#a78bfa'; cg.font = '11px system-ui'; cg.fillText('Average score appears here', 40, 58); return; } const mx = Math.max(4, ...avgs); cg.strokeStyle = '#22d3ee'; cg.lineWidth = 2; cg.beginPath(); avgs.forEach((v, i) => { const x = i / (avgs.length - 1) * (ch.width - 8) + 4, y = ch.height - 6 - v / mx * (ch.height - 14); i ? cg.lineTo(x, y) : cg.moveTo(x, y); }); cg.stroke(); cg.fillStyle = '#c4b5fd'; cg.font = '10px system-ui'; cg.fillText('max ' + mx.toFixed(0), 4, 10); }
+  function drawAI() {
+    ag.fillStyle = flashT > 0 ? '#2a0f1f' : '#0a0618'; ag.fillRect(0, 0, ac.width, ac.height); flashT = Math.max(0, flashT - .03); ag.strokeStyle = '#ffffff0d'; for (let i = 1; i < AN; i++) { ag.beginPath(); ag.moveTo(i * cs, 0); ag.lineTo(i * cs, ac.height); ag.moveTo(0, i * cs); ag.lineTo(ac.width, i * cs); ag.stroke(); }
+    ag.strokeStyle = '#ef4444'; ag.lineWidth = 3; ag.strokeRect(1, 1, ac.width - 2, ac.height - 2); ag.lineWidth = 1; if (!sn) return;
+    ag.shadowBlur = 12; ag.shadowColor = '#22d3ee'; ag.fillStyle = '#22d3ee'; ag.beginPath(); ag.arc((food.x + .5) * cs, (food.y + .5) * cs, cs * .3, 0, 7); ag.fill();
+    sn.forEach((p, i) => { const k = i / sn.length; ag.shadowColor = `hsl(${140 - k * 60},90%,55%)`; ag.fillStyle = `hsl(${140 - k * 60},85%,${60 - k * 20}%)`; ag.beginPath(); ag.roundRect(p.x * cs + 2, p.y * cs + 2, cs - 4, cs - 4, i ? 5 : 8); ag.fill(); }); ag.shadowBlur = 0;
+    if (greedy) { const r = qrow(state()); ag.fillStyle = '#fff'; ag.font = '12px system-ui'; ag.fillText('Q: straight ' + r[0].toFixed(1) + '  right ' + r[1].toFixed(1) + '  left ' + r[2].toFixed(1), 8, ac.height - 8); }
+  }
+  const SP = [{ n: 'slow', per: .1, steps: 1 }, { n: 'watch', per: .05, steps: 1 }, { n: 'normal', per: .02, steps: 1 }, { n: 'fast', per: 0, steps: 3 }, { n: 'turbo', per: 0, steps: 60 }, { n: 'ludicrous', per: 0, steps: 800 }];
+  let acc = 0, lastT = performance.now(), active = false, lastChart = 0;
+  function frame(now) { const dt = (now - lastT) / 1000; lastT = now; if (active && run) { const sp = SP[speed]; if (sp.per) { acc += dt; while (acc >= sp.per) { acc -= sp.per; stepAI(); } } else { const t0 = performance.now(); for (let i = 0; i < sp.steps && performance.now() - t0 < 12; i++) stepAI(); } if (speed >= 4) ui(); else if (steps % 10 === 0) ui(); $('aSc').textContent = sc; } if (active) { drawAI(); if (Math.floor(now / 250) !== lastChart) { lastChart = Math.floor(now / 250); drawChart(); } } requestAnimationFrame(frame); }
+  $('aSp').oninput = e => { speed = +e.target.value; $('aSpv').textContent = SP[speed].n; }; $('aSpv').textContent = SP[speed].n;
+  $('aRun').onclick = e => { run = !run; e.target.setAttribute('aria-pressed', run); e.target.textContent = run ? 'Training' : 'Paused'; };
+  $('aGreedy').onclick = e => { greedy = !greedy; e.target.setAttribute('aria-pressed', greedy); if (greedy) { speed = 1; $('aSp').value = 1; $('aSpv').textContent = SP[1].n; } reset(); ui(); };
+  $('aReset').onclick = () => { Q = new Map(); ep = 0; eps = 1; scores = []; avgs = []; best = 0; total = 0; try { localStorage.removeItem('serpent-brain'); } catch (e) { /* none */ } reset(); ui(); };
+  $('aSave').onclick = () => { try { localStorage.setItem('serpent-brain', JSON.stringify({ q: [...Q], ep, best, scores: scores.slice(-200), avgs })); $('aSave').textContent = 'Saved'; setTimeout(() => { $('aSave').textContent = 'Save brain'; }, 1200); } catch (e) { $('aSave').textContent = 'No storage'; } };
+  function tab(ai) { active = ai; document.body.classList.toggle('ai', ai); $('tPlay').setAttribute('aria-pressed', !ai); $('tAi').setAttribute('aria-pressed', ai); if (ai && !sn) reset(); if (ai && !over && !paused) togglePause(); ui(); }
+  $('tPlay').onclick = () => tab(false); $('tAi').onclick = () => tab(true);
+  reset(); ui(); requestAnimationFrame(frame);
+  window.__serpentAI = { tab, step: stepAI, get ep() { return ep; }, get best() { return best; }, get avg() { return avgs[avgs.length - 1] || 0; }, get states() { return Q.size; }, setSpeed(v) { speed = v; } };
+})();
 window.__serpent = { step, get snake() { return snake; }, get over() { return over; }, get food() { return food; }, get mode() { return mode; }, setMode(m) { mode = m; }, start, get rival() { return rival; }, get powers() { return powers; }, givePower(k) { powers[k] = POWERS[k].t; } };
 })();
 </script>
