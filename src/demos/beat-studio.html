@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Beat Studio</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Beat Studio","type":"app","genre":"Music","description":"A drum machine and synth in one grid: tap in beats and melodies, change tempo and sound, start from a ready groove. Your loop is saved.","tags":["demo","music","creative","synth"],"controls":["mouse","touch","keyboard"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  body { min-height: 100vh; min-height: 100dvh; display: grid; align-content: center; gap: 14px; padding: 16px; background: radial-gradient(110% 90% at 20% 0%, #3b1d4f, #12101c 55%, #0a0a10); color: #f6f1ff; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
+  header, .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+  h1 { font-size: clamp(22px, 4vw, 32px); font-weight: 900; letter-spacing: -.02em; background: linear-gradient(90deg, #fbbf24, #f472b6, #a78bfa); -webkit-background-clip: text; background-clip: text; color: transparent; margin-right: 12px; }
+  button, select { min-height: 40px; padding: 0 16px; border: 1px solid #ffffff24; border-radius: 12px; background: #ffffff10; color: inherit; font: 650 13px system-ui; cursor: pointer; }
+  option { background: #1c1730; }
+  button:hover { background: #ffffff1f; }
+  .play { min-width: 110px; border: 0; background: linear-gradient(90deg, #f472b6, #a78bfa); color: #17081f; font-weight: 850; }
+  label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #cfc3e6; } input[type=range] { width: 100px; accent-color: #f472b6; }
+  output { font-variant-numeric: tabular-nums; min-width: 30px; }
+  .grid { display: grid; gap: 4px; width: min(100%, 940px); margin: 0 auto; }
+  .row { display: grid; grid-template-columns: 74px repeat(16, minmax(0, 1fr)); gap: 4px; }
+  .row b { display: flex; align-items: center; font-size: 12px; color: var(--c); cursor: pointer; overflow: hidden; white-space: nowrap; }
+  .row.muted { opacity: .35; }
+  .cell { min-height: 0; height: clamp(20px, 4.4vh, 34px); padding: 0; border: 0; border-radius: 6px; background: #ffffff0d; transition: transform .08s; }
+  .cell:nth-child(4n+2) { box-shadow: inset 2px 0 0 #ffffff1f; }
+  .cell.on { background: var(--c); box-shadow: 0 0 14px -2px var(--c); }
+  .cell.now { outline: 2px solid #fff8; } .cell.on.now { transform: scale(1.12); }
+  .gap { height: 8px; }
+  canvas { width: min(100%, 940px); height: 74px; margin: 0 auto; display: block; }
+  @media (max-width: 640px) { body { padding: 8px; } .row { grid-template-columns: 38px repeat(16, minmax(0, 1fr)); gap: 2px; } .row b { font-size: 10px; } .cell { border-radius: 3px; height: 24px; } .grid { gap: 2px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Beat Studio</h1>
+  <button class="play" id="play"></button>
+  <label><span>Tempo</span><input id="tempo" type="range" min="60" max="180" value="104"><output id="bpm"></output></label>
+  <label><span id="swingName"></span><input id="swing" type="range" min="0" max="0.6" step="0.05" value="0.1"></label>
+</header>
+<div class="grid" id="grid"></div>
+<canvas id="scope" width="940" height="74"></canvas>
+<div class="controls">
+  <select id="preset" aria-label="Groove"></select>
+  <label><span id="soundName"></span><select id="wave"><option value="triangle">Soft</option><option value="sawtooth">Synth</option><option value="square">8-Bit</option><option value="sine">Pure</option></select></label>
+  <button id="dice"></button>
+  <button id="clear"></button>
+</div>
+<script>
+const de = (navigator.language || '').toLowerCase().startsWith('de');
+const t = (a, b) => (de ? a : b);
+const $ = id => document.getElementById(id);
+const NOTES = [81, 79, 76, 74, 72, 69, 67];   // A minor pentatonic, high to low
+const NAMES = { 81: 'A5', 79: 'G5', 76: 'E5', 74: 'D5', 72: 'C5', 69: 'A4', 67: 'G4' };
+const ROWS = [
+  ...NOTES.map((n, i) => ({ id: `n${n}`, name: NAMES[n], color: `hsl(${250 + i * 16} 90% 72%)`, note: n })),
+  { id: 'bass2', name: 'Bass E', color: '#22d3ee', bass: 40 }, { id: 'bass1', name: 'Bass A', color: '#2dd4bf', bass: 33 },
+  { id: 'clap', name: 'Clap', color: '#f472b6' }, { id: 'hat', name: 'Hi-Hat', color: '#fde047' }, { id: 'snare', name: 'Snare', color: '#fb923c' }, { id: 'kick', name: 'Kick', color: '#f87171' },
+];
+const P = text => Array.from({ length: 16 }, (_, i) => text[i] === 'x');
+const PRESETS = {
+  'Lo-Fi': { tempo: 84, swing: .35, kick: 'x......x..x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.xx', bass1: 'x.........x.....', bass2: '......x.......x.', n76: 'x.....x.........', n74: '..........x.....', n72: '...x............', n69: '............x...' },
+  House: { tempo: 122, swing: .05, kick: 'x...x...x...x...', clap: '....x.......x...', hat: '..x...x...x...x.', bass1: 'x..x..x...x..x..', bass2: '..............x.', n81: '......x.........', n76: '...x.......x....', n72: '.........x......' },
+  Trap: { tempo: 140, swing: 0, kick: 'x......x..x.....', snare: '........x.......', hat: 'x.x.x.xxx.x.xxxx', bass1: 'x......x..x.....', n79: '....x...........', n74: '............x...', n72: 'x.........x.....' },
+  Chiptune: { tempo: 150, swing: 0, kick: 'x.......x.......', snare: '....x.......x...', hat: 'xxxxxxxxxxxxxxxx', bass1: 'x.x.x.x.........', bass2: '........x.x.x.x.', n81: '......x.......x.', n76: '....x.......x...', n72: '..x.......x.....', n69: 'x.......x.......' },
+};
+let pattern = {}, muted = new Set(), playing = false, step = 0, next = 0, ac = null, out, analyser, echo, noise, queue = [];
+function use(preset) {
+  pattern = Object.fromEntries(ROWS.map(r => [r.id, P(preset[r.id] ?? '')]));
+  $('tempo').value = preset.tempo; $('swing').value = preset.swing; $('bpm').textContent = preset.tempo;
+  paint();
+}
+function save() { try { localStorage.setItem('beat', JSON.stringify({ pattern, tempo: $('tempo').value, swing: $('swing').value, wave: $('wave').value })); } catch {} }
+
+$('grid').innerHTML = ROWS.map((r, i) => `${i === 7 || i === 9 ? '<div class="gap"></div>' : ''}<div class="row" data-r="${r.id}" style="--c:${r.color}"><b title="${t('Stumm schalten', 'Mute')}">${r.name}</b>${'<button class="cell"></button>'.repeat(16)}</div>`).join('');
+const rows = [...document.querySelectorAll('.row')];
+for (const row of rows) [...row.querySelectorAll('.cell')].forEach((cell, i) => cell.setAttribute('aria-label', `${row.dataset.r} ${i + 1}`));
+function paint() { for (const row of rows) [...row.querySelectorAll('.cell')].forEach((cell, i) => cell.classList.toggle('on', pattern[row.dataset.r][i])); }
+
+// drawing with a held pointer sets or clears many cells at once
+let brush = null;
+const toggle = (cell, value) => {
+  const row = cell.parentElement, i = [...row.querySelectorAll('.cell')].indexOf(cell), id = row.dataset.r;
+  brush = value ?? !pattern[id][i];
+  pattern[id][i] = brush; cell.classList.toggle('on', brush); save();
+};
+$('grid').addEventListener('pointerdown', e => {
+  if (e.target.classList.contains('cell')) { e.target.releasePointerCapture?.(e.pointerId); toggle(e.target); if (brush && !playing) { audio(); sound(ROWS.find(r => r.id === e.target.parentElement.dataset.r), ac.currentTime); } }
+  if (e.target.tagName === 'B') { const row = e.target.parentElement, id = row.dataset.r; muted.has(id) ? muted.delete(id) : muted.add(id); row.classList.toggle('muted', muted.has(id)); }
+});
+$('grid').addEventListener('pointerover', e => { if (e.buttons && brush !== null && e.target.classList.contains('cell')) toggle(e.target, brush); });
+// keyboard: Enter or space on a cell
+$('grid').addEventListener('click', e => { if (e.detail === 0 && e.target.classList.contains('cell')) toggle(e.target); });
+addEventListener('pointerup', () => { brush = null; });
+
+function audio() {
+  if (!ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    out = ac.createGain(); out.gain.value = .8;
+    const glue = ac.createDynamicsCompressor(); analyser = ac.createAnalyser(); analyser.fftSize = 256;
+    out.connect(glue); glue.connect(analyser); analyser.connect(ac.destination);
+    echo = ac.createDelay(1); echo.delayTime.value = .33;
+    const back = ac.createGain(); back.gain.value = .3; echo.connect(back); back.connect(echo); echo.connect(out);
+    noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  ac.resume();
+}
+function osc(type, from, to, at, length, gain, cut, send) {
+  const o = ac.createOscillator(), v = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(from, at); if (to !== from) o.frequency.exponentialRampToValueAtTime(to, at + length * .6);
+  v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(gain, at + .006); v.gain.exponentialRampToValueAtTime(.001, at + length);
+  let node = o;
+  if (cut) { const f = ac.createBiquadFilter(); f.frequency.setValueAtTime(cut, at); f.frequency.exponentialRampToValueAtTime(Math.max(120, cut * .2), at + length); node.connect(f); node = f; }
+  node.connect(v); v.connect(out);
+  if (send) { const s = ac.createGain(); s.gain.value = send; v.connect(s); s.connect(echo); }
+  o.start(at); o.stop(at + length + .02);
+}
+function hiss(at, type, freq, length, gain) {
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
+  s.buffer = noise; f.type = type; f.frequency.value = freq;
+  v.gain.setValueAtTime(gain, at); v.gain.exponentialRampToValueAtTime(.001, at + length);
+  s.connect(f); f.connect(v); v.connect(out); s.start(at, Math.random() * .4, length);
+}
+const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+function sound(row, at) {
+  if (row.note) { const wave = $('wave').value; osc(wave, hz(row.note), hz(row.note), at, .38, wave === 'square' || wave === 'sawtooth' ? .07 : .16, wave === 'sine' ? 0 : 4000, .35); }
+  else if (row.bass) osc('sawtooth', hz(row.bass), hz(row.bass), at, .32, .22, 900);
+  else if (row.id === 'kick') { osc('sine', 150, 42, at, .34, .8); hiss(at, 'lowpass', 900, .03, .15); }
+  else if (row.id === 'snare') { hiss(at, 'bandpass', 1900, .18, .45); osc('triangle', 210, 140, at, .12, .25); }
+  else if (row.id === 'hat') hiss(at, 'highpass', 8500, .05, .2);
+  else if (row.id === 'clap') for (const d of [0, .012, .026]) hiss(at + d, 'bandpass', 1300, d === .026 ? .16 : .04, .38);
+}
+
+function schedule() {
+  if (!playing) return;
+  const sixteenth = 60 / +$('tempo').value / 4;
+  while (next < ac.currentTime + .12) {
+    const at = next + (step % 2 ? sixteenth * +$('swing').value : 0);
+    for (const row of ROWS) if (pattern[row.id][step] && !muted.has(row.id)) sound(row, at);
+    queue.push({ step, at });
+    next += sixteenth; step = (step + 1) % 16;
+  }
+}
+setInterval(schedule, 25);
+function setPlaying(on) {
+  playing = on;
+  if (on) { audio(); step = 0; next = ac.currentTime + .06; queue = []; schedule(); }
+  else for (const cell of document.querySelectorAll('.cell.now')) cell.classList.remove('now');
+  $('play').textContent = on ? t('Stopp', 'Stop') : t('Abspielen', 'Play');
+}
+$('play').onclick = () => setPlaying(!playing);
+addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.classList.contains('cell') && e.target.tagName !== 'BUTTON') { e.preventDefault(); setPlaying(!playing); } });
+$('tempo').oninput = () => { $('bpm').textContent = $('tempo').value; save(); };
+$('swing').oninput = save; $('wave').onchange = save;
+$('swingName').textContent = 'Swing';
+$('soundName').textContent = t('Klang', 'Sound');
+$('dice').textContent = t('Zufällig', 'Surprise me');
+$('clear').textContent = t('Leeren', 'Clear');
+$('preset').innerHTML = `<option value="">${t('Groove laden …', 'Load a groove …')}</option>${Object.keys(PRESETS).map(n => `<option>${n}</option>`).join('')}`;
+$('preset').onchange = () => { if (PRESETS[$('preset').value]) { use(PRESETS[$('preset').value]); save(); } };
+$('clear').onclick = () => { for (const r of ROWS) pattern[r.id] = P(''); paint(); save(); };
+$('dice').onclick = () => {
+  for (const r of ROWS) pattern[r.id] = Array.from({ length: 16 }, (_, i) =>
+    r.id === 'kick' ? i % 8 === 0 || Math.random() < .12 : r.id === 'snare' ? i % 8 === 4 : r.id === 'hat' ? i % 2 === 0 || Math.random() < .2
+      : r.id === 'clap' ? false : r.bass ? i % 2 === 0 && Math.random() < .2 : Math.random() < .055);
+  paint(); save();
+};
+
+const scope = $('scope').getContext('2d'), levels = new Uint8Array(128);
+let shown = -1;
+function frame() {
+  if (playing) {
+    while (queue.length && queue[0].at <= ac.currentTime) shown = queue.shift().step;
+    for (const row of rows) [...row.querySelectorAll('.cell')].forEach((cell, i) => cell.classList.toggle('now', i === shown));
+  }
+  scope.clearRect(0, 0, 940, 74);
+  analyser?.getByteFrequencyData(levels);
+  for (let i = 0; i < 64; i++) {
+    const h = Math.max(3, (levels[i] / 255) ** 1.6 * 70);
+    scope.fillStyle = `hsl(${40 + i * 4} 90% 65%)`;
+    scope.beginPath(); scope.roundRect(i * 14.7 + 2, 74 - h, 10, h, 4); scope.fill();
+  }
+  requestAnimationFrame(frame);
+}
+
+use(PRESETS['Lo-Fi']);
+try {
+  const stored = JSON.parse(localStorage.getItem('beat'));
+  if (stored) { pattern = { ...pattern, ...stored.pattern }; $('tempo').value = stored.tempo; $('swing').value = stored.swing; $('wave').value = stored.wave; $('bpm').textContent = stored.tempo; paint(); }
+} catch {}
+setPlaying(false);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

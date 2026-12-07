@@ -41,22 +41,25 @@ Your library lives **in your browser**. Nothing is uploaded unless you create an
 
 ## 🕹️ Try the demos
 
-Turn on **Settings → Library → Demo projects** (or tap *Try the demo projects* on an empty Home screen). Ten real, offline examples are added, and turning the switch off removes only them:
+Turn on **Settings → Library → Demo projects** (or tap *Try the demo projects* on an empty Home screen). Thirteen real, offline examples are added, and turning the switch off removes only them:
 
 | Demo | Type | What it shows |
 |---|---|---|
-| **Summit Line** | 3D game | Low-poly mountain bike descent with free steering, jumps and tricks. Keyboard, touch, tilt or gamepad |
-| **Night Pursuit** | 3D game | Police chase through a rainy city at night, with drifting, nitro, roadblocks and a helicopter |
-| **Neon Drift** | Game | Synthwave lane dodger with sound, close calls and a best score |
-| **Ableitungen verstehen** | Lernzettel | Rules, a live tangent explorer and self-checking exercises |
-| **Photosynthese Quiz** | Quiz | Eight questions with instant feedback and explanations |
-| **Pendulum Lab** | Simulation | Damped and double pendulum with glowing trails and planets. Drag the bob |
-| **Pixel Palette** | Tool | Color harmonies, lock and copy, export as CSS variables |
-| **Die Französische Revolution** | Presentation | Eight slides with keyboard and swipe navigation |
-| **Pomodoro Focus** | App | 25/5 timer under northern lights, ambient sounds and a saved task list |
-| **Sorting Visualized** | Simulation | Six algorithms with sound, alone or as a race, as bars or a colour wheel |
+| **Summit Line** | 3D game | Low-poly downhill on seven trails: sprung wheels with real rigid-body physics, tricks, medals and a ghost of your best run |
+| **Night Pursuit** | 3D game | A handmade island with a sea, crash damage and flat tyres, hold-ups, wanted stars, police AI and a helicopter |
+| **Neon Drift** | Game | Synthwave lane dodger with its own music, boost, close calls and a best score |
+| **Sand Studio** | Game | Falling sand with water, fire, oil, lava, plants, acid and gunpowder |
+| **Beat Studio** | App | 16-step drum and synth sequencer with presets and a saved loop |
+| **Pendulum Lab** | Simulation | Chaos, a butterfly twin and an AI that swings one or two links upright and holds them |
+| **Gravity Lab** | Simulation | N-body gravity: fling planets, double stars, the figure eight and passing galaxies |
+| **Sorting Visualized** | Simulation | Nine algorithms with sound, alone or as a race, with four starting patterns |
+| **Ableitungen verstehen** | Lernzettel | Rules, a live tangent explorer, exercises and endless practice |
+| **Photosynthese Quiz** | Quiz | Eight questions and an experiment with light, CO₂ and temperature |
+| **Die Französische Revolution** | Presentation | Nine slides with a quiz, keyboard and swipe navigation |
+| **Pixel Palette** | Tool | Color harmonies, colors from a photo, color blindness preview, export as CSS |
+| **Pomodoro Focus** | App | 25/5 timer under northern lights, ambient sounds, daily goal and a saved task list |
 
-The demos live in [`src/demos`](src/demos). Each is a single HTML file with an embedded manifest, and they are good templates for your own projects. The two 3D games are built from [`games`](games) with `npm run games` ([three.js](https://threejs.org), models written for [Forma](https://github.com/wrong-nebula/forma)).
+The demos live in [`src/demos`](src/demos). Each is a single HTML file with an embedded manifest, and they are good templates for your own projects. The two 3D games are built from [`games`](games) with `npm run games` ([three.js](https://threejs.org), [Rapier](https://rapier.rs) physics, models written for [Forma](https://github.com/wrong-nebula/forma)).
 
 ## ✦ From AI chat to library in three steps
 

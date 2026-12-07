@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sorting Algorithms Visualized</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Sorting Algorithms Visualized","type":"simulation","subject":"Informatik","topic":"Algorithmen","description":"Hear and see six sorting algorithms, one at a time or all in a race. Rainbow bars or a colour wheel.","tags":["demo","algorithms","informatik"],"controls":["mouse","touch"]}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Sorting Algorithms Visualized","type":"simulation","subject":"Informatik","topic":"Algorithmen","description":"Hear and see nine sorting algorithms, one at a time or all in a race. Four starting patterns, rainbow bars or a colour wheel.","tags":["demo","algorithms","informatik"],"controls":["mouse","touch"]}</script>
 <style>
   * { box-sizing: border-box; margin: 0; }
   body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: radial-gradient(circle at 50% 120%, #2b1b57, #07060f 70%); color: #ede9fe; font: 15px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
@@ -17,8 +17,8 @@
   button[aria-pressed="true"] { background: #8b5cf655; border-color: #a78bfa; }
   label { display: flex; gap: 8px; align-items: center; font-size: 13px; color: #c4b5fd; } input[type=range] { accent-color: #a78bfa; width: 90px; }
   main { flex: 1; min-height: 0; display: grid; gap: 10px; padding: 0 12px 12px; }
-  main.race { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); }
-  @media (max-width: 700px) { main.race { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(3, 1fr); } }
+  main.race { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); }
+  @media (max-width: 700px) { main.race { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(5, 1fr); gap: 6px; } figcaption { font-size: 10px; left: 8px; } figcaption b { font-size: 12px; width: 100%; } main.race figcaption span:nth-of-type(n+2) { display: none; } }
   figure { position: relative; min-height: 0; border: 1px solid #ffffff14; border-radius: 16px; background: #0006; overflow: hidden; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   figcaption { position: absolute; left: 12px; top: 8px; right: 12px; display: flex; flex-wrap: wrap; gap: 2px 12px; font: 700 12px ui-monospace, Consolas, monospace; text-shadow: 0 1px 4px #000; z-index: 1; }
@@ -31,6 +31,7 @@
 <header>
   <h1>Sorting Visualized</h1>
   <select id="algo" aria-label="Algorithm"></select>
+  <select id="pattern" aria-label="Starting order"><option value="random">Random</option><option value="nearly">Nearly sorted</option><option value="reversed">Reversed</option><option value="few">Few values</option></select>
   <label>Size <input id="size" type="range" min="16" max="220" value="90"></label>
   <label>Speed <input id="speed" type="range" min="1" max="100" value="45"></label>
   <button id="view" aria-pressed="false">Wheel</button>
@@ -50,7 +51,12 @@ const ALGOS = {
   'Shell sort': function* (a) { for (let gap = a.length >> 1; gap > 0; gap >>= 1) for (let i = gap; i < a.length; i++) for (let j = i; j >= gap; j -= gap) { yield ['c', j, j - gap]; if (a[j - gap] <= a[j]) break; [a[j], a[j - gap]] = [a[j - gap], a[j]]; yield ['w', j, j - gap]; } },
   'Insertion sort': function* (a) { for (let i = 1; i < a.length; i++) for (let j = i; j > 0; j--) { yield ['c', j, j - 1]; if (a[j - 1] <= a[j]) break; [a[j], a[j - 1]] = [a[j - 1], a[j]]; yield ['w', j, j - 1]; } },
   'Bubble sort': function* (a) { for (let i = 0; i < a.length; i++) { let moved = false; for (let j = 0; j < a.length - i - 1; j++) { yield ['c', j, j + 1]; if (a[j] > a[j + 1]) { [a[j], a[j + 1]] = [a[j + 1], a[j]]; moved = true; yield ['w', j, j + 1]; } } if (!moved) return; } },
+  'Selection sort': function* (a) { for (let i = 0; i < a.length - 1; i++) { let min = i; for (let j = i + 1; j < a.length; j++) { yield ['c', j, min]; if (a[j] < a[min]) min = j; } if (min !== i) { [a[i], a[min]] = [a[min], a[i]]; yield ['w', i, min]; } } },
+  'Cocktail shaker': function* (a) { let lo = 0, hi = a.length - 1, moved = true; while (moved && lo < hi) { moved = false; for (let j = lo; j < hi; j++) { yield ['c', j, j + 1]; if (a[j] > a[j + 1]) { [a[j], a[j + 1]] = [a[j + 1], a[j]]; moved = true; yield ['w', j, j + 1]; } } hi--; for (let j = hi; j > lo; j--) { yield ['c', j, j - 1]; if (a[j - 1] > a[j]) { [a[j], a[j - 1]] = [a[j - 1], a[j]]; moved = true; yield ['w', j, j - 1]; } } lo++; } },
+  // sorts by the digits of each bar's rank, so it never compares two bars
+  'Radix sort': function* (a) { const ranks = [...a].sort((x, y) => x - y), key = v => ranks.indexOf(v); for (let place = 1; place < a.length; place *= 4) { const buckets = [[], [], [], []]; for (const v of a) buckets[Math.floor(key(v) / place) % 4].push(v); let k = 0; for (const bucket of buckets) for (const v of bucket) { a[k] = v; yield ['w', k]; k++; } } },
 };
+const COST = { 'Quick sort': 'n log n', 'Merge sort': 'n log n', 'Heap sort': 'n log n', 'Shell sort': '~n^1.3', 'Insertion sort': 'n²', 'Bubble sort': 'n²', 'Selection sort': 'n²', 'Cocktail shaker': 'n²', 'Radix sort': 'n · digits' };
 $('algo').innerHTML = Object.keys(ALGOS).map(n => `<option>${n}</option>`).join('');
 let boards = [], running = false, race = false, wheel = false, sound = true, place = 0, ac, lastBlip = 0, carry = 0;
 function blip(value) {
@@ -63,10 +69,13 @@ function blip(value) {
 function setup() {
   running = false; $('run').textContent = 'Sort';
   const n = +$('size').value, values = Array.from({ length: n }, (_, i) => (i + 1) / n);
-  for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [values[i], values[j]] = [values[j], values[i]]; }
+  const swap = (i, j) => [values[i], values[j]] = [values[j], values[i]], pick = k => Math.floor(Math.random() * k), pattern = $('pattern').value;
+  if (pattern === 'nearly') for (let k = 0; k < Math.ceil(n / 12); k++) { const i = pick(n - 3); swap(i, i + 1 + pick(3)); }
+  else if (pattern === 'reversed') values.reverse();
+  else { if (pattern === 'few') values.forEach((v, i) => values[i] = Math.ceil(v * 5) / 5); for (let i = n - 1; i > 0; i--) swap(i, pick(i + 1)); }
   const names = race ? Object.keys(ALGOS) : [$('algo').value];
   $('stage').className = race ? 'race' : ''; $('algo').disabled = race;
-  $('stage').innerHTML = names.map(n => `<figure><figcaption><b>${n}</b><span>compare <i class="c">0</i></span><span>write <i class="w">0</i></span></figcaption><canvas></canvas></figure>`).join('');
+  $('stage').innerHTML = names.map(n => `<figure><figcaption><b>${n}</b><span>${COST[n]}</span><span>compare <i class="c">0</i></span><span>write <i class="w">0</i></span></figcaption><canvas></canvas></figure>`).join('');
   boards = [...$('stage').children].map((el, i) => ({ el, canvas: el.querySelector('canvas'), a: [...values], run: null, c: 0, w: 0, marks: [], done: false, sweep: -1, name: names[i] }));
   place = 0; boards.forEach(draw);
 }
@@ -113,7 +122,7 @@ const toggle = (id, set) => $(id).onclick = () => { const on = $(id).getAttribut
 toggle('view', on => { wheel = on; boards.forEach(draw); });
 toggle('sound', on => sound = on);
 toggle('race', on => { race = on; setup(); });
-$('shuffle').onclick = setup; $('size').oninput = setup; $('algo').onchange = setup;
+$('shuffle').onclick = setup; $('size').oninput = setup; $('algo').onchange = $('pattern').onchange = setup;
 addEventListener('resize', () => boards.forEach(draw));
 setup(); tick();
 </script>

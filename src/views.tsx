@@ -94,7 +94,7 @@ export function HomePage({ items, collections, add, tryDemos }: { items: Library
       <button className="start-item" onClick={add}><span className="start-icon violet"><Upload size={18}/></span><span><b>{t('Bring in a project')}</b><small>{t('HTML, ZIP, PDF or a whole folder')}</small></span><ArrowRight size={16}/></button>
       <button className="start-item" onClick={() => go('learning')}><span className="start-icon mint"><BookOpen size={18}/></span><span><b>{t('Make a learning space')}</b><small>{t('Keep study material together by subject')}</small></span><ArrowRight size={16}/></button>
       <button className="start-item" onClick={() => go('studio')}><span className="start-icon peach"><Sparkles size={18}/></span><span><b>{t('Prepare with AI studio')}</b><small>{t('Turn HTML or a PDF into a ready project')}</small></span><ArrowRight size={16}/></button>
-      {tryDemos && <button className="start-item" onClick={tryDemos}><span className="start-icon blue"><Gamepad2 size={18}/></span><span><b>{t('Try the demo projects')}</b><small>{t('10 working examples. Remove them any time in Settings.')}</small></span><ArrowRight size={16}/></button>}
+      {tryDemos && <button className="start-item" onClick={tryDemos}><span className="start-icon blue"><Gamepad2 size={18}/></span><span><b>{t('Try the demo projects')}</b><small>{t('13 working examples. Remove them any time in Settings.')}</small></span><ArrowRight size={16}/></button>}
     </div></section>}
 
     <Shelf title={t('Continue where you left off')} detail={t('Recently opened on this device')} items={recent.slice(1)} limit={4} seeAll={{ onClick: () => go('recent') }} />

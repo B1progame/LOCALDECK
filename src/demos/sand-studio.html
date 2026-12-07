@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Sand Studio</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Sand Studio","type":"game","genre":"Sandbox","description":"Pour sand, water, oil and lava, grow plants and set things on fire. Every grain follows its own rules.","tags":["demo","sandbox","physics","creative"],"controls":["mouse","touch","keyboard"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: #0c0b10; color: #f2efe9; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body { display: flex; flex-direction: column; height: 100dvh; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; }
+  h1 { font-size: 18px; font-weight: 850; margin-right: auto; }
+  main { flex: 1; min-height: 0; position: relative; margin: 0 12px; border-radius: 16px; overflow: hidden; background: #131117; box-shadow: inset 0 0 0 1px #ffffff17; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; cursor: crosshair; }
+  nav { display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px max(12px, env(safe-area-inset-bottom)); touch-action: pan-x; }
+  button { flex: none; display: flex; align-items: center; gap: 7px; padding: 8px 13px; border: 1px solid #ffffff1f; border-radius: 12px; background: #ffffff0c; color: inherit; font: 650 13px system-ui; cursor: pointer; }
+  button:hover { background: #ffffff1a; } button[aria-pressed="true"] { border-color: #fff; background: #ffffff24; }
+  button i { width: 13px; height: 13px; border-radius: 4px; background: var(--c); }
+  label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #b8b2a8; } input[type=range] { width: 90px; accent-color: #f2c14e; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sand Studio</h1>
+  <label><span id="sizeName"></span><input id="size" type="range" min="1" max="12" value="4"></label>
+  <button id="pause" aria-pressed="false"></button>
+  <button id="scene"></button>
+  <button id="clear"></button>
+</header>
+<main><canvas id="c"></canvas></main>
+<nav id="materials"></nav>
+<script>
+const de = (navigator.language || '').toLowerCase().startsWith('de');
+const t = (a, b) => (de ? a : b);
+const $ = id => document.getElementById(id), c = $('c'), g = c.getContext('2d');
+const [EMPTY, SAND, WATER, STONE, WOOD, FIRE, OIL, LAVA, PLANT, STEAM, ACID, POWDER, SMOKE] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const LIST = [
+  [SAND, t('Sand', 'Sand'), '#e3bd6a'], [WATER, t('Wasser', 'Water'), '#3b8ee0'], [STONE, t('Stein', 'Stone'), '#807c86'], [WOOD, t('Holz', 'Wood'), '#8a5a34'],
+  [FIRE, t('Feuer', 'Fire'), '#ff7a1f'], [OIL, t('Öl', 'Oil'), '#6b4a2f'], [LAVA, 'Lava', '#ff4d12'], [PLANT, t('Pflanze', 'Plant'), '#4cae4f'],
+  [ACID, t('Säure', 'Acid'), '#a4f03c'], [POWDER, t('Schießpulver', 'Gunpowder'), '#4a4a55'], [EMPTY, t('Radierer', 'Eraser'), '#22202a'],
+];
+const BASE = [[19, 17, 23], [227, 189, 106], [59, 142, 224], [128, 124, 134], [138, 90, 52], [255, 130, 30], [107, 74, 47], [255, 77, 18], [76, 174, 79], [200, 214, 228], [164, 240, 60], [74, 74, 85], [90, 86, 94]];
+const DENSITY = [0, 9, 5, 99, 99, 0, 4, 8, 99, -2, 5.5, 8, -1];
+const FLAMMABLE = { [WOOD]: .02, [OIL]: .25, [PLANT]: .12, [POWDER]: .9 };
+let W = 0, H = 0, cell, life, shade, moved, image, tool = SAND, pointer = null, paused = false, tick = 0;
+
+function build(width, height) {
+  const old = cell, ow = W, oh = H;
+  W = width; H = height;
+  cell = new Uint8Array(W * H); life = new Uint8Array(W * H); shade = new Uint8Array(W * H); moved = new Uint8Array(W * H);
+  for (let i = 0; i < shade.length; i++) shade[i] = Math.random() * 255;
+  c.width = W; c.height = H; image = g.createImageData(W, H);
+  if (old) for (let y = 0; y < Math.min(H, oh); y++) for (let x = 0; x < Math.min(W, ow); x++) cell[(H - 1 - y) * W + x] = old[(oh - 1 - y) * ow + x];
+}
+function resize() {
+  const r = c.getBoundingClientRect(), s = Math.max(3, Math.sqrt(r.width * r.height / 52000));
+  const w = Math.max(40, Math.round(r.width / s)), h = Math.max(40, Math.round(r.height / s));
+  if (w !== W || h !== H) build(w, h);
+}
+
+const set = (i, type) => { cell[i] = type; life[i] = type === FIRE ? 40 + Math.random() * 50 : type === SMOKE ? 60 + Math.random() * 60 : type === STEAM ? 140 + Math.random() * 100 : 0; };
+function swap(a, b) {
+  const type = cell[a], l = life[a], s = shade[a];
+  cell[a] = cell[b]; life[a] = life[b]; shade[a] = shade[b];
+  cell[b] = type; life[b] = l; shade[b] = s;
+  moved[b] = tick;
+}
+/** Moves into the target if it is lighter (or heavier, for things that rise). */
+function go(i, j, type) {
+  const other = cell[j];
+  if (other === type || DENSITY[other] === 99) return false;
+  if (DENSITY[type] > 0 ? DENSITY[other] >= DENSITY[type] : other !== EMPTY) return false;
+  swap(i, j);
+  return true;
+}
+function explode(x, y) {
+  for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+    const nx = x + dx, ny = y + dy;
+    if (dx * dx + dy * dy > 18 || nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+    const j = ny * W + nx;
+    if (cell[j] !== STONE && Math.random() < .75) set(j, FIRE);
+  }
+}
+
+function step() {
+  tick = tick % 250 + 1;
+  for (let y = H - 1; y >= 0; y--) {
+    const flip = (tick + y) & 1;
+    for (let n = 0; n < W; n++) {
+      const x = flip ? n : W - 1 - n, i = y * W + x, type = cell[i];
+      if (type === EMPTY || type === STONE || type === WOOD || moved[i] === tick) continue;
+      const side = Math.random() < .5 ? -1 : 1;
+      const near = [y > 0 ? i - W : -1, y < H - 1 ? i + W : -1, x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1];
+      const pick = near[Math.floor(Math.random() * 4)];
+      const down = y < H - 1, up = y > 0, inside = d => x + d >= 0 && x + d < W;
+      if (type === FIRE) {
+        if (pick >= 0) {
+          const other = cell[pick];
+          if (FLAMMABLE[other] && Math.random() < FLAMMABLE[other]) { if (other === POWDER) explode(x, y); else set(pick, FIRE); }
+          if (other === WATER) { set(i, STEAM); set(pick, STEAM); continue; }
+        }
+        if (--life[i] <= 0) { set(i, Math.random() < .35 ? SMOKE : EMPTY); continue; }
+        if (up && Math.random() < .3) { const j = i - W + (inside(side) ? side : 0); if (cell[j] === EMPTY) swap(i, j); }
+        continue;
+      }
+      if (type === STEAM || type === SMOKE) {
+        if (--life[i] <= 0) { set(i, type === STEAM && Math.random() < .4 ? WATER : EMPTY); continue; }
+        if (up && go(i, i - W + (inside(side) && Math.random() < .5 ? side : 0), type)) continue;
+        if (inside(side)) go(i, i + side, type);
+        continue;
+      }
+      if (type === PLANT) {
+        // grows into water
+        if (pick >= 0 && cell[pick] === WATER && Math.random() < .08) set(pick, PLANT);
+        continue;
+      }
+      if (type === LAVA && pick >= 0) {
+        const other = cell[pick];
+        if (other === WATER) { set(pick, STEAM); if (Math.random() < .4) { set(i, STONE); continue; } }
+        else if (FLAMMABLE[other] && Math.random() < .5) set(pick, FIRE);
+        else if (other === EMPTY && up && pick === i - W && Math.random() < .006) set(pick, FIRE);
+        if (Math.random() < .45) continue;   // lava is slow
+      }
+      if (type === ACID && pick >= 0 && cell[pick] !== EMPTY && cell[pick] !== ACID && Math.random() < .07) {
+        set(pick, Math.random() < .3 ? SMOKE : EMPTY);
+        if (Math.random() < .3) { set(i, EMPTY); continue; }
+      }
+      // falling and flowing
+      if (down && go(i, i + W, type)) continue;
+      if (down && inside(side) && go(i, i + W + side, type)) continue;
+      if (down && inside(-side) && go(i, i + W - side, type)) continue;
+      if (type === WATER || type === OIL || type === ACID || type === LAVA) {
+        const reach = type === LAVA ? 1 : 5;
+        for (const d of [side, -side]) {
+          let to = -1;
+          for (let k = 1; k <= reach; k++) { if (!inside(d * k) || cell[i + d * k] !== EMPTY) break; to = i + d * k; }
+          if (to >= 0) { swap(i, to); break; }
+        }
+      }
+    }
+  }
+}
+
+function render() {
+  const data = image.data;
+  for (let i = 0; i < cell.length; i++) {
+    const type = cell[i], k = i * 4;
+    let [r, gr, b] = BASE[type];
+    let v = (shade[i] - 128) * .16;
+    if (type === EMPTY) v = 0;
+    else if (type === FIRE) { r = 255; gr = 60 + life[i] * 2; b = 20; v = Math.random() * 30; }
+    else if (type === LAVA) v = Math.sin((shade[i] + tick * 5) / 20) * 38;
+    else if (type === WATER) v = Math.sin((i % W + tick) / 5 + shade[i] / 60) * 9;
+    data[k] = r + v; data[k + 1] = gr + v; data[k + 2] = b + v; data[k + 3] = 255;
+  }
+  g.putImageData(image, 0, 0);
+}
+
+function pour() {
+  if (!pointer) return;
+  const size = +$('size').value, r = c.getBoundingClientRect();
+  const to = [(pointer.x - r.left) / r.width * W, (pointer.y - r.top) / r.height * H];
+  const from = pointer.last ?? to, steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 2));
+  for (let s = 1; s <= steps; s++) {
+    const cx = Math.round(from[0] + (to[0] - from[0]) * s / steps), cy = Math.round(from[1] + (to[1] - from[1]) * s / steps);
+    for (let dy = -size; dy <= size; dy++) for (let dx = -size; dx <= size; dx++) {
+      const x = cx + dx, y = cy + dy;
+      if (dx * dx + dy * dy > size * size || x < 0 || y < 0 || x >= W || y >= H) continue;
+      const i = y * W + x, solid = tool === STONE || tool === WOOD || tool === PLANT || tool === EMPTY;
+      if (tool === EMPTY) set(i, EMPTY);
+      else if (cell[i] === EMPTY && (solid || Math.random() < .22)) { set(i, tool); shade[i] = Math.random() * 255; }
+      else if (tool === FIRE && FLAMMABLE[cell[i]]) set(i, FIRE);
+    }
+  }
+  pointer.last = to;
+}
+
+function rect(x, y, w, h, type) { for (let j = Math.max(0, y); j < Math.min(H, y + h); j++) for (let i = Math.max(0, x); i < Math.min(W, x + w); i++) set(j * W + i, type); }
+function landscape() {
+  cell.fill(0);
+  const px = f => Math.round(f * W), py = f => Math.round(f * H);
+  for (let x = 0; x < W; x++) { const top = py(.82 + Math.sin(x / W * 9) * .04); rect(x, top, 1, H - top, SAND); }
+  rect(px(.06), py(.55), px(.28), 3, STONE); rect(px(.06), py(.38), 3, py(.17), STONE); rect(px(.32), py(.46), 3, py(.09), STONE);
+  rect(px(.07), py(.42), px(.25), py(.13), WATER);
+  rect(px(.62), py(.58), px(.3), 3, STONE); rect(px(.64), py(.5), 4, py(.08), WOOD); rect(px(.86), py(.5), 4, py(.08), WOOD); rect(px(.64), py(.49), px(.23), 4, WOOD);
+  rect(px(.7), py(.55), px(.1), py(.03), POWDER);
+  rect(px(.42), py(.78), px(.1), 3, PLANT);
+}
+
+$('materials').innerHTML = LIST.map(([id, name, color], i) => `<button data-id="${id}" style="--c:${color}" aria-pressed="${id === tool}" title="${i < 9 ? i + 1 : ''}"><i></i>${name}</button>`).join('');
+function select(id) { tool = id; for (const b of $('materials').children) b.setAttribute('aria-pressed', String(+b.dataset.id === id)); }
+$('materials').onclick = e => { const b = e.target.closest('button'); if (b) select(+b.dataset.id); };
+$('sizeName').textContent = t('Pinsel', 'Brush');
+$('pause').textContent = t('Pause', 'Pause');
+$('scene').textContent = t('Landschaft', 'Landscape');
+$('clear').textContent = t('Leeren', 'Clear');
+$('pause').onclick = () => { paused = !paused; $('pause').setAttribute('aria-pressed', String(paused)); };
+$('scene').onclick = landscape;
+$('clear').onclick = () => cell.fill(0);
+addEventListener('keydown', e => { const n = Number(e.key); if (n >= 1 && n <= 9) select(LIST[n - 1][0]); if (e.key === ' ') { e.preventDefault(); $('pause').onclick(); } });
+c.addEventListener('pointerdown', e => { pointer = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); });
+c.addEventListener('pointermove', e => { if (pointer) { pointer.x = e.clientX; pointer.y = e.clientY; } });
+c.addEventListener('pointerup', () => { pointer = null; }); c.addEventListener('pointercancel', () => { pointer = null; });
+
+function frame() {
+  resize(); pour();
+  if (!paused) { step(); step(); }
+  render();
+  requestAnimationFrame(frame);
+}
+resize(); landscape();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

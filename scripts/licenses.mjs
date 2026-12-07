@@ -41,6 +41,8 @@ add(MIT('2023-2026 The ggml authors'), 'llama.cpp, part of @wllama/wllama (MIT)'
 // built into the 3D demo games (src/demos), although it is only a development dependency of the app
 add(readFileSync('node_modules/three/LICENSE', 'utf8').replace(/\r\n/g, '\n').trim(), 'three.js (MIT), part of the 3D demo games');
 
+add(readFileSync('node_modules/@dimforge/rapier3d-compat/LICENSE', 'utf8').replace(/\r\n/g, '\n').trim(), 'Rapier physics engine (Apache-2.0), Dimforge, part of the 3D demo games');
+
 const line = '='.repeat(78);
 const head = `LocalDeck: licenses of the software it is built with\n\nLocalDeck itself: Copyright (c) 2026 B1progame, all rights reserved.\nhttps://github.com/B1progame/LOCALDECK/blob/main/LICENSE.md\n\nThe parts below belong to their authors and are used under their licenses.\nThe AI models are loaded from Hugging Face and listed at\nhttps://github.com/B1progame/LOCALDECK/blob/main/docs/LICENSES.md\n`;
 const body = [...groups].map(([text, names]) => `${line}\n${names.join('\n')}\n${line}\n\n${text}\n`).join('\n');

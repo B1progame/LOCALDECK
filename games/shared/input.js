@@ -3,7 +3,9 @@
 
 const KEYS = {
   left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
-  jump: ['Space'], boost: ['ShiftLeft', 'ShiftRight', 'KeyN'], reset: ['KeyR'], camera: ['KeyC'], pause: ['KeyP', 'Escape'],
+  jump: ['Space'], boost: ['ShiftLeft', 'ShiftRight'], reset: ['KeyR'], camera: ['KeyC'], pause: ['KeyP', 'Escape'],
+  horn: ['KeyH'], lights: ['KeyL'], back: ['KeyV'], map: ['KeyM'], radio: ['KeyN'], gearbox: ['KeyT'], gearUp: ['KeyE'], gearDown: ['KeyQ'],
+  leanBack: ['KeyQ'], leanFwd: ['KeyE'], frontBrake: ['KeyF'],
 };
 
 export function createInput({ buttons = [] } = {}) {
@@ -77,6 +79,10 @@ export function createInput({ buttons = [] } = {}) {
       let x = (key('right') ? 1 : 0) - (key('left') ? 1 : 0);
       let up = key('up') ? 1 : 0, back = key('down') ? 1 : 0;
       let jump = hit('jump'), boost = key('boost'), reset = hit('reset'), camera = hit('camera'), pause = hit('pause'), jumpHeld = key('jump');
+      let horn = key('horn'), back2 = key('back'), lights = hit('lights'), map = hit('map'), radio = hit('radio'), gearbox = hit('gearbox'), gearUp = hit('gearUp'), gearDown = hit('gearDown');
+      // body weight: -1 back, 1 forward (keys, dragging the stick up or down, right stick of a gamepad)
+      let lean = (key('leanFwd') ? 1 : 0) - (key('leanBack') ? 1 : 0), front = key('frontBrake') ? 1 : 0;
+      if (!lean && Math.abs(stickY) > 0.45) lean = -Math.sign(stickY);
       if (Math.abs(stickX) > 0.08) x = stickX;
       if (tilt !== null && Math.abs(tilt) > 0.06 && !stick) x = tilt;
       const pad = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
@@ -85,9 +91,12 @@ export function createInput({ buttons = [] } = {}) {
         const b = i => pad.buttons[i]?.pressed, edge = i => b(i) && padPrev !== null && !padPrev[i];
         up = Math.max(up, pad.buttons[7]?.value ?? 0, b(12) ? 1 : 0); back = Math.max(back, pad.buttons[6]?.value ?? 0, b(13) ? 1 : 0);
         jump ||= edge(0); jumpHeld ||= b(0); boost ||= b(1) || b(5); reset ||= edge(3); camera ||= edge(2); pause ||= edge(9);
+        horn ||= b(10); back2 ||= b(11); map ||= edge(8); radio ||= edge(14); lights ||= edge(15);
+        if (Math.abs(pad.axes[3] ?? 0) > 0.3) lean = -pad.axes[3];
+        front = Math.max(front, pad.buttons[4]?.value ?? 0);
         padPrev = pad.buttons.map(button => button.pressed);
       }
-      const state = { steer: x, up, down: back, jump, jumpHeld, boost, reset, camera, pause, stickY, any: pressed.size > 0 };
+      const state = { lean, front, steer: x, up, down: back, jump, jumpHeld, boost, reset, camera, pause, stickY, horn, lookBack: back2, lights, map, radio, gearbox, gearUp, gearDown, any: pressed.size > 0 };
       pressed.clear();
       return state;
     },

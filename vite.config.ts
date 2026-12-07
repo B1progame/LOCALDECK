@@ -5,8 +5,8 @@ import path from 'node:path';
 
 function localdeckPrecache() {
   let emitted: string[] = [];
-  // Only the local AI (about 29 MB) and admins need these. The service worker keeps them on first use, not for everyone.
-  const onDemand = /ort-wasm|^assets\/(worker|small|wllama|adminPage)-/;
+  // Only the local AI (about 29 MB), admins and the Night Pursuit demo (5 MB) need these. The service worker keeps them on first use, not for everyone.
+  const onDemand = /ort-wasm|^assets\/(worker|small|wllama|adminPage|night-pursuit)-/;
   return {
     name: 'localdeck-offline-shell',
     apply: 'build' as const,

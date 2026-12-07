@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Die Französische Revolution</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Die Französische Revolution","type":"presentation","subject":"Geschichte","topic":"Neuzeit","description":"Ursachen, Verlauf und Folgen der Französischen Revolution in acht Folien, mit Bastille-Silhouette, Fackeln und Funkenflug. Pfeiltasten oder Wischen.","tags":["demo","geschichte","präsentation"],"language":"de","controls":["keyboard","touch"]}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Die Französische Revolution","type":"presentation","subject":"Geschichte","topic":"Neuzeit","description":"Ursachen, Verlauf und Folgen der Französischen Revolution in neun Folien mit Quiz, Bastille-Silhouette, Fackeln und Funkenflug. Pfeiltasten oder Wischen.","tags":["demo","geschichte","präsentation"],"language":"de","controls":["keyboard","touch"]}</script>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #140d0b; color: #fdf6ec; font: 18px/1.55 Georgia, 'Times New Roman', serif; }
@@ -33,6 +33,13 @@
   section.active h1, section.active h2 { text-shadow: 0 4px 30px #000c; }
   h2 { background: linear-gradient(90deg, #fff 50%, #fbbf24); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none !important; }
   @media (prefers-reduced-motion: reduce) { .flame, .wave { animation: none; } #embers { display: none; } }
+  .game p { margin: 0 0 16px; font-size: clamp(20px, 2.4vw, 30px); max-width: 34ch; min-height: 2.6em; }
+  .years { display: flex; flex-wrap: wrap; gap: 10px; }
+  .years button { padding: 12px 22px; border: 1px solid #fbbf2466; border-radius: 12px; background: #fbbf2414; color: #fde68a; font: 700 18px system-ui; cursor: pointer; transition: transform .15s, background .2s; }
+  .years button:hover { transform: translateY(-2px); background: #fbbf2430; }
+  .years button.right { background: #16a34a; border-color: #4ade80; color: #fff; } .years button.wrong { background: #b91c1c; border-color: #f87171; color: #fff; }
+  .game .verdict { margin-top: 16px; min-height: 1.5em; font: 600 16px system-ui; color: #fde68a; }
+  section { overflow-y: auto; justify-content: safe center; padding-bottom: 84px; }
   .nav { z-index: 2; }
   .nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; padding: 14px 20px; font: 600 14px system-ui; color: #fde68a; }
   .progress { flex: 1; height: 4px; border-radius: 4px; background: #ffffff1a; overflow: hidden; } .progress i { display: block; height: 100%; background: linear-gradient(90deg, #2563eb, #fff, #dc2626); transition: width .5s; }
@@ -58,6 +65,7 @@
   <section><span class="kicker">1792 – 1794</span><h2>Republik und Terror</h2><ul><li>1792: Abschaffung der Monarchie, Ausrufung der Republik</li><li>1793: Hinrichtung Ludwigs XVI.</li><li>Schreckensherrschaft unter Robespierre und dem Wohlfahrtsausschuss</li><li>1794: Sturz Robespierres</li></ul></section>
   <section><span class="kicker">1795 – 1799</span><h2>Direktorium und Napoleon</h2><ul><li>Instabile Regierung des Direktoriums</li><li>Militärische Erfolge machen Napoleon Bonaparte populär</li><li>1799: Staatsstreich – Ende der Revolution</li></ul></section>
   <section><span class="kicker">Folgen</span><h2>Was bleibt?</h2><ul><li>Ende der Ständegesellschaft und des Absolutismus in Frankreich</li><li>Menschen- und Bürgerrechte als Grundlage moderner Verfassungen</li><li>Ausbreitung von Nationalismus und liberalen Ideen in Europa</li></ul></section>
+  <section><span class="kicker">Teste dich</span><h2>Was geschah wann?</h2><div class="game"><p id="clue"></p><div class="years" id="years"></div><p class="verdict" id="verdict" role="status"></p></div></section>
   <section><span class="kicker">Zum Merken</span><h1>1789 veränderte Europa.</h1><p>Wiederhole: Ursachen · Ereignisse 1789 · Phasen · Folgen</p></section>
 </div>
 <div class="nav"><button id="prev" aria-label="Vorherige Folie">‹</button><span id="num"></span><div class="progress"><i id="bar"></i></div><button id="next" aria-label="Nächste Folie">›</button></div>
@@ -70,7 +78,7 @@ let before = performance.now();
   const dt = Math.min(.05, (now - before) / 1000); before = now;
   const W = embers.width = innerWidth, H = embers.height = innerHeight;
   // the fire is strongest in the years of the storm and the terror
-  const heat = [.45, .5, 1, .6, 1, .7, .35, .5][i];
+  const heat = [.45, .5, 1, .6, 1, .7, .35, .6, .5][i];
   for (const k of sparks) {
     k.y -= k.v * dt * (.6 + heat * 1.6); k.p += dt * 2; if (k.y < -.02) { k.y = 1.02; k.x = Math.random(); }
     paint.fillStyle = `rgba(255,${110 + Math.round(90 * Math.abs(Math.sin(k.p)))},40,${heat * k.y * .8})`;
@@ -78,10 +86,30 @@ let before = performance.now();
   }
   requestAnimationFrame(burn);
 })();
-function go(k) { i = Math.max(0, Math.min(n - 1, k)); deck.style.transform = `translateX(${-i * 100}%)`; document.getElementById('num').textContent = `${i + 1} / ${n}`; document.getElementById('bar').style.width = `${(i + 1) / n * 100}%`; [...deck.children].forEach((s, k) => s.classList.toggle('active', k === i)); skyline.style.transform = `translateX(${-i * 2}%)`; skyline.style.opacity = [.9, .4, .85, .4, .5, .4, .35, .8][i]; }
-addEventListener('keydown', e => { if (['ArrowRight', 'PageDown', ' '].includes(e.key)) go(i + 1); if (['ArrowLeft', 'PageUp'].includes(e.key)) go(i - 1); if (e.key === 'Home') go(0); if (e.key === 'End') go(n - 1); });
+function go(k) { i = Math.max(0, Math.min(n - 1, k)); deck.style.transform = `translateX(${-i * 100}%)`; document.getElementById('num').textContent = `${i + 1} / ${n}`; document.getElementById('bar').style.width = `${(i + 1) / n * 100}%`; [...deck.children].forEach((s, k) => s.classList.toggle('active', k === i)); skyline.style.transform = `translateX(${-i * 2}%)`; skyline.style.opacity = [.9, .4, .85, .4, .5, .4, .35, .3, .8][i]; }
+addEventListener('keydown', e => { if (e.key === ' ' && e.target.tagName === 'BUTTON') return; if (['ArrowRight', 'PageDown', ' '].includes(e.key)) go(i + 1); if (['ArrowLeft', 'PageUp'].includes(e.key)) go(i - 1); if (e.key === 'Home') go(0); if (e.key === 'End') go(n - 1); });
 document.getElementById('next').onclick = () => go(i + 1); document.getElementById('prev').onclick = () => go(i - 1);
 let sx = null; addEventListener('pointerdown', e => sx = e.clientX); addEventListener('pointerup', e => { if (sx !== null && Math.abs(e.clientX - sx) > 40) go(i + (e.clientX < sx ? 1 : -1)); sx = null; });
+const events = [['Sturm auf die Bastille', 1789], ['Ausrufung der Republik', 1792], ['Hinrichtung Ludwigs XVI.', 1793], ['Sturz Robespierres', 1794], ['Das Direktorium übernimmt', 1795], ['Napoleons Staatsstreich', 1799]];
+const years = document.getElementById('years'), clue = document.getElementById('clue'), verdict = document.getElementById('verdict');
+let round = 0, hits = 0, locked = false;
+function question() {
+  locked = false; verdict.textContent = `Frage ${round + 1} von ${events.length}`;
+  clue.textContent = `In welchem Jahr: ${events[round][0]}?`;
+  years.innerHTML = events.map(e => `<button type="button" data-y="${e[1]}">${e[1]}</button>`).join('');
+}
+years.onclick = e => {
+  const button = e.target.closest('button'); if (!button || locked) return;
+  if (button.dataset.again) { round = hits = 0; question(); return; }
+  locked = true; const right = events[round][1], ok = +button.dataset.y === right;
+  hits += ok; button.classList.add(ok ? 'right' : 'wrong'); years.querySelector(`[data-y="${right}"]`).classList.add('right');
+  verdict.textContent = ok ? 'Richtig!' : `Es war ${right}.`;
+  setTimeout(() => {
+    if (++round < events.length) return question();
+    locked = false; clue.textContent = `${hits} von ${events.length} richtig.`; verdict.textContent = hits === events.length ? 'Alles gewusst!' : 'Noch eine Runde?'; years.innerHTML = '<button type="button" data-again="1">Nochmal</button>';
+  }, 1300);
+};
+question();
 go(0);
 </script>
 </body>

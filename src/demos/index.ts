@@ -8,8 +8,11 @@ import palette from './pixel-palette.html?raw';
 import revolution from './franzoesische-revolution.html?raw';
 import pomodoro from './pomodoro-focus.html?raw';
 import sorting from './sorting-visualizer.html?raw';
+import gravity from './gravity-lab.html?raw';
+import sand from './sand-studio.html?raw';
+import beat from './beat-studio.html?raw';
 import { analyzeFiles } from '../services/importer';
-import { createItem, deleteItem, getSettings, replaceItemFiles, setSettings } from '../services/library';
+import { createItem, deleteItem, getSettings, hasPhotoCover, replaceItemFiles, setSettings } from '../services/library';
 import { db } from '../services/database';
 
 /** The 3D games are large (three.js inside), so their code is only loaded when demos are added. */
@@ -22,11 +25,18 @@ export const DEMO_FILES: Array<{ file: string; html: string | (() => Promise<{ d
   { file: 'franzoesische-revolution.html', html: revolution },
   { file: 'pomodoro-focus.html', html: pomodoro },
   { file: 'sorting-visualizer.html', html: sorting },
+  { file: 'gravity-lab.html', html: gravity },
+  { file: 'sand-studio.html', html: sand },
+  { file: 'beat-studio.html', html: beat },
   { file: 'night-pursuit.html', html: () => import('./night-pursuit.html?raw') },
   { file: 'summit-line.html', html: () => import('./summit-line.html?raw') },
 ];
 
 const KEY = 'demo-item-ids';
+const COVER = 'cover.svg';
+const covers = import.meta.glob<string>('./covers/*.svg', { query: '?raw', import: 'default' });
+/** Cover pictures are named after the demo's source file, which differs from its library name in one case. */
+const coverFor = (file: string) => covers[`./covers/${file.replace('ableitungen-verstehen', 'ableitungen').replace('.html', '.svg')}`]?.();
 
 export async function demosEnabled(): Promise<boolean> {
   const ids = await getSettings<string[]>(KEY, []);
@@ -41,14 +51,25 @@ export async function installDemos(): Promise<number> {
   const ids = items.map(item => item.id);
   let added = 0;
   for (const demo of DEMO_FILES) {
-    const html = typeof demo.html === 'string' ? demo.html : (await demo.html()).default;
+    // A large demo may not be downloaded yet when there is no internet: leave it for next time.
+    const html = typeof demo.html === 'string' ? demo.html : await demo.html().then(module => module.default, () => null);
+    if (!html) continue;
     const [preview] = await analyzeFiles([new File([html], demo.file, { type: 'text/html' })]);
     if (!preview) continue;
+    const art = await coverFor(demo.file)?.catch(() => undefined);
+    if (art) {
+      const blob = new Blob([art], { type: 'image/svg+xml' });
+      preview.files.push({ path: COVER, blob, mimeType: blob.type, size: blob.size, contentHash: '' });
+      preview.storageSize += blob.size;
+      if (preview.manifest) preview.manifest.cover = COVER;
+    }
     const current = byFile.get(demo.file);
     if (current) {
       // Refresh demos whose code changed in a newer LocalDeck version; the user's favorites and collections stay.
       const entry = await db.assets.where('[itemId+normalizedPath]').equals([current.id, current.entryFile]).first();
-      if (entry && await entry.blob.text() !== html) await replaceItemFiles(current.id, preview);
+      const cover = await db.assets.where('[itemId+normalizedPath]').equals([current.id, COVER]).first();
+      const newArt = Boolean(art) && !hasPhotoCover(current) && (!cover || await cover.blob.text() !== art);
+      if (entry && (newArt || await entry.blob.text() !== html)) await replaceItemFiles(current.id, preview);
       continue;
     }
     const item = await createItem(preview);

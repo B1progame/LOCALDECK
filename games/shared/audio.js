@@ -89,6 +89,10 @@ export function createAudio() {
     tone, burst, loop,
     get time() { return ctx ? ctx.currentTime : 0; },
     get live() { return Boolean(live()); },
+    /** For sounds that need their own nodes: the context and where they should go. */
+    get ctx() { return ctx; },
+    get out() { return master; },
+    get noise() { return noise; },
     get muted() { return muted; },
     onready: null,
     toggle() {

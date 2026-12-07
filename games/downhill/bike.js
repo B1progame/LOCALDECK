@@ -85,8 +85,8 @@ export function createBike(colors = {}) {
   const dirUp = v(0, 0, 0);
   let crankAngle = 0.35, wheelAngle = 0;
 
-  /** speed m/s, pedal 0..1, turn -1..1, crouch 0..1 (landing), stand 0..1 (descending), air 0..1 */
-  function update(dt, { speed = 0, pedal = 0, turn = 0, crouch = 0, stand = 1, air = 0 } = {}) {
+  /** speed m/s, pedal 0..1, turn -1..1, crouch 0..1, stand 0..1 (descending), air 0..1, shift -1 (weight back) .. 1 (forward) */
+  function update(dt, { speed = 0, pedal = 0, turn = 0, crouch = 0, stand = 1, air = 0, shift = 0 } = {}) {
     wheelAngle -= speed * dt / 0.38;
     rear.rotation.z = front.rotation.z = wheelAngle;
     crankAngle -= pedal * dt * 7.5;
@@ -95,8 +95,8 @@ export function createBike(colors = {}) {
     steer.quaternion.setFromAxisAngle(STEER_AXIS, -turn * 0.32);
 
     const lift = stand * (1 - pedal * 0.6) * 0.07 + air * 0.05 - crouch * 0.13;
-    hip.set(-0.3 + stand * 0.06 - air * 0.04, 1.03 + lift, turn * 0.05);
-    chest.set(0.09 + crouch * 0.05, 1.37 + lift * 0.7 - crouch * 0.05, turn * 0.09);
+    hip.set(-0.3 + stand * 0.06 - air * 0.04 + shift * (shift < 0 ? 0.2 : 0.14), 1.03 + lift + Math.min(0, shift) * 0.09, turn * 0.05);
+    chest.set(0.09 + crouch * 0.05 + shift * 0.13, 1.37 + lift * 0.7 - crouch * 0.05 - Math.max(0, shift) * 0.07, turn * 0.09);
     torso.set(hip, chest);
     stripe.set(a.lerpVectors(hip, chest, 0.52), b.lerpVectors(hip, chest, 0.68));
     hips.set(a.set(hip.x - 0.04, hip.y - 0.04, hip.z), b.lerpVectors(hip, chest, 0.2));

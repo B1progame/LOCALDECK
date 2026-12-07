@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pomodoro Focus</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Pomodoro Focus","type":"app","genre":"Productivity","description":"A calm focus timer under northern lights, with rain, waves or campfire sounds, 25/5 cycles and a task list that is saved.","tags":["demo","productivity","timer"],"controls":["mouse","touch","keyboard"]}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Pomodoro Focus","type":"app","genre":"Productivity","description":"A calm focus timer under northern lights, with rain, waves or campfire sounds, 25/5 cycles, a daily goal, your last seven days and a task list that is saved.","tags":["demo","productivity","timer"],"controls":["mouse","touch","keyboard"]}</script>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 30% 20%, #312e81, #0b0b1a 70%); color: #eef2ff; font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; transition: background .8s; }
@@ -39,6 +39,11 @@
   .ambient button { padding: 8px 14px; border: 1px solid #ffffff26; border-radius: 99px; background: #ffffff10; color: #e0e7ff; font: 600 13px system-ui; cursor: pointer; }
   .ambient button.on { background: #a5b4fc; color: #1e1b4b; border-color: transparent; }
   .count { margin-top: 12px; color: #a5b4fc; font-size: 14px; }
+  .week { margin-top: 14px; padding: 16px 18px 12px; border-radius: 20px; background: #ffffff0f; }
+  .goal { display: flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 600; color: #c7d2fe; } .goal span { margin-right: auto; } .goal b { min-width: 1.6em; color: #fff; }
+  .goal button { width: 30px; height: 30px; border: 0; border-radius: 9px; background: #ffffff1a; color: #fff; font-size: 17px; cursor: pointer; }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 96px; margin-top: 12px; }
+  .days div { display: grid; grid-template-rows: 1fr auto; gap: 4px; font-size: 11px; color: #a5b4fc; } .days i { align-self: end; min-height: 4px; border-radius: 6px; background: #ffffff26; transition: height .6s cubic-bezier(.2,1.2,.4,1); } .days i.met { background: linear-gradient(#f0abfc, #a5b4fc); }
 </style>
 </head>
 <body>
@@ -50,15 +55,27 @@
   <div class="ambient" id="ambient" role="group" aria-label="Ambient sound"><button data-s="rain">🌧 Rain</button><button data-s="waves">🌊 Waves</button><button data-s="fire">🔥 Campfire</button></div>
   <div class="tasks"><form id="f"><input id="task" placeholder="What are you working on?" maxlength="80"><button class="ghost" style="padding:0 14px;border:0;border-radius:12px;background:#fff;color:#1e1b4b;font-weight:700">Add</button></form><ul id="list"></ul></div>
   <div class="count" id="count">0 focus sessions today</div>
+  <div class="week">
+    <div class="goal"><span>Daily goal</span><button type="button" data-g="-1" aria-label="Lower goal">−</button><b id="goal">4</b><button type="button" data-g="1" aria-label="Raise goal">+</button></div>
+    <div class="days" id="days" role="img"></div>
+  </div>
 </div>
 <script>
 const $ = id => document.getElementById(id), C = 2 * Math.PI * 126;
 $('prog').style.strokeDasharray = C;
 let total = 25 * 60, left = total, timer = null, sessions = 0, tasks = [], endsAt = 0;
 const today = new Date().toDateString();
-try { const saved = JSON.parse(localStorage.getItem('pomodoro') || '{}'); tasks = saved.tasks || []; if (saved.day === today) sessions = saved.sessions || 0; } catch {}
-const save = () => { try { localStorage.setItem('pomodoro', JSON.stringify({ tasks, sessions, day: today })); } catch {} };
-const counted = () => $('count').textContent = `${sessions} focus session${sessions === 1 ? '' : 's'} today`;
+let goal = 4, history = {};
+try { const saved = JSON.parse(localStorage.getItem('pomodoro') || '{}'); tasks = saved.tasks || []; goal = saved.goal || 4; history = saved.history || {}; if (saved.day) history[saved.day] ??= saved.sessions || 0; sessions = history[today] || 0; } catch {}
+const save = () => { try { localStorage.setItem('pomodoro', JSON.stringify({ tasks, sessions, day: today, goal, history })); } catch {} };
+function week() {
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; }), done = days.map(d => history[d.toDateString()] || 0), top = Math.max(goal, ...done);
+  $('goal').textContent = goal;
+  $('days').innerHTML = days.map((d, i) => `<div><i class="${done[i] >= goal ? 'met' : ''}" style="height:${done[i] / top * 100}%" title="${done[i]} sessions"></i><span>${d.toLocaleDateString('en', { weekday: 'short' })}</span></div>`).join('');
+  $('days').setAttribute('aria-label', 'Focus sessions in the last seven days: ' + done.join(', '));
+}
+const counted = () => { history[today] = sessions; $('count').textContent = `${sessions} focus session${sessions === 1 ? '' : 's'} today · ${sessions * 25} minutes${sessions >= goal ? ' · goal reached' : ''}`; week(); };
+document.querySelector('.goal').onclick = e => { const step = +e.target.dataset?.g; if (step) { goal = Math.max(1, Math.min(16, goal + step)); counted(); save(); } };
 
 // northern lights: slow curtains of colour and a few stars
 const sky = $('sky'), paint = sky.getContext('2d');

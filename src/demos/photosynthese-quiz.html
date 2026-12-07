@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Photosynthese Quiz</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Photosynthese Quiz","type":"quiz","subject":"Biologie","topic":"Zellbiologie","description":"Acht Fragen zur Photosynthese. Jede richtige Antwort lässt die Pflanze wachsen und Sauerstoff aufsteigen.","tags":["demo","quiz","biologie"],"language":"de"}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Photosynthese Quiz","type":"quiz","subject":"Biologie","topic":"Zellbiologie","description":"Acht Fragen zur Photosynthese und ein Experiment: Regle Licht, CO₂ und Temperatur und zähl die Sauerstoffblasen einer Wasserpflanze.","tags":["demo","quiz","biologie"],"language":"de"}</script>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; background: linear-gradient(160deg, #0f3d2e, #14532d 50%, #1a2e05); color: #f0fdf4; font: 16px/1.55 system-ui, -apple-system, Segoe UI, sans-serif; }
@@ -38,10 +38,25 @@
   .leaf { position: fixed; top: -40px; font-size: 22px; opacity: .35; pointer-events: none; animation: fall linear infinite; } @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
   .big { animation: rise .7s cubic-bezier(.2,1.4,.4,1); }
   @media (prefers-reduced-motion: reduce) { .leaf { display: none; } }
+  .tabs { display: flex; gap: 4px; padding: 4px; margin-bottom: 14px; border-radius: 99px; background: #ffffff12; }
+  .tabs button { flex: 1; padding: 8px; border: 0; border-radius: 99px; background: transparent; color: #bbf7d0; font: 700 14px system-ui; cursor: pointer; } .tabs button.on { background: #f0fdf4; color: #14532d; }
+  #tank { display: block; width: 100%; border-radius: 18px; background: #06283a; }
+  .knobs { display: grid; gap: 8px; margin-top: 14px; } .knobs label { display: grid; grid-template-columns: 96px 1fr 62px; gap: 10px; align-items: center; font-weight: 600; font-size: 14px; } .knobs input { width: 100%; accent-color: #fde047; } .knobs b { text-align: right; color: #fde047; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
 <div class="card">
+  <div class="tabs" role="group" aria-label="Ansicht"><button type="button" id="tabQuiz" class="on">Quiz</button><button type="button" id="tabLab">Experiment</button></div>
+  <div id="lab" class="hidden">
+    <canvas id="tank" width="1200" height="520" aria-label="Wasserpflanze im Becherglas"></canvas>
+    <div class="knobs">
+      <label>Licht <input id="light" type="range" min="0" max="100" value="45"><b></b></label>
+      <label>CO₂ <input id="co2" type="range" min="0" max="100" value="60"><b></b></label>
+      <label>Temperatur <input id="temp" type="range" min="0" max="50" value="22"><b></b></label>
+    </div>
+    <div class="explain" id="limit" role="status"></div>
+  </div>
+  <div id="main">
   <svg class="scene" id="scene" viewBox="0 0 600 132" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
     <g class="sun"><circle cx="54" cy="40" r="20" fill="#fde047"/><g stroke="#fde047" stroke-width="4" stroke-linecap="round"><path d="M54 6v8M54 66v8M20 40h8M80 40h8M30 16l6 6M72 58l6 6M78 16l-6 6M36 58l-6 6"/></g></g>
     <g stroke="#fde047" stroke-width="2.5" fill="none" opacity=".7"><path class="ray" d="M86 44 260 62"/><path class="ray" d="M84 56 262 90"/></g>
@@ -66,6 +81,7 @@
     <div class="big" id="final"></div>
     <p id="verdict"></p>
     <button class="next" id="again">Nochmal versuchen</button>
+  </div>
   </div>
 </div>
 <script>
@@ -129,6 +145,56 @@ function finish() {
 }
 $('again').onclick = () => { i = 0; score = 0; streak = 0; grow(); $('result').classList.add('hidden'); $('quiz').classList.remove('hidden'); show(); };
 show();
+
+// the experiment: the scarcest of light and CO₂ sets the pace, temperature scales it
+const tank = $('tank'), pen = tank.getContext('2d'), bubbles = [];
+let spawn = 0, last = performance.now(), running = false;
+function rates() {
+  const light = $('light').value / 100, co2 = $('co2').value / 100, t = +$('temp').value;
+  const byLight = 1 - Math.exp(-3.2 * light), byCo2 = 1 - Math.exp(-3.2 * co2);
+  const warm = t <= 30 ? Math.max(.08, Math.pow(2, (t - 30) / 10)) : Math.max(0, 1 - ((t - 30) / 15) ** 2);
+  return { light, co2, t, byLight, byCo2, warm, rate: Math.min(byLight, byCo2) * warm };
+}
+function report() {
+  const r = rates(), [a, b, c] = document.querySelectorAll('.knobs b');
+  a.textContent = `${$('light').value} %`; b.textContent = `${$('co2').value} %`; c.textContent = `${r.t} °C`;
+  const why = r.t > 38 ? 'Zu heiß: die Enzyme verlieren ihre Form.' : r.warm < .6 ? 'Begrenzender Faktor: die Temperatur. Die Enzyme arbeiten zu langsam.' : r.byLight < r.byCo2 - .04 ? 'Begrenzender Faktor: das Licht.' : r.byCo2 < r.byLight - .04 ? 'Begrenzender Faktor: das Kohlenstoffdioxid.' : 'Licht und CO₂ sind im Gleichgewicht.';
+  $('limit').textContent = `${Math.round(r.rate * 60)} Blasen pro Minute. ${why}`;
+}
+function water(now) {
+  if (!running) return;
+  const dt = Math.min(.05, (now - last) / 1000), r = rates(), W = tank.width, H = tank.height; last = now;
+  const glow = pen.createRadialGradient(0, 0, 0, 0, 0, W);
+  glow.addColorStop(0, `rgba(253,224,71,${.1 + r.light * .55})`); glow.addColorStop(1, 'rgba(253,224,71,0)');
+  pen.fillStyle = '#06283a'; pen.fillRect(0, 0, W, H); pen.fillStyle = glow; pen.fillRect(0, 0, W, H);
+  pen.lineCap = 'round';
+  for (let stem = 0; stem < 3; stem++) {
+    const x0 = W * (.34 + stem * .16);
+    for (let k = 0; k < 9; k++) {
+      const y = H - 20 - k * (34 + stem * 3), x = x0 + Math.sin(now / 900 + k * .5 + stem) * k * 3;
+      pen.strokeStyle = r.t > 40 ? '#a3a33b' : '#4ade80'; pen.lineWidth = 12;
+      pen.beginPath(); pen.moveTo(x - 46 + k * 2, y - 16); pen.quadraticCurveTo(x - 14, y - 2, x, y); pen.quadraticCurveTo(x + 14, y - 2, x + 46 - k * 2, y - 16); pen.stroke();
+      pen.beginPath(); pen.moveTo(x, y); pen.lineTo(x, y - 34); pen.stroke();
+    }
+  }
+  spawn += r.rate * dt * 14;
+  while (spawn >= 1) { spawn--; const stem = Math.floor(Math.random() * 3); bubbles.push({ x: W * (.34 + stem * .16) + (Math.random() - .5) * 80, y: H - 40 - Math.random() * 280, s: 5 + Math.random() * 9, p: Math.random() * 7 }); }
+  pen.strokeStyle = '#e0f2fe'; pen.lineWidth = 3;
+  for (let k = bubbles.length - 1; k >= 0; k--) {
+    const b = bubbles[k]; b.y -= (70 + b.s * 6) * dt; b.p += dt * 4;
+    if (b.y < -20) { bubbles.splice(k, 1); continue; }
+    pen.beginPath(); pen.arc(b.x + Math.sin(b.p) * 7, b.y, b.s, 0, 7); pen.stroke();
+  }
+  requestAnimationFrame(water);
+}
+for (const id of ['light', 'co2', 'temp']) $(id).oninput = report;
+function tab(lab) {
+  $('lab').classList.toggle('hidden', !lab); $('main').classList.toggle('hidden', lab);
+  $('tabLab').classList.toggle('on', lab); $('tabQuiz').classList.toggle('on', !lab);
+  if (lab && !running) { running = true; last = performance.now(); report(); requestAnimationFrame(water); }
+  if (!lab) running = false;
+}
+$('tabLab').onclick = () => tab(true); $('tabQuiz').onclick = () => tab(false);
 </script>
 </body>
 </html>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pixel Palette</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Pixel Palette","type":"tool","genre":"Design","description":"Generate harmonious color palettes and see them live on a sample app and poster. Contrast check, lock colors, copy hex or CSS.","tags":["demo","design","colors"],"controls":["keyboard","mouse","touch"]}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Pixel Palette","type":"tool","genre":"Design","description":"Generate harmonious color palettes and see them live on a sample app and poster. Pull colors out of a photo, preview color blindness, check contrast, lock colors, copy hex or CSS.","tags":["demo","design","colors"],"controls":["keyboard","mouse","touch"]}</script>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #111; color: #fff; font: 15px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
@@ -50,8 +50,15 @@
 <body>
 <header>
   <h1>Pixel Palette</h1>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="protan"><feColorMatrix values=".567 .433 0 0 0 .558 .442 0 0 0 0 .242 .758 0 0 0 0 0 1 0"/></filter>
+    <filter id="deutan"><feColorMatrix values=".625 .375 0 0 0 .7 .3 0 0 0 0 .3 .7 0 0 0 0 0 1 0"/></filter>
+    <filter id="tritan"><feColorMatrix values=".95 .05 0 0 0 0 .433 .567 0 0 0 .475 .525 0 0 0 0 0 1 0"/></filter>
+  </svg>
   <input type="color" id="base" value="#8b5cf6" aria-label="Base color">
   <select id="mode" aria-label="Harmony"><option value="analogous">Analogous</option><option value="complementary">Complementary</option><option value="triadic">Triadic</option><option value="monochrome">Monochrome</option><option value="random">Random</option></select>
+  <select id="vision" aria-label="Preview color vision"><option value="">Full color</option><option value="url(#protan)">Protanopia</option><option value="url(#deutan)">Deuteranopia</option><option value="url(#tritan)">Tritanopia</option><option value="grayscale(1)">Grayscale</option></select>
+  <button id="photo">From photo</button><input type="file" id="file" accept="image/*" hidden>
   <button id="copyAll">Copy CSS</button>
   <button class="primary" id="gen">Generate (space)</button>
 </header>
@@ -104,7 +111,33 @@ async function copy(text, label) { try { await navigator.clipboard.writeText(tex
 $('sw').onclick = e => { const lock = e.target.dataset.lock; if (lock !== undefined) { locked[lock] = !locked[lock]; render(); return; } const sw = e.target.closest('.sw'); if (sw) copy(colors[sw.dataset.i].toUpperCase(), colors[sw.dataset.i].toUpperCase()); };
 $('gen').onclick = generate; $('mode').onchange = generate; $('base').oninput = generate;
 $('copyAll').onclick = () => copy(':root {\n' + colors.map((c, i) => `  --color-${i + 1}: ${c};`).join('\n') + '\n}', 'CSS variables');
-addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); generate(); } });
+addEventListener('keydown', e => { if (e.code === 'Space' && !['SELECT', 'BUTTON'].includes(e.target.tagName)) { e.preventDefault(); generate(); } });
+$('vision').onchange = () => { $('preview').style.filter = $('sw').style.filter = $('vision').value; };
+
+// five colours that stand for a picture: group its pixels around five centres (k-means)
+function dominant(pixels) {
+  const all = [];
+  for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3] > 200) all.push([pixels[i], pixels[i + 1], pixels[i + 2]]);
+  const far = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  const centres = [all[0]];
+  while (centres.length < 5) { let best = all[0], gap = -1; for (const p of all) { const d = Math.min(...centres.map(c => far(p, c))); if (d > gap) { gap = d; best = p; } } centres.push(best); }
+  for (let round = 0; round < 8; round++) {
+    const sum = centres.map(() => [0, 0, 0, 0]);
+    for (const p of all) { let k = 0; for (let c = 1; c < 5; c++) if (far(p, centres[c]) < far(p, centres[k])) k = c; sum[k][0] += p[0]; sum[k][1] += p[1]; sum[k][2] += p[2]; sum[k][3]++; }
+    sum.forEach((s, c) => { if (s[3]) centres[c] = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]; });
+  }
+  return centres.map(c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('')).sort((a, b) => light(a) - light(b));
+}
+$('photo').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const file = $('file').files[0]; $('file').value = ''; if (!file) return;
+  try {
+    const picture = await createImageBitmap(file), small = document.createElement('canvas'), scale = 90 / Math.max(picture.width, picture.height);
+    small.width = Math.max(1, Math.round(picture.width * scale)); small.height = Math.max(1, Math.round(picture.height * scale));
+    const g = small.getContext('2d'); g.drawImage(picture, 0, 0, small.width, small.height);
+    colors = dominant(g.getImageData(0, 0, small.width, small.height).data); locked = [false, false, false, false, false]; render(); toast('Palette taken from your photo');
+  } catch { toast('That file is not a readable picture'); }
+};
 generate();
 </script>
 </body>

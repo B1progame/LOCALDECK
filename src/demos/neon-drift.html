@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <title>Neon Drift</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Neon Drift","type":"game","genre":"Arcade","description":"Race towards a synthwave sunset and weave through traffic. Arrow keys, A/D, tap or swipe. With sound.","tags":["demo","arcade","keyboard","touch"],"controls":["keyboard","touch"],"preferredOrientation":"any"}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Neon Drift","type":"game","genre":"Arcade","description":"Race towards a synthwave sunset, weave through traffic, collect orbs and boost. Arrow keys, tap or swipe. With its own synthwave music.","tags":["demo","arcade","keyboard","touch"],"controls":["keyboard","touch"],"preferredOrientation":"any"}</script>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
@@ -18,19 +18,24 @@
   button { padding: 15px 32px; border: 0; border-radius: 16px; background: linear-gradient(90deg, #ec4899, #8b5cf6); color: white; font: 800 17px system-ui; cursor: pointer; box-shadow: 0 10px 34px #d946ef77; }
   button:hover { filter: brightness(1.12); }
   .hidden { display: none; }
+  .boost { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: 190px; padding: 11px 0; overflow: hidden; background: #ffffff14; border: 1px solid #ffffff33; box-shadow: none; font-size: 13px; letter-spacing: .12em; }
+  .boost i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #facc15, #f472b6); opacity: .65; }
+  .boost span { position: relative; }
+  .boost.ready { border-color: #fde047; box-shadow: 0 0 26px #facc1599; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div class="hud"><div><small>SCORE</small><span id="score">0</span></div><div style="text-align:center"><small>KM/H</small><span id="kmh">0</span></div><div style="text-align:right"><small>BEST</small><span id="best">0</span></div></div>
+<button class="boost" id="boost" aria-label="Boost"><i id="charge"></i><span>BOOST ↑</span></button>
 <div class="overlay" id="menu">
   <h1>NEON<br>DRIFT</h1>
-  <p id="msg">Change lanes with ← → or A D, tap or swipe. Close calls score extra.</p>
+  <p id="msg">Change lanes with ← → or A D, tap or swipe. Collect the orbs, then press ↑ to boost through traffic.</p>
   <button id="start">Start driving</button>
 </div>
 <script>
 const $ = id => document.getElementById(id), c = $('c'), g = c.getContext('2d');
-let W, H, D, running = false, t = 0, z = 0, speed = 30, score = 0, best = 0, lane = 0, x = 0, cars = [], sparks = [], shake = 0, spawn = 0, flash = '', flashTime = 0, level = 1;
+let W, H, D, running = false, t = 0, z = 0, speed = 30, score = 0, best = 0, lane = 0, x = 0, cars = [], sparks = [], shake = 0, spawn = 0, flash = '', flashTime = 0, level = 1, charge = 0, boost = 0, orbs = [], orbSpawn = 40;
 try { best = +localStorage.getItem('neon-best') || 0; } catch {}
 $('best').textContent = best;
 const resize = () => { D = Math.min(2, devicePixelRatio || 1); W = c.width = innerWidth * D; H = c.height = innerHeight * D; };
@@ -54,16 +59,54 @@ function tone(freq, length, type = 'square', volume = .06, to, delay = 0) {
   v.gain.setValueAtTime(volume, at); v.gain.exponentialRampToValueAtTime(.001, at + length);
   o.connect(v); v.connect(ac.destination); o.start(at); o.stop(at + length);
 }
-let nextBeat = 0, beat = 0;
+// Music: a slow synthwave loop with warm chords, a round bass, soft drums and a melody with echo.
+let nextBeat = 0, beat = 0, mix, echo, hiss;
+const note = n => 440 * Math.pow(2, (n - 69) / 12);
+function desk() {
+  if (mix) return;
+  mix = ac.createGain(); mix.gain.value = .9;
+  const glue = ac.createDynamicsCompressor(); mix.connect(glue); glue.connect(ac.destination);
+  echo = ac.createDelay(1); echo.delayTime.value = .45;
+  const back = ac.createGain(), damp = ac.createBiquadFilter(); back.gain.value = .38; damp.frequency.value = 2200;
+  echo.connect(damp); damp.connect(back); back.connect(echo); damp.connect(mix);
+  hiss = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  const data = hiss.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+}
+function voice(freq, at, length, { type = 'sawtooth', gain = .05, attack = .01, cut = 1800, sweep = 0, detune = 0, send = 0 } = {}) {
+  const o = ac.createOscillator(), f = ac.createBiquadFilter(), v = ac.createGain();
+  o.type = type; o.frequency.value = freq; o.detune.value = detune;
+  f.type = 'lowpass'; f.frequency.setValueAtTime(cut, at); if (sweep) f.frequency.exponentialRampToValueAtTime(sweep, at + length);
+  v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(gain, at + attack); v.gain.setTargetAtTime(0, at + length * .6, length * .2);
+  o.connect(f); f.connect(v); v.connect(mix);
+  if (send) { const e = ac.createGain(); e.gain.value = send; v.connect(e); e.connect(echo); }
+  o.start(at); o.stop(at + length * 1.8);
+}
+function drum(at, freq, gain, length, type) {
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
+  src.buffer = hiss; f.type = type; f.frequency.value = freq;
+  v.gain.setValueAtTime(gain, at); v.gain.exponentialRampToValueAtTime(.001, at + length);
+  src.connect(f); f.connect(v); v.connect(mix); src.start(at, Math.random() * .5, length);
+}
+// Am7  Fmaj7  Cmaj7  G
+const CHORDS = [[57, 60, 64, 67], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62, 66]];
+const MELODY = [76, 0, 0, 72, 0, 74, 0, 0, 76, 0, 79, 0, 76, 0, 0, 0, 72, 0, 0, 69, 0, 72, 0, 0, 74, 0, 72, 0, 69, 0, 0, 0,
+  71, 0, 0, 72, 0, 76, 0, 0, 79, 0, 0, 0, 76, 0, 74, 0, 74, 0, 0, 71, 0, 67, 0, 0, 69, 0, 71, 0, 74, 0, 0, 0];
 function music() {
   if (!ac || !running) return;
+  desk();
+  const sixteenth = 60 / 96 / 4;
   if (nextBeat < ac.currentTime) nextBeat = ac.currentTime + .05;
-  while (nextBeat < ac.currentTime + .15) {
-    const d = nextBeat - ac.currentTime, root = [55, 55, 43.65, 49][Math.floor(beat / 16) % 4];
-    if (beat % 4 === 0) tone(140, .14, 'sine', .18, 45, d);
-    if (beat % 2 === 0) tone(root * (beat % 8 === 6 ? 4 : 2), .1, 'sawtooth', .04, 0, d);
-    tone(root * [8, 12, 16, 12][beat % 4], .07, 'triangle', .022, 0, d);
-    nextBeat += .125; beat++;
+  while (nextBeat < ac.currentTime + .2) {
+    const at = nextBeat, step = beat % 16, bar = Math.floor(beat / 16), chord = CHORDS[bar % 4], root = chord[0] - 24;
+    if (step === 0) for (const n of chord) for (const d of [-9, 9]) voice(note(n), at, sixteenth * 17, { gain: .012, attack: .35, cut: 900, sweep: 1600, detune: d });
+    if (step % 8 === 0 || step === 10) { voice(note(36), at, .16, { type: 'sine', gain: .2, cut: 400 }); voice(note(24), at, .2, { type: 'sine', gain: .12, cut: 200 }); }
+    if (step === 4 || step === 12) { drum(at, 1700, .11, .22, 'bandpass'); voice(190, at, .07, { type: 'triangle', gain: .05, cut: 900 }); }
+    if (step % 2 === 0) drum(at, 8000, step % 4 === 2 ? .035 : .018, .05, 'highpass');
+    if (step % 2 === 0) voice(note(root + (step === 14 ? 12 : 0)), at, sixteenth * 1.5, { gain: .075, cut: 650, sweep: 140 });
+    voice(note(chord[[0, 2, 1, 3, 2, 3, 1, 2][beat % 8]] + 12), at, sixteenth * 1.1, { type: 'triangle', gain: .018, cut: 2600, send: .5 });
+    const lead = MELODY[beat % 64];
+    if (lead && bar % 8 >= 4) voice(note(lead), at, sixteenth * 3, { type: 'square', gain: .018, attack: .03, cut: 1500, send: .7 });
+    nextBeat += sixteenth; beat++;
   }
 }
 
@@ -134,10 +177,13 @@ function frame(now) {
       if (level > 2 && Math.random() < .35) cars.push({ lane: ((taken + 2) % 3) - 1, depth: 24.5, color: '#60a5fa' });
       spawn = Math.max(18, 40 - level * 3);
     }
+    boost = Math.max(0, boost - dt);
+    orbSpawn -= dt * speed;
+    if (orbSpawn <= 0) { const l = Math.floor(Math.random() * 3) - 1; for (let i = 0; i < 4; i++) orbs.push({ lane: l, depth: 25 + i * 1.1 }); orbSpawn = 70 + Math.random() * 90; }
     const lv = 1 + Math.floor(score / 900); if (lv !== level) { level = lv; flash = `LEVEL ${level}`; flashTime = 1.4; tone(440, .12); tone(660, .12, 'square', .06, 0, .1); tone(880, .2, 'square', .06, 0, .2); }
     $('score').textContent = score;
   }
-  const pace = running ? speed : 9;
+  const pace = running ? speed * (boost > 0 ? 1.55 : 1) : 9;
   z += pace * dt * .22;
   x += (lane - x) * Math.min(1, dt * 11);
   if (gain) { gain.gain.setTargetAtTime(running ? .05 : 0, ac.currentTime, .1); engine.frequency.setTargetAtTime(45 + (speed % 24) * 4 + level * 6, ac.currentTime, .05); }
@@ -155,13 +201,29 @@ function frame(now) {
     if (car.depth > .8) drawCar(px, py, unit * .68, car.color);
     if (running && before > 1.08 && car.depth <= 1.08) {
       const gap = Math.abs(car.lane - x);
-      if (gap < .62) crash();
+      if (gap < .62 && boost > 0) { car.depth = 0; score += 200; shake = 16 * D; flash = 'SMASH +200'; flashTime = .8; tone(120, .3, 'sawtooth', .2, 40); }
+      else if (gap < .62) crash();
       else if (gap < 1.2 && Math.abs(lane - x) > .12) { score += 150; flash = 'CLOSE CALL +150'; flashTime = 1; tone(900, .2, 'sine', .08, 1800); }
     }
   }
   cars = cars.filter(car => car.depth > .8);
+  for (const o of orbs) {
+    const before = o.depth;
+    if (running) o.depth -= dt * pace * .17;
+    if (o.depth <= .8 || o.taken) continue;
+    const [ox, oy, size] = project(o.lane, o.depth);
+    g.fillStyle = '#fde047'; g.shadowColor = '#facc15'; g.shadowBlur = 18 * D; g.beginPath(); g.arc(ox, oy - size * .22, size * .09, 0, 7); g.fill(); g.shadowBlur = 0;
+    if (running && before > 1.08 && o.depth <= 1.08 && Math.abs(o.lane - x) < .55) {
+      o.taken = true; score += 25; charge = Math.min(1, charge + .125); tone(note(76 + Math.round(charge * 8)), .12, 'sine', .07);
+      if (charge >= 1) { flash = 'BOOST READY'; flashTime = 1; }
+    }
+  }
+  orbs = orbs.filter(o => o.depth > .8 && !o.taken);
+  $('charge').style.width = `${boost > 0 ? boost / 3.5 * 100 : charge * 100}%`;
+  $('boost').classList.toggle('ready', charge >= 1);
   const [px, py, unit] = project(x, 1);
   if (running || !sparks.length) {
+    if (boost > 0) { g.strokeStyle = '#67e8f9'; g.shadowColor = '#22d3ee'; g.shadowBlur = 30 * D; g.lineWidth = 3 * D; g.beginPath(); g.ellipse(px, py - unit * .18, unit * .5, unit * .32, 0, 0, 7); g.stroke(); g.shadowBlur = 0; }
     if (running) for (const s of [-.28, .28]) { g.fillStyle = Math.random() < .5 ? '#67e8f9' : '#f472b6'; g.shadowColor = g.fillStyle; g.shadowBlur = 20 * D; g.fillRect(px + s * unit * .68 - 3 * D, py, 6 * D, (10 + Math.random() * 26) * D); g.shadowBlur = 0; }
     drawCar(px + (lane - x) * unit * .05, py, unit * .68, '#e11d74', true);
   }
@@ -182,10 +244,13 @@ function crash() {
   $('best').textContent = best; $('start').textContent = 'Drive again';
   setTimeout(() => $('menu').classList.remove('hidden'), 900);
 }
-function start() { audio(); running = true; speed = 30; score = 0; level = 1; cars = []; sparks = []; lane = 0; spawn = 20; $('menu').classList.add('hidden'); tone(330, .1); tone(660, .25, 'square', .07, 0, .12); }
+function ignite() { if (!running || charge < 1 || boost > 0) return; charge = 0; boost = 3.5; flash = 'BOOST'; flashTime = .8; tone(220, .7, 'sawtooth', .09, 880); }
+function start() { audio(); charge = 0; boost = 0; orbs = []; orbSpawn = 40; running = true; speed = 30; score = 0; level = 1; cars = []; sparks = []; lane = 0; spawn = 20; $('menu').classList.add('hidden'); tone(330, .1); tone(660, .25, 'square', .07, 0, .12); }
 function move(d) { if (!running) return; const next = Math.max(-1, Math.min(1, lane + d)); if (next !== lane) tone(260, .09, 'triangle', .1, 420); lane = next; }
 $('start').onclick = start;
-addEventListener('keydown', e => { if (['ArrowLeft', 'a', 'A'].includes(e.key)) move(-1); if (['ArrowRight', 'd', 'D'].includes(e.key)) move(1); if ((e.key === ' ' || e.key === 'Enter') && !running) start(); });
+$('boost').addEventListener('pointerdown', e => { e.stopPropagation(); ignite(); });
+$('boost').addEventListener('pointerup', e => e.stopPropagation());
+addEventListener('keydown', e => { if (['ArrowUp', 'w', 'W'].includes(e.key)) ignite(); if (['ArrowLeft', 'a', 'A'].includes(e.key)) move(-1); if (['ArrowRight', 'd', 'D'].includes(e.key)) move(1); if ((e.key === ' ' || e.key === 'Enter') && !running) start(); });
 let sx = null;
 addEventListener('pointerdown', e => { sx = e.clientX; ac?.resume(); });
 addEventListener('pointerup', e => { if (sx === null) return; const dx = e.clientX - sx; if (Math.abs(dx) > 24) move(Math.sign(dx)); else move(e.clientX < innerWidth / 2 ? -1 : 1); sx = null; });

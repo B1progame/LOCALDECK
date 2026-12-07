@@ -4,64 +4,103 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>Night Pursuit</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Night Pursuit","type":"game","genre":"Racing","description":"3D police chase through a city at night. Drift, use nitro, shake off patrol cars, roadblocks and a helicopter. Keyboard, touch, tilt or gamepad.","tags":["demo","3d","police","driving","touch"],"controls":["keyboard","touch","gamepad"],"preferredOrientation":"landscape"}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Night Pursuit","type":"game","genre":"Racing","description":"3D heist chase on an island. Rob banks and gas stations, collect wanted stars, dodge police, helicopters and spike strips, crash for real and bank the money. Keyboard, touch, tilt or gamepad.","tags":["demo","3d","police","driving","touch"],"controls":["keyboard","touch","gamepad"],"preferredOrientation":"landscape"}</script>
 <style>
 /*CSS*/
-.stars { font-size: 24px; letter-spacing: 3px; color: #ffd23f; line-height: 1; text-shadow: 0 0 12px rgba(255,200,40,.7); }
-.stars i { color: rgba(255,255,255,.2); font-style: normal; text-shadow: none; }
-.status { top: calc(66px + env(safe-area-inset-top, 0px)); left: 12px; width: 150px; }
-.status .bar { margin: 3px 0 7px; height: 8px; }
-.status .bar:last-child { margin-bottom: 0; }
-#hp { background: linear-gradient(90deg, #2fbf6a, #7dffa8); }
-#hp.low { background: linear-gradient(90deg, #d92b1f, #ff7a4a); }
-#boost { background: linear-gradient(90deg, #1e7bff, #5ff0ff); }
-.map { position: absolute; right: 12px; top: calc(10px + env(safe-area-inset-top, 0px)); width: 160px; height: 160px; border-radius: 50%; background: var(--glass); border: 2px solid rgba(255,255,255,.2); box-shadow: 0 6px 24px rgba(0,0,0,.4); }
-.corner { top: calc(182px + env(safe-area-inset-top, 0px)); }
-.top-left { min-width: 150px; display: flex; justify-content: space-between; gap: 14px; }
-.bust { position: absolute; left: 50%; top: 36%; transform: translateX(-50%); width: min(240px, 60vw); text-align: center; font-weight: 900; font-style: italic; color: #ff6a5a; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
-.bust .bar i { background: #ff3b30; }
-.cool { position: absolute; left: 50%; top: calc(76px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); font-size: 13px; font-weight: 800; color: #8fe3ff; white-space: nowrap; }
-.card h1 { background: linear-gradient(180deg, #fff 30%, #7fb8ff 60%, #ff5aa8); -webkit-background-clip: text; background-clip: text; }
-@media (max-width: 620px) {
-  .map { width: 100px; height: 100px; }
-  .corner { top: calc(118px + env(safe-area-inset-top, 0px)); }
-  .speed { top: calc(130px + env(safe-area-inset-top, 0px)); }
-  .status { top: calc(60px + env(safe-area-inset-top, 0px)); width: 112px; }
-  .top-left { min-width: 112px; }
-  .top-mid { top: calc(122px + env(safe-area-inset-top, 0px)); }
-  .stars { font-size: 17px; }
-  .cool { top: calc(168px + env(safe-area-inset-top, 0px)); }
+:root { --glass: rgba(10, 14, 24, .62); }
+.hud canvas { width: auto; height: auto; }
+.wallet { top: calc(10px + env(safe-area-inset-top, 0px)); left: 12px; min-width: 168px; }
+.wallet .loot b { font-size: 27px; color: #ffc93c; }
+.wallet .saved { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,.14); display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.wallet .saved b { font-size: 15px; color: #7dffa8; }
+.center { position: absolute; left: 50%; top: calc(10px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: grid; justify-items: center; gap: 6px; text-align: center; }
+.stars { font-size: 28px; letter-spacing: 4px; color: #ffd23f; line-height: 1; text-shadow: 0 0 14px rgba(255,200,40,.65), 0 2px 3px rgba(0,0,0,.6); }
+.stars i { color: rgba(255,255,255,.28); font-style: normal; text-shadow: 0 2px 3px rgba(0,0,0,.4); }
+.stars.seen { animation: alarm .9s steps(2) infinite; }
+@keyframes alarm { 50% { color: #fff; text-shadow: 0 0 18px rgba(255,60,40,.95); } }
+.objective { font-size: 13px; font-weight: 700; background: var(--glass); border-radius: 20px; padding: 4px 13px; white-space: nowrap; }
+.objective b { color: #ffc93c; margin-left: 6px; }
+.objective:empty, .hint:empty { display: none; }
+.hint { font-size: 12px; font-weight: 800; color: #8fe3ff; text-shadow: 0 1px 4px rgba(0,0,0,.8); text-transform: uppercase; letter-spacing: .1em; }
+#map { position: absolute; right: 12px; top: calc(10px + env(safe-area-inset-top, 0px)); width: 188px; height: 188px; border-radius: 50%; border: 2px solid rgba(255,255,255,.28); box-shadow: 0 8px 28px rgba(0,0,0,.45); pointer-events: auto; cursor: pointer; }
+.corner { top: calc(208px + env(safe-area-inset-top, 0px)); }
+#dash { position: absolute; right: 12px; bottom: calc(10px + var(--safe-b)); width: 168px; height: 176px; }
+#status { position: absolute; left: 12px; bottom: calc(12px + var(--safe-b)); width: 96px; height: 134px; background: var(--glass); border-radius: 16px; border: 1px solid rgba(255,255,255,.12); }
+.meter { position: absolute; left: 50%; top: 36%; transform: translateX(-50%); width: min(280px, 64vw); text-align: center; font-weight: 800; text-shadow: 0 2px 8px rgba(0,0,0,.85); }
+.meter .bar { height: 10px; }
+#bust { color: #ff7a6a; font-style: italic; } #bustBar { background: #ff3b30; }
+#heist { top: 62%; font-size: 14px; } #heistBar { background: linear-gradient(90deg, #ffd23f, #ff9d1f); }
+#flash { position: fixed; inset: 0; pointer-events: none; z-index: 4; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(200,20,10,.85)); }
+.popup small { display: block; font-size: clamp(13px, 2.4vw, 17px); font-style: normal; font-weight: 700; margin-top: 4px; white-space: normal; max-width: 90vw; text-shadow: 0 2px 6px rgba(0,0,0,.85); }
+.card h1 { background: linear-gradient(180deg, #fff 30%, #ffd08a 62%, #ff6a3a); -webkit-background-clip: text; background-clip: text; }
+#menu { background: linear-gradient(90deg, rgba(6,9,18,.88) 0%, rgba(6,9,18,.55) 46%, rgba(6,9,18,0) 72%); justify-items: start; text-align: left; }
+#menu .card { justify-items: start; max-width: 430px; margin-left: min(4vw, 40px); }
+#menu .keys { justify-content: flex-start; line-height: 1.9; }
+.steps { display: grid; gap: 6px; font-size: 14px; opacity: .92; list-style: none; counter-reset: s; }
+.steps li { counter-increment: s; display: flex; gap: 10px; align-items: baseline; }
+.steps li::before { content: counter(s); font-weight: 900; color: #ffb02e; }
+#bigmap { padding: 12px; grid-template-rows: auto 1fr auto; gap: 10px; background: rgba(6,10,20,.94); }
+#big { width: 100%; height: 100%; object-fit: contain; min-height: 0; cursor: crosshair; }
+#loading { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: #0b1020; font-weight: 800; letter-spacing: .1em; text-align: center; padding: 20px; }
+#loading[hidden] { display: none; }
+body.playing .touch .pads { right: 190px; bottom: calc(14px + var(--safe-b)); }
+body.playing .zone { bottom: 160px; }
+@media (max-width: 760px) {
+  #map { width: 108px; height: 108px; right: 8px; }
+  .wallet { left: 8px; min-width: 112px; } .wallet .loot b { font-size: 19px; } .wallet .saved b { font-size: 12px; }
+  .center { top: calc(100px + env(safe-area-inset-top, 0px)); }
+  .stars { font-size: 20px; } .objective { font-size: 11px; }
+  .corner { top: calc(126px + env(safe-area-inset-top, 0px)); right: 8px; gap: 5px; } .corner button { width: 34px; height: 34px; font-size: 14px; }
+  #dash { width: 108px; height: 114px; right: auto; left: 8px; top: calc(150px + env(safe-area-inset-top, 0px)); bottom: auto; }
+  #status { left: 8px; bottom: auto; top: calc(272px + env(safe-area-inset-top, 0px)); width: 66px; height: 92px; }
+  body.playing .touch .pads { right: 10px; }
+  body.playing .zone { bottom: 0; }
+  #menu { background: rgba(6,9,18,.72); justify-items: center; text-align: center; }
+  #menu .card { margin: 0; justify-items: center; } #menu .keys { justify-content: center; }
+  .steps { text-align: left; }
+}
+@media (max-height: 520px) and (min-width: 600px) {
+  #map { width: 120px; height: 120px; } .corner { top: calc(10px + env(safe-area-inset-top, 0px)); right: 142px; grid-auto-flow: column; }
+  #dash { width: 120px; height: 126px; } body.playing .touch .pads { right: 140px; }
+  #status { width: 66px; height: 92px; top: calc(80px + env(safe-area-inset-top, 0px)); bottom: auto; }
+  #menu .card { gap: 8px; } #menu .keys { display: none; } .card h1 { font-size: 34px; }
 }
 </style>
 </head>
 <body>
+<div id="loading">COBALT ISLAND …</div>
+<div id="flash"></div>
 <div class="hud" id="hud" hidden>
-  <div class="chip top-left"><span><small data-de="Punkte" data-en="Score">Score</small><b id="score">0</b></span><span><small data-de="Zeit" data-en="Time">Time</small><b id="time">0:00</b></span></div>
-  <div class="chip status"><small data-de="Auto" data-en="Car">Car</small><div class="bar"><i id="hp"></i></div><small>Nitro</small><div class="bar"><i id="boost"></i></div></div>
-  <div class="chip top-mid"><div class="stars" id="stars"></div></div>
-  <div class="cool" id="cool"></div>
-  <canvas class="map" id="map" width="200" height="200"></canvas>
-  <div class="chip speed"><b id="speed">0</b><small>km/h</small></div>
-  <div class="bust" id="bust" hidden><span data-de="GLEICH ERWISCHT" data-en="ABOUT TO BE CAUGHT"></span><div class="bar"><i id="bustBar"></i></div></div>
+  <div class="chip wallet"><div class="loot"><small data-de="Beute dabei" data-en="Loot on board">Loot</small><b id="loot">$0</b></div><div class="saved"><small data-de="Gesichert" data-en="Banked">Banked</small><b id="bank">$0</b></div></div>
+  <div class="center"><div class="stars" id="stars"></div><div class="objective" id="objective"></div><div class="hint" id="hint"></div></div>
+  <canvas id="map" width="200" height="200" aria-label="Map"></canvas>
+  <canvas id="dash" width="168" height="176"></canvas>
+  <canvas id="status" width="96" height="134"></canvas>
+  <div class="meter" id="bust" hidden><span data-de="GLEICH ERWISCHT" data-en="ABOUT TO BE CAUGHT"></span><div class="bar"><i id="bustBar"></i></div></div>
+  <div class="meter" id="heist" hidden><span id="heistName"></span><div class="bar"><i id="heistBar"></i></div></div>
   <div class="popup" id="popup"></div>
   <div class="corner">
     <button id="pauseButton" aria-label="Pause">⏸</button>
     <button id="camButton" aria-label="Camera">🎥</button>
+    <button id="mapButton" aria-label="Map">🗺</button>
+    <button id="radioButton" aria-label="Radio">📻</button>
+    <button id="lightButton" aria-label="Headlights">💡</button>
+    <button id="recoverButton" aria-label="Recover">↺</button>
     <button id="soundButton" aria-label="Sound">🔊</button>
   </div>
 </div>
 
-<div class="screen" id="menu">
+<div class="screen" id="menu" hidden>
   <div class="card">
     <h1>Night<br>Pursuit</h1>
-    <p data-de="Die Polizei ist hinter dir her. Drifte durch die nasse Stadt, häng die Streifen ab und lass dich nicht festsetzen." data-en="The police are after you. Drift through the wet city, shake off the patrols and do not get boxed in."></p>
-    <button class="go" id="start" data-de="Flucht starten" data-en="Start the getaway">Start</button>
+    <ol class="steps" data-de="<li>Halte in einem gelben Kreis und raub den Laden aus.</li><li>Je mehr Beute, desto mehr Sterne: Streifen, Sperren, Nagelbänder, Hubschrauber.</li><li>Häng sie ab und bring das Geld in die Werkstatt (grün).</li>" data-en="<li>Stop inside a yellow circle to rob the place.</li><li>More loot means more stars: patrols, roadblocks, spike strips, helicopters.</li><li>Lose them and take the money to the garage (green).</li>"></ol>
+    <button class="go" id="start" data-de="Losfahren" data-en="Start driving">Start</button>
     <div class="row">
       <button class="ghost" id="tiltButton" hidden data-de="Mit Neigen lenken" data-en="Steer by tilting"></button>
       <button class="ghost" id="menuSound" aria-label="Sound">🔊</button>
       <button class="ghost" id="fullButton" data-de="Vollbild" data-en="Full screen"></button>
     </div>
-    <div class="keys" data-de="<span><kbd>W</kbd> Gas</span><span><kbd>S</kbd> Bremse</span><span><kbd>A</kbd> <kbd>D</kbd> lenken</span><span><kbd>Leertaste</kbd> Handbremse</span><span><kbd>Shift</kbd> Nitro</span><span><kbd>R</kbd> auf die Straße</span><span><kbd>C</kbd> Kamera</span><span>Gamepad: R2 Gas, L2 Bremse, ✕ Handbremse, ○ Nitro</span>" data-en="<span><kbd>W</kbd> throttle</span><span><kbd>S</kbd> brake</span><span><kbd>A</kbd> <kbd>D</kbd> steer</span><span><kbd>Space</kbd> handbrake</span><span><kbd>Shift</kbd> nitro</span><span><kbd>R</kbd> back to the road</span><span><kbd>C</kbd> camera</span><span>Gamepad: R2 throttle, L2 brake, ✕ handbrake, ○ nitro</span>"></div>
+    <div class="keys" data-de="<span><kbd>W</kbd><kbd>S</kbd> Gas, Bremse, rückwärts</span><span><kbd>A</kbd><kbd>D</kbd> lenken</span><span><kbd>Leertaste</kbd> Handbremse</span><span><kbd>Shift</kbd> Nitro</span><span><kbd>C</kbd> Kamera</span><span><kbd>V</kbd> nach hinten sehen</span><span><kbd>M</kbd> Karte</span><span><kbd>N</kbd> Radio</span><span><kbd>H</kbd> Hupe</span><span><kbd>L</kbd> Licht</span><span><kbd>T</kbd> Handschaltung, <kbd>Q</kbd><kbd>E</kbd></span><span><kbd>R</kbd> aufrichten</span><span>Gamepad: R2, L2, ✕ Handbremse, ○ Nitro</span>" data-en="<span><kbd>W</kbd><kbd>S</kbd> throttle, brake, reverse</span><span><kbd>A</kbd><kbd>D</kbd> steer</span><span><kbd>Space</kbd> handbrake</span><span><kbd>Shift</kbd> nitro</span><span><kbd>C</kbd> camera</span><span><kbd>V</kbd> look back</span><span><kbd>M</kbd> map</span><span><kbd>N</kbd> radio</span><span><kbd>H</kbd> horn</span><span><kbd>L</kbd> lights</span><span><kbd>T</kbd> manual gears, <kbd>Q</kbd><kbd>E</kbd></span><span><kbd>R</kbd> recover</span><span>Gamepad: R2, L2, ✕ handbrake, ○ nitro</span>"></div>
     <div class="keys touch-hint" data-de="<span>Links ziehen: lenken</span><span>Rechts: Gas, Bremse, Drift, Nitro</span>" data-en="<span>Drag on the left: steer</span><span>Right: throttle, brake, drift, nitro</span>"></div>
     <p id="menuBest"></p>
   </div>
@@ -75,14 +114,21 @@
   </div>
 </div>
 
+<div class="screen" id="bigmap" hidden>
+  <h2>Cobalt Island</h2>
+  <canvas id="big" aria-label="Map"></canvas>
+  <div class="row"><span data-de="Tippe auf einen Ort, um ihn anzusteuern." data-en="Tap a place to navigate there."></span><button class="ghost" id="mapClose" data-de="Weiter fahren" data-en="Back to driving"></button></div>
+</div>
+
 <div class="screen" id="end" hidden>
   <div class="card">
     <h2 id="endTitle"></h2>
     <div class="stats">
-      <div><small data-de="Zeit" data-en="Time"></small><b id="endTime"></b></div>
-      <div><small data-de="Punkte" data-en="Score"></small><b id="endScore"></b></div>
+      <div><small data-de="Gesichert" data-en="Banked"></small><b id="endBank"></b></div>
+      <div><small data-de="Verloren" data-en="Lost"></small><b id="endLost"></b></div>
       <div><small data-de="Rekord" data-en="Best"></small><b id="endBest"></b></div>
     </div>
+    <p id="endNote"></p>
     <button class="go" id="again" data-de="Nochmal" data-en="Try again"></button>
   </div>
 </div>

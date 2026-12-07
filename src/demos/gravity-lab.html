@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Gravity Lab</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Gravity Lab","type":"simulation","subject":"Physik","topic":"Gravitation","description":"Fling planets into orbit and watch real gravity at work: solar system, double star, three bodies chasing each other and colliding galaxies.","tags":["demo","physics","space","gravity"],"controls":["mouse","touch"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: #04050c; color: #e8ecff; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  .bar { position: fixed; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: max-content; max-width: calc(100vw - 20px); }
+  .top { top: max(12px, env(safe-area-inset-top)); } .bottom { bottom: max(14px, env(safe-area-inset-bottom)); align-items: center; }
+  button { padding: 8px 14px; border: 1px solid #ffffff22; border-radius: 99px; background: #0d1128dd; color: #dbe2ff; font: 650 13px system-ui; cursor: pointer; transition: transform .12s, background .2s; }
+  button:hover { background: #1b2250; } button:active { transform: scale(.96); }
+  button[aria-pressed="true"] { background: #818cf8; border-color: #818cf8; color: #0b0d22; }
+  label { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 99px; background: #0d1128dd; border: 1px solid #ffffff22; font-weight: 650; font-size: 13px; }
+  input[type=range] { width: 90px; accent-color: #a5b4fc; }
+  .info { position: fixed; left: 14px; top: 64px; max-width: 250px; pointer-events: none; color: #aab4e8; }
+  .info b { display: block; color: #fff; font-size: 17px; margin-bottom: 4px; }
+  .info small { display: block; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  @media (max-width: 640px) { .info { top: auto; bottom: 128px; max-width: calc(100vw - 28px); font-size: 12px; } .info b { font-size: 14px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bar top" id="scenes"></div>
+<div class="info"><b id="name"></b><span id="text"></span><small id="count"></small></div>
+<div class="bar bottom">
+  <div id="masses" style="display:contents"></div>
+  <label><span id="speedName"></span><input id="speed" type="range" min="0" max="4" step="0.1" value="1"></label>
+  <button id="trails" aria-pressed="true"></button>
+  <button id="clear"></button>
+</div>
+<script>
+const de = (navigator.language || '').toLowerCase().startsWith('de');
+const t = (a, b) => (de ? a : b);
+const $ = id => document.getElementById(id), c = $('c'), g = c.getContext('2d');
+const G = 1200;
+let bodies = [], dust = [], flashes = [], stars = [], W = 0, H = 0, D = 1, view = 1, mass = 8, drag = null, trails = true, scene = 0, follow = false;
+
+function resize() {
+  D = Math.min(2, devicePixelRatio || 1); W = c.width = innerWidth * D; H = c.height = innerHeight * D;
+  view = Math.min(W, H) / 900;
+  stars = Array.from({ length: 220 }, () => [Math.random() * W, Math.random() * H, Math.random() * 1.6 + .3, Math.random() * 6]);
+  g.fillStyle = '#04050c'; g.fillRect(0, 0, W, H);
+}
+addEventListener('resize', resize); resize();
+
+const COLORS = ['#67e8f9', '#f9a8d4', '#a7f3d0', '#fcd34d', '#c4b5fd', '#fdba74', '#93c5fd'];
+const radius = m => Math.max(2.5, Math.cbrt(m) * 3.2);
+const body = (x, y, vx, vy, m, color, fixed = false) => ({ x, y, vx, vy, m, color: color ?? COLORS[Math.floor(Math.random() * COLORS.length)], r: radius(m), sun: m > 600, fixed, trail: [] });
+/** A body on a circle around `centre`. */
+function orbit(centre, distance, m, color, angle = Math.random() * 6.28, turn = 1) {
+  const v = Math.sqrt(G * (centre.m + m) / distance);
+  return body(centre.x + Math.cos(angle) * distance, centre.y + Math.sin(angle) * distance, centre.vx - Math.sin(angle) * v * turn, centre.vy + Math.cos(angle) * v * turn, m, color);
+}
+
+const SCENES = [
+  { name: t('Sonnensystem', 'Solar system'), text: t('Zieh mit Maus oder Finger: So schleuderst du einen neuen Planeten los. Die gepunktete Linie zeigt seine Bahn.', 'Drag with mouse or finger to fling a new planet. The dotted line shows where it will go.'),
+    build() {
+      const sun = body(0, 0, 0, 0, 3000, '#ffd166'); sun.r = 30; sun.sun = true;
+      const list = [sun, orbit(sun, 70, 2, '#b7a99a'), orbit(sun, 108, 7, '#f6c177'), orbit(sun, 155, 8, '#4ea8ff'), orbit(sun, 205, 4, '#ef6a4c'), orbit(sun, 300, 60, '#d9a86c'), orbit(sun, 395, 40, '#e8d59a')];
+      list.push(orbit(list[5], 24, 0.4, '#cfd6e6'));
+      return list;
+    } },
+  { name: t('Doppelstern', 'Double star'), text: t('Zwei Sonnen umkreisen sich. Weit draußen halten Planeten, weiter innen werden sie fortgeschleudert.', 'Two suns circle each other. Planets survive far out and get flung away close in.'),
+    build() {
+      const v = Math.sqrt(G * 1400 / 4 / 70);
+      const a = body(-70, 0, 0, -v, 1400, '#ffb35c'), b = body(70, 0, 0, v, 1400, '#7cc7ff');
+      const mid = { x: 0, y: 0, vx: 0, vy: 0, m: 2800 };
+      return [a, b, ...[240, 290, 360, 430].map(d => orbit(mid, d, 5))];
+    } },
+  { name: t('Drei Körper', 'Three bodies'), text: t('Die berühmte Acht: Drei gleich schwere Körper jagen einander auf derselben Bahn. Stör sie, und das Chaos beginnt.', 'The famous figure eight: three equal masses chase each other. Disturb them and chaos begins.'),
+    build() {
+      const s = 230, m = 900, v = Math.sqrt(G * m / s);
+      const p = (x, y, vx, vy, color) => { const o = body(x * s, y * s, vx * v, vy * v, m, color); o.sun = false; o.r = 13; return o; };
+      return [p(-0.97000436, 0.24308753, 0.4662036850, 0.4323657300, '#67e8f9'), p(0.97000436, -0.24308753, 0.4662036850, 0.4323657300, '#f9a8d4'), p(0, 0, -0.93240737, -0.86473146, '#fcd34d')];
+    } },
+  { name: t('Galaxien', 'Galaxies'), text: t('Zwei Galaxien mit je 1200 Sternen ziehen aneinander vorbei und reißen sich Arme aus.', 'Two galaxies of 1200 stars each pass by and pull arms out of one another.'),
+    build() {
+      const list = [body(-330, -290, 36, 0, 2400, '#fff2c0'), body(330, 290, -43.2, 0, 2000, '#cfe3ff')];
+      list.forEach((core, k) => {
+        core.r = 9; core.core = true;
+        for (let i = 0; i < 1200; i++) {
+          // circular speed under the same softened pull the stars feel
+          const d = 18 + Math.pow(Math.random(), .7) * (k ? 107 : 130), a = Math.random() * 6.283, v = Math.sqrt(G * core.m * d * d / Math.pow(d * d + 160, 1.5));
+          dust.push({ x: core.x + Math.cos(a) * d, y: core.y + Math.sin(a) * d, vx: core.vx - Math.sin(a) * v, vy: core.vy + Math.cos(a) * v, color: k ? '#8fc4ff' : '#ffd39a' });
+        }
+      });
+      return list;
+    } },
+];
+
+function load(i) {
+  scene = i; dust = []; flashes = [];
+  bodies = SCENES[i].build();
+  $('name').textContent = SCENES[i].name; $('text').textContent = SCENES[i].text;
+  for (const b of $('scenes').children) b.setAttribute('aria-pressed', String(+b.dataset.i === i));
+  g.fillStyle = '#04050c'; g.fillRect(0, 0, W, H);
+}
+$('scenes').innerHTML = SCENES.map((s, i) => `<button data-i="${i}">${s.name}</button>`).join('');
+$('scenes').onclick = e => { if (e.target.dataset.i) load(+e.target.dataset.i); };
+const MASSES = [[t('Mond', 'Moon'), 1], [t('Planet', 'Planet'), 8], [t('Riese', 'Giant'), 80], [t('Stern', 'Star'), 1500]];
+$('masses').innerHTML = MASSES.map(([n, m]) => `<button data-m="${m}" aria-pressed="${m === mass}">${n}</button>`).join('');
+$('masses').onclick = e => { if (!e.target.dataset.m) return; mass = +e.target.dataset.m; for (const b of $('masses').children) b.setAttribute('aria-pressed', String(+b.dataset.m === mass)); };
+$('speedName').textContent = t('Zeit', 'Time');
+$('trails').textContent = t('Spuren', 'Trails');
+$('clear').textContent = t('Neu', 'Reset');
+$('trails').onclick = () => { trails = !trails; $('trails').setAttribute('aria-pressed', String(trails)); };
+$('clear').onclick = () => load(scene);
+
+const world = e => [(e.clientX * D - W / 2) / view, (e.clientY * D - H / 2) / view];
+c.addEventListener('pointerdown', e => { const [x, y] = world(e); drag = { x, y, tx: x, ty: y }; c.setPointerCapture(e.pointerId); });
+c.addEventListener('pointermove', e => { if (drag) [drag.tx, drag.ty] = world(e); });
+c.addEventListener('pointerup', () => {
+  if (!drag) return;
+  const b = body(drag.x, drag.y, (drag.x - drag.tx) * .9, (drag.y - drag.ty) * .9, mass);
+  if (mass >= 1500) { b.color = '#ffd166'; b.r = 22; }
+  bodies.push(b); drag = null;
+});
+c.addEventListener('pointercancel', () => { drag = null; });
+
+function pull(x, y, skip) {
+  let ax = 0, ay = 0;
+  for (const o of bodies) {
+    if (o === skip) continue;
+    const dx = o.x - x, dy = o.y - y, d2 = dx * dx + dy * dy + 30, f = G * o.m / (d2 * Math.sqrt(d2));
+    ax += dx * f; ay += dy * f;
+  }
+  return [ax, ay];
+}
+function step(h) {
+  // velocity Verlet keeps the orbits stable
+  const first = bodies.map(b => pull(b.x, b.y, b));
+  bodies.forEach((b, i) => { b.x += b.vx * h + first[i][0] * h * h / 2; b.y += b.vy * h + first[i][1] * h * h / 2; });
+  const second = bodies.map(b => pull(b.x, b.y, b));
+  bodies.forEach((b, i) => { b.vx += (first[i][0] + second[i][0]) * h / 2; b.vy += (first[i][1] + second[i][1]) * h / 2; });
+  // collisions merge and keep the momentum
+  for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
+    const a = bodies[i], b = bodies[j];
+    if ((a.core && b.core) || Math.hypot(a.x - b.x, a.y - b.y) > (a.r + b.r) * .75) continue;
+    const m = a.m + b.m, big = a.m >= b.m ? a : b;
+    flashes.push({ x: (a.x * a.m + b.x * b.m) / m, y: (a.y * a.m + b.y * b.m) / m, life: 1, color: big.color, size: a.r + b.r });
+    Object.assign(a, { x: (a.x * a.m + b.x * b.m) / m, y: (a.y * a.m + b.y * b.m) / m, vx: (a.vx * a.m + b.vx * b.m) / m, vy: (a.vy * a.m + b.vy * b.m) / m, m, color: big.color, sun: m > 600, r: Math.min(42, Math.max(big.r, Math.cbrt(a.r ** 3 + b.r ** 3))) });
+    bodies.splice(j--, 1);
+  }
+}
+function stepDust(h) {
+  const cores = bodies.filter(b => b.m > 500);
+  for (const p of dust) {
+    for (const o of cores) {
+      const dx = o.x - p.x, dy = o.y - p.y, d2 = dx * dx + dy * dy + 160, f = G * o.m / (d2 * Math.sqrt(d2));
+      p.vx += dx * f * h; p.vy += dy * f * h;
+    }
+    p.x += p.vx * h; p.y += p.vy * h;
+  }
+}
+
+let last = performance.now(), age = 0;
+function frame(now) {
+  const dt = Math.min(.033, (now - last) / 1000) * +$('speed').value; last = now; age += dt;
+  if (dt > 0) {
+    const n = Math.ceil(dt / .002);
+    for (let i = 0; i < n; i++) step(dt / n);
+    const m = Math.ceil(dt / .01);
+    for (let i = 0; i < m; i++) stepDust(dt / m);
+  }
+  g.fillStyle = trails ? 'rgba(4,5,12,.16)' : '#04050c'; g.fillRect(0, 0, W, H);
+  for (const [x, y, r, p] of stars) { g.fillStyle = `rgba(200,215,255,${.25 + .2 * Math.sin(now / 900 + p)})`; g.fillRect(x, y, r * D, r * D); }
+  g.save(); g.translate(W / 2, H / 2); g.scale(view, view);
+  for (const p of dust) { g.fillStyle = p.color; g.fillRect(p.x, p.y, 1.8, 1.8); }
+  for (const b of bodies) {
+    if (b.sun) {
+      const glow = g.createRadialGradient(b.x, b.y, b.r * .4, b.x, b.y, b.r * 3.4);
+      glow.addColorStop(0, b.color); glow.addColorStop(.3, `${b.color}55`); glow.addColorStop(1, `${b.color}00`);
+      g.fillStyle = glow; g.beginPath(); g.arc(b.x, b.y, b.r * 3.4, 0, 7); g.fill();
+    }
+    // lit from the nearest sun
+    const light = bodies.find(o => o.sun && o !== b);
+    let fill = b.color;
+    if (!b.sun && light) {
+      const a = Math.atan2(light.y - b.y, light.x - b.x);
+      fill = g.createRadialGradient(b.x + Math.cos(a) * b.r * .7, b.y + Math.sin(a) * b.r * .7, b.r * .1, b.x, b.y, b.r * 1.5);
+      fill.addColorStop(0, '#fff'); fill.addColorStop(.25, b.color); fill.addColorStop(1, '#0a0c20');
+    }
+    g.fillStyle = fill; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill();
+  }
+  for (const f of flashes) {
+    f.life -= .03;
+    g.strokeStyle = f.color; g.globalAlpha = Math.max(0, f.life); g.lineWidth = 4 * f.life; g.beginPath(); g.arc(f.x, f.y, f.size + (1 - f.life) * 70, 0, 7); g.stroke(); g.globalAlpha = 1;
+  }
+  flashes = flashes.filter(f => f.life > 0);
+  bodies = bodies.filter(b => Math.abs(b.x) < 4000 && Math.abs(b.y) < 4000);
+  if (drag) {
+    let x = drag.x, y = drag.y, vx = (drag.x - drag.tx) * .9, vy = (drag.y - drag.ty) * .9;
+    g.fillStyle = '#ffffffaa';
+    for (let i = 0; i < 360; i++) {
+      const [ax, ay] = pull(x, y); vx += ax * .012; vy += ay * .012; x += vx * .012; y += vy * .012;
+      if (i % 7 === 0) g.fillRect(x - 1.5, y - 1.5, 3, 3);
+      if (bodies.some(b => Math.hypot(b.x - x, b.y - y) < b.r)) break;
+    }
+    g.strokeStyle = '#818cf8'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(drag.x, drag.y); g.lineTo(drag.tx, drag.ty); g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(drag.x, drag.y, radius(mass), 0, 7); g.fill();
+  }
+  g.restore();
+  $('count').textContent = `${bodies.length} ${t('Körper', 'bodies')}${dust.length ? ` · ${dust.length} ${t('Sterne', 'stars')}` : ''}`;
+  requestAnimationFrame(frame);
+}
+load(0);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
