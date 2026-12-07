@@ -4,207 +4,443 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Hollow Hall</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Hollow Hall","type":"game","genre":"horror","description":"First person horror in a dark house. Find three keys with your flashlight and reach the front door. Something hears every step you take, so sneak.","tags":["demo","horror","first-person","3d"],"controls":["keyboard","mouse","touch"],"preferredOrientation":"landscape"}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Hollow Hall","type":"game","genre":"horror","description":"Realistic first person horror in an abandoned family house. Textured rooms, a real flashlight with a dying battery, doors, closets to hide in, notes to read and something tall that listens to every step. Find three keys and get out. Three difficulty levels.","tags":["demo","horror","first-person","3d"],"controls":["keyboard","mouse","touch"],"preferredOrientation":"landscape"}</script>
 <style>
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; background: #000; color: #d8cfc4; font: 15px/1.45 Georgia, 'Times New Roman', serif; overflow: hidden; touch-action: none; user-select: none; }
+  html, body { height: 100%; background: #000; color: #cfc4b4; font: 15px/1.5 Georgia, 'Times New Roman', serif; overflow: hidden; touch-action: none; user-select: none; }
   #view { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; background: #000; }
-  .vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 40%, #000d 100%); }
-  .hud { position: fixed; left: 14px; top: 12px; font-size: 14px; letter-spacing: .08em; text-shadow: 0 0 6px #000; pointer-events: none; }
-  .hud b { color: #e3b55e; }
-  .meter { margin-top: 6px; width: 150px; height: 7px; border: 1px solid #6b5f52; }
-  .meter i { display: block; height: 100%; background: #b3412c; width: 0; transition: width .15s; }
-  .msg { position: fixed; left: 0; right: 0; bottom: 18%; text-align: center; font-size: 17px; font-style: italic; opacity: 0; transition: opacity .5s; text-shadow: 0 0 8px #000; pointer-events: none; }
-  .screen { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; background: #000d; padding: 20px; }
+  #grain { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: overlay; opacity: .22; image-rendering: pixelated; }
+  .vig { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 35%, #000c 100%); }
+  #fear { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 30%, #7a0000 130%); opacity: 0; mix-blend-mode: multiply; }
+  #flash { position: fixed; inset: 0; pointer-events: none; background: #fff; opacity: 0; }
+  #slats { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: repeating-linear-gradient(0deg, #000 0 14px, transparent 14px 24px); transition: opacity .25s; }
+  .hud { position: fixed; left: 14px; top: 12px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 0 6px #000; pointer-events: none; display: grid; gap: 7px; }
+  .hud b { color: #e3b55e; font-weight: 400; }
+  .meter { width: 130px; height: 5px; border: 1px solid #6b5f52aa; background: #0008; } .meter i { display: block; height: 100%; width: 100%; background: #c9bba8; transition: width .12s; }
+  #bat i { background: #e3b55e; } #bat.low i { background: #b3412c; } #sta i { background: #8aa7a0; }
+  .msg { position: fixed; left: 0; right: 0; bottom: 17%; text-align: center; font-size: 18px; font-style: italic; opacity: 0; transition: opacity .6s; text-shadow: 0 0 10px #000, 0 0 3px #000; pointer-events: none; padding: 0 20px; }
+  .prompt { position: fixed; left: 0; right: 0; bottom: 26%; text-align: center; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; opacity: 0; transition: opacity .2s; pointer-events: none; text-shadow: 0 0 6px #000; }
+  .screen { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; background: radial-gradient(ellipse at center, #120808ee, #000 85%); padding: 20px; overflow: auto; }
   .screen[hidden] { display: none; }
-  .screen h1 { font-size: clamp(38px, 9vw, 84px); font-weight: 400; letter-spacing: .18em; color: #c9bba8; text-shadow: 0 0 30px #7a1f12; }
-  .screen p { max-width: 460px; margin: 14px auto 22px; opacity: .8; }
-  button { font: inherit; letter-spacing: .12em; text-transform: uppercase; color: #e9dfd2; background: transparent; border: 1px solid #8a7a66; padding: 12px 28px; cursor: pointer; min-height: 46px; }
-  button:hover, button:focus-visible { background: #8a7a6622; outline: none; }
-  #stick, #look { position: fixed; bottom: 0; top: 40%; display: none; }
-  #stick { left: 0; width: 45%; } #look { right: 0; width: 55%; }
+  .screen h1 { font-size: clamp(40px, 10vw, 96px); font-weight: 400; letter-spacing: .22em; color: #cbb9a2; text-shadow: 0 0 40px #8d1c12, 0 0 3px #000; animation: flick 6s infinite; }
+  @keyframes flick { 0%, 94%, 100% { opacity: 1; } 95% { opacity: .35; } 96% { opacity: 1; } 97% { opacity: .5; } }
+  .screen p { max-width: 520px; margin: 14px auto; opacity: .82; }
+  button { font: inherit; letter-spacing: .14em; text-transform: uppercase; color: #e9dfd2; background: transparent; border: 1px solid #8a7a66; padding: 11px 26px; cursor: pointer; min-height: 46px; margin: 4px; }
+  button:hover, button:focus-visible { background: #8a7a6628; outline: none; } button[aria-pressed="true"] { background: #8d1c1244; border-color: #c4523f; }
+  .keys { font-size: 12px; opacity: .55; margin-top: 16px; max-width: 520px; margin-inline: auto; }
+  #note { position: fixed; inset: 0; display: grid; place-items: center; background: #000a; padding: 20px; } #note[hidden] { display: none; }
+  #note div { max-width: 460px; padding: 30px 34px; background: #cdbd9a; color: #2a1d12; font-family: 'Courier New', monospace; font-size: 15px; line-height: 1.6; transform: rotate(-1.2deg); box-shadow: 0 0 60px #000; background-image: radial-gradient(circle at 20% 10%, #fff3, transparent 50%), radial-gradient(circle at 80% 90%, #4a2e1255, transparent 55%); }
+  #note small { display: block; margin-top: 14px; opacity: .6; text-align: right; }
+  #stick, #look { position: fixed; bottom: 0; top: 35%; display: none; } #stick { left: 0; width: 42%; } #look { right: 0; width: 58%; }
   .touch #stick, .touch #look { display: block; }
-  .tbtn { position: fixed; right: 14px; top: 12px; display: none; padding: 8px 14px; min-height: 40px; }
-  .touch .tbtn { display: block; }
-  .keys { font-size: 12px; opacity: .6; margin-top: 18px; }
+  .tb { position: fixed; right: 12px; display: none; min-width: 64px; padding: 8px 12px; font-size: 12px; z-index: 3; } .touch .tb { display: block; }
+  #bUse { bottom: 22%; } #bLamp { bottom: 34%; } #bRun { bottom: 10%; }
 </style>
 </head>
 <body>
-<canvas id="view" width="400" height="240" aria-label="First person view of a dark house"></canvas>
-<div class="vignette"></div>
-<div class="hud"><div>KEYS <b id="keys">0 / 3</b></div><div class="meter" title="Noise"><i id="noise"></i></div></div>
-<button class="tbtn" id="lamp" type="button">Light</button>
-<div class="msg" id="msg"></div>
+<canvas id="view" width="420" height="240" aria-label="First person view of a dark house"></canvas>
+<canvas id="grain" width="160" height="90"></canvas>
+<div class="vig"></div><div id="fear"></div><div id="slats"></div><div id="flash"></div>
+<div class="hud"><div>Keys <b id="keys">0 / 3</b> &nbsp; Notes <b id="notes">0 / 5</b></div><div class="meter" id="bat" title="Flashlight battery"><i></i></div><div class="meter" id="sta" title="Stamina"><i></i></div></div>
+<div class="prompt" id="prompt"></div><div class="msg" id="msg"></div>
+<div id="note" hidden><div><span id="noteText"></span><small>[ press E or tap to put it away ]</small></div></div>
 <div id="stick"></div><div id="look"></div>
-<div class="screen" id="start"><div><h1>HOLLOW HALL</h1><p>You woke up in a house that is not yours. Three keys open the front door. The thing in the halls cannot see, but it hears everything.</p><button id="go" type="button">Enter</button><p class="keys">W A S D or arrows to move, hold Shift to run (loud), move the mouse to look, F for the flashlight. Touch: left side moves, right side looks.</p></div></div>
+<button class="tb" id="bUse" type="button">Use</button><button class="tb" id="bLamp" type="button">Light</button><button class="tb" id="bRun" type="button">Run</button>
+<div class="screen" id="start"><div>
+  <h1>HOLLOW HALL</h1>
+  <p>You wake up on the cold floor of a house you do not know. The front door is chained shut. Three keys are hidden in the rooms. Something tall walks the halls. It cannot see well, but it hears everything.</p>
+  <div id="levels"><button type="button" data-d="0">Gentle</button><button type="button" data-d="1" aria-pressed="true">Nightmare</button><button type="button" data-d="2">Hollow</button></div>
+  <button id="go" type="button">Enter the house</button>
+  <p class="keys">W A S D move, mouse looks (click the picture), Shift run, F flashlight, E use / read / hide / close doors, Esc pause. On touch: left thumb moves, right thumb looks, buttons for the rest. Headphones recommended. Contains frightening scenes.</p>
+  <p class="keys" id="best"></p>
+</div></div>
+<div class="screen" id="pause" hidden><div><h1 style="font-size:clamp(30px,6vw,56px)">PAUSED</h1><button id="resume" type="button">Resume</button> <button id="quit" type="button">Give up</button></div></div>
 <div class="screen" id="end" hidden><div><h1 id="endTitle"></h1><p id="endText"></p><button id="again" type="button">Again</button></div></div>
 <script>
 (() => {
 'use strict';
-const MAP = [
-'########################',
-'#..#.........#.........#',
-'#..#..####...#..#####..#',
-'#..#..#..#...#..#...#..#',
-'#.....#..#.......#..#..#',
-'####.##..####.####..#..#',
-'#..............#......##',
-'#.######.####..#.####..#',
-'#.#....#.#.....#.#....##',
-'#.#....#.#.#####.#.###.#',
-'#.#.####...#...#.#.#...#',
-'#.#......###.#.#...#.###',
-'#.######.....#.#####...#',
-'#......#.#####.......#.#',
-'######.#.#...#.#####.#.#',
-'#......#.#.#.#.#...#.#.#',
-'#.######.#.#.#.#.#.#.#.#',
-'#.#......#.#...#.#...#.#',
-'#.#.######.#####.#####.#',
-'#.#.#..........#.......#',
-'#...#.########.#.#####.#',
-'#.###.#......#.#.#...#.#',
-'#.....#.####...#...#...#',
-'########################'];
-const W = MAP[0].length, H = MAP.length;
-const wall = (x, y) => { const c = MAP[Math.floor(y)]?.[Math.floor(x)]; return c === undefined || c === '#'; };
-const cvs = document.getElementById('view'), g = cvs.getContext('2d');
-let VW = 400, VH = 240;
-function resize() { const r = innerWidth / innerHeight; VH = 230; VW = Math.max(300, Math.min(520, Math.round(VH * r))); cvs.width = VW; cvs.height = VH; }
+const $ = id => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const hash = (x, y, s) => { let h = (x * 374761393 + y * 668265263 + s * 982451653) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const vnoise = (x, y, s = 0) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf); const a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+const fbm = (x, y, s = 0) => vnoise(x, y, s) * .55 + vnoise(x * 2, y * 2, s + 7) * .3 + vnoise(x * 4, y * 4, s + 13) * .15;
+
+/* ====== procedural textures, 64 x 64 rgb ====== */
+const T = 64;
+function tex(fn) { const d = new Uint8Array(T * T * 3); for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const c = fn(x, y); const o = (y * T + x) * 3; d[o] = clamp(c[0], 0, 255); d[o + 1] = clamp(c[1], 0, 255); d[o + 2] = clamp(c[2], 0, 255); } return d; }
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const damp = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+const stain = (x, y, s) => clamp((fbm(x * .06, y * .035, s) - .42) * 3.2);
+const TEX = {};
+TEX.brick = tex((x, y) => { const row = y >> 3, off = (row & 1) * 8, bx = (x + off) & 15, by = y & 7; const n = fbm(x * .3, y * .3, 1); if (bx === 0 || by === 0) return damp([58, 52, 48], .7 + n * .5); let c = mix([112, 56, 42], [78, 38, 32], hash(Math.floor((x + off) / 16), row, 4)); c = damp(c, .6 + n * .7); return damp(mix(c, [30, 40, 30], stain(x, y, 2) * .55), 1 - y / 190); });
+TEX.paper = tex((x, y) => { let c = [92, 86, 58]; if ((x & 7) < 2) c = damp(c, .78); if (((x * 5 + y * 3) % 29) < 2 && (x & 7) > 3) c = mix(c, [150, 130, 90], .55); const n = fbm(x * .25, y * .25, 5); c = damp(c, .62 + n * .6); c = mix(c, [46, 30, 18], stain(x, y, 8) * .7); if (y > 54) c = damp(c, .6); if (y < 4) c = damp(c, .75); return c; });
+TEX.blood = tex((x, y) => { const o = (y * T + x) * 3; let c = [TEX.paper[o], TEX.paper[o + 1], TEX.paper[o + 2]]; const s = vnoise(x * .16, y * .05, 21) * .6 + vnoise(x * .5, y * .3, 22) * .4; if (s > .55 && y > 6) c = mix(c, [110, 8, 8], clamp((s - .55) * 7)); if (Math.hypot(x - 32, y - 30) < 11 && vnoise(x * .4, y * .4, 3) > .35) c = mix(c, [90, 6, 6], .9); return c; });
+TEX.floor = tex((x, y) => { const plank = y >> 4, seam = (y & 15) === 0, shift = Math.floor(hash(plank, 2, 6) * 64); const g = fbm((x + shift) * .08, y * 1.3, 9); let c = mix([72, 46, 28], [52, 32, 20], hash(plank, 1, 3)); c = damp(c, .55 + g * .8); if (seam || (((x + shift) % 64) === 0 && hash(plank, 5, 9) > .6)) c = damp(c, .35); return mix(c, [24, 20, 16], stain(x, y, 11) * .6); });
+TEX.ceil = tex((x, y) => { let c = [96, 92, 84]; c = damp(c, .6 + fbm(x * .15, y * .15, 15) * .6); const r = Math.hypot(x - 20, y - 40); if (r > 9 && r < 12) c = mix(c, [70, 50, 24], .55); if (Math.abs(x - y * .8 - 8) < .8 && y > 10 && y < 50) c = damp(c, .45); return c; });
+TEX.door = tex((x, y) => { let c = damp([86, 54, 30], .6 + fbm(x * .1, y * 1.2, 17) * .7); const panel = (x > 8 && x < 55) && ((y > 6 && y < 28) || (y > 34 && y < 58)); if (panel) { const edge = x < 11 || x > 52 || y < 9 || (y > 25 && y < 28) || (y > 34 && y < 37) || y > 55; c = edge ? damp(c, 1.25) : damp(c, .78); } if (Math.hypot(x - 51, y - 33) < 2.6) c = [190, 150, 70]; return mix(c, [20, 16, 12], stain(x, y, 19) * .5); });
+TEX.front = tex((x, y) => { let c = damp([48, 40, 34], .6 + fbm(x * .1, y * 1.2, 23) * .6); if (y % 20 > 17) c = [34, 36, 40]; if (Math.abs(x - 32) < 2 && y > 8 && y < 56) c = [120, 120, 124]; if (Math.hypot(x - 32, y - 32) < 6) c = [140, 28, 20]; return c; });
+TEX.closet = tex((x, y) => { let c = damp([60, 52, 40], .7 + fbm(x * 1.5, y * .1, 29) * .5); if (x % 8 === 0) c = damp(c, .35); if (y > 50 || y < 5) c = damp(c, .6); if (Math.hypot(x - 32, y - 34) < 2.2) c = [160, 130, 70]; return c; });
+TEX.shelf = tex((x, y) => { if (y % 16 < 2 || y > 61) return [38, 24, 14]; const book = Math.floor(x / 4) + Math.floor(y / 16) * 17, h = hash(book, 2, 5); if (h < .12) return [18, 14, 10]; const hue = hash(book, 4, 6); const base = hue < .3 ? [110, 34, 30] : hue < .55 ? [40, 66, 84] : hue < .8 ? [74, 56, 30] : [48, 74, 50]; return damp(base, .5 + hash(book, 9, 1) * .5 - (x % 4 === 0 ? .25 : 0)); });
+TEX.wood = tex((x, y) => { const g = fbm(x * .06, y * 1.5, 31); let c = damp([84, 52, 30], .5 + g * .9); if (y % 21 === 0 || x % 31 === 0) c = damp(c, .5); return c; });
+const WALLTEX = { '#': TEX.brick, 'W': TEX.paper, 'B': TEX.blood, 'D': TEX.door, 'F': TEX.front, 'H': TEX.closet, 'S': TEX.shelf, 'c': TEX.wood };
+
+/* ====== the house ====== */
+const W = 32, H = 32;
+const grid = Array.from({ length: H }, () => Array(W).fill('#'));
+const set = (x, y, ch) => { grid[y][x] = ch; };
+const fill = (x0, y0, x1, y1, ch) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, ch); };
+fill(1, 1, 30, 30, 'W');
+const rooms = { hall: [1, 14, 30, 15], kitchen: [2, 3, 9, 12], dining: [11, 3, 19, 12], library: [21, 3, 29, 12], bedroom: [2, 17, 9, 28], bath: [11, 17, 15, 28], nursery: [17, 17, 22, 28], study: [24, 17, 29, 28] };
+for (const [x0, y0, x1, y1] of Object.values(rooms)) fill(x0, y0, x1, y1, '.');
+for (const [x, y] of [[5, 13], [15, 13], [25, 13], [5, 16], [13, 16], [19, 16], [26, 16], [10, 7], [20, 7], [10, 22], [16, 22], [23, 22]]) set(x, y, 'D');
+set(0, 14, 'F'); set(0, 15, 'F');
+for (const [x, y] of [[8, 13], [16, 16], [12, 16], [10, 12]]) if (grid[y][x] === 'W') set(x, y, 'B');
+for (const [x, y] of [[1, 6], [20, 10], [1, 24], [23, 26]]) set(x, y, 'H');
+for (let x = 22; x <= 28; x++) set(x, 2, 'S');
+for (let y = 3; y <= 6; y++) set(30, y, 'S');
+for (const [x0, y0, x1, y1] of [[5, 7, 6, 8], [14, 6, 16, 8], [3, 19, 4, 21], [8, 19, 9, 19], [12, 18, 12, 19], [25, 20, 27, 20], [19, 20, 20, 21], [27, 25, 28, 26], [23, 4, 24, 5], [3, 4, 4, 4]]) fill(x0, y0, x1, y1, 'c');
+const doors = new Map();
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (grid[y][x] === 'D') doors.set(x + ',' + y, { x, y, open: 0, want: 0 });
+const solidAt = (x, y) => { const c = grid[Math.floor(y)]?.[Math.floor(x)]; if (c === undefined) return true; if (c === '.') return false; if (c === 'D') return doors.get(Math.floor(x) + ',' + Math.floor(y)).open < .55; return true; };
+const passable = (x, y) => { const c = grid[y]?.[x]; return c === '.' || c === 'D'; };
+
+/* ====== lights, baked in three groups so that each one can flicker alone ====== */
+const LIGHTS = [[4, 14.5, 'a', 1.0], [12, 14.5, 'b', .9], [20, 14.5, 'a', 1.0], [28, 14.5, 'c', .8], [6, 6, 'c', .7], [15, 5, 'b', .55], [26, 10, 'c', .6], [4, 24, 'a', .5], [13, 22, 'b', .6], [21, 24, 'c', .45], [26, 22, 'b', .5]];
+const lmap = { a: new Float32Array(W * H), b: new Float32Array(W * H), c: new Float32Array(W * H) };
+function los(x0, y0, x1, y1) { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 4); for (let i = 1; i < n; i++) { const t = i / n; if (solidAt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)) return false; } return true; }
+function bake() { for (const k in lmap) lmap[k].fill(0); for (const [lx, ly, grp, power] of LIGHTS) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (grid[y][x] !== '.' && grid[y][x] !== 'D') continue; const d = Math.hypot(x + .5 - lx, y + .5 - ly); if (d > 9) continue; if (!los(lx, ly, x + .5, y + .5)) continue; lmap[grp][y * W + x] += power * .8 / (1 + d * d * .28); } }
+bake();
+
+/* ====== things to find ====== */
+const keys = [{ x: 27.5, y: 4.5, got: false }, { x: 19.5, y: 27.5, got: false }, { x: 3.5, y: 27.5, got: false }];
+const NOTES = [
+  ['Day 3. The doctor says the noises are stress. The children stopped sleeping. They draw the tall man with no eyes and say he stands in the hall at night.', 14.5, 9.5],
+  ['He only follows sound. Mother told us: when he walks, stand still. When he runs, find a closet. Do not look at his face for long.', 8.5, 5.5],
+  ['We locked three keys in three rooms so he could not leave with us. It was the wrong house to lock a door in.', 4.5, 22.5],
+  ['If you read this, you woke up in the hall. Everyone does. The flashlight is the only thing that helps, and it does not last. Save it for the dark rooms.', 21.5, 19.5],
+  ['The front door is not the way out. It is the way in. Take the keys anyway. Run.', 25.5, 26.5],
+].map(([text, x, y]) => ({ text, x, y, got: false }));
+const BATTS = [[11.5, 4.5], [13.5, 25.5], [27.5, 18.5], [3.5, 10.5], [20.5, 14.5]].map(([x, y]) => ({ x, y, got: false }));
+
+/* ====== sprite art, painted once ====== */
+function paintCanvas(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); return c; }
+function toSprite(c, noise) { const gx = c.getContext('2d'), im = gx.getImageData(0, 0, c.width, c.height), d = im.data; for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 8) continue; const n = (hash(i >> 2, 3, 77) - .5) * noise; d[i] = clamp(d[i] + n, 0, 255); d[i + 1] = clamp(d[i + 1] + n, 0, 255); d[i + 2] = clamp(d[i + 2] + n, 0, 255); } return { w: c.width, h: c.height, data: new Uint32Array(d.buffer.slice(0)) }; }
+function creature(frame) {
+  return toSprite(paintCanvas(128, 256, (g, w) => {
+    g.translate(w / 2, 0); const lean = frame === 1 ? 5 : frame === 2 ? 0 : -3, lunge = frame === 2;
+    const body = g.createLinearGradient(-30, 0, 30, 0); body.addColorStop(0, '#141012'); body.addColorStop(.5, '#2a2326'); body.addColorStop(1, '#0d0a0c'); g.fillStyle = body;
+    const st = frame === 1 ? 6 : 0;
+    g.beginPath(); g.moveTo(-14, 150); g.lineTo(-18 + st, 250); g.lineTo(-9 + st, 250); g.lineTo(-2, 150); g.fill();
+    g.beginPath(); g.moveTo(14, 150); g.lineTo(18 - st, 250); g.lineTo(9 - st, 250); g.lineTo(2, 150); g.fill();
+    g.beginPath(); g.moveTo(-26 + lean, 78); g.bezierCurveTo(-34, 120, -30, 160, -22, 205); g.lineTo(-10, 190); g.lineTo(-2, 214); g.lineTo(8, 188); g.lineTo(18, 210); g.bezierCurveTo(30, 160, 34, 120, 26 + lean, 78); g.closePath(); g.fill();
+    g.strokeStyle = '#1b1517'; g.lineCap = 'round'; g.lineJoin = 'round';
+    const arm = (sx, dir) => { g.lineWidth = 7; g.beginPath(); g.moveTo(sx + lean, 84); const ex = lunge ? sx + dir * 10 : sx + dir * (frame === 1 ? 14 : 8), ey = lunge ? 40 : 210; if (lunge) g.quadraticCurveTo(sx + dir * 20, 80, ex, ey); else g.quadraticCurveTo(sx + dir * 20, 140, ex, ey); g.stroke(); g.lineWidth = 2.2; for (let f = -2; f <= 2; f++) { g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex + f * 4 + dir * 2, ey + (lunge ? -26 : 26)); g.stroke(); } };
+    arm(-24, -1); arm(24, 1);
+    g.fillStyle = '#2b2427'; g.beginPath(); g.moveTo(-7 + lean, 84); g.lineTo(-5 + lean * 1.4, 52); g.lineTo(5 + lean * 1.4, 52); g.lineTo(7 + lean, 84); g.fill();
+    const hx = lean * 1.8 + (lunge ? 0 : 4), hy = lunge ? 30 : 36;
+    const face = g.createRadialGradient(hx - 4, hy - 8, 2, hx, hy, 30); face.addColorStop(0, '#d9d2c8'); face.addColorStop(.6, '#a79f95'); face.addColorStop(1, '#4c4640');
+    g.fillStyle = face; g.beginPath(); g.ellipse(hx, hy, 15, 27, lunge ? 0 : .12, 0, 7); g.fill();
+    g.fillStyle = '#050304'; g.beginPath(); g.ellipse(hx - 6, hy - 6, 4.8, 7.5, .1, 0, 7); g.fill(); g.beginPath(); g.ellipse(hx + 6.5, hy - 6, 4.8, 7.5, -.1, 0, 7); g.fill();
+    g.fillStyle = lunge ? '#ffefe0' : '#e8e0d0'; g.fillRect(hx - 6.5, hy - 5.5, 1.6, 1.6); g.fillRect(hx + 6, hy - 5.5, 1.6, 1.6);
+    g.fillStyle = '#060203'; g.beginPath(); g.ellipse(hx, hy + (lunge ? 15 : 14), lunge ? 7.5 : 3.4, lunge ? 13 : 8, 0, 0, 7); g.fill();
+    if (lunge) { g.fillStyle = '#d8cfc0'; for (let i = -3; i <= 3; i++) { g.fillRect(hx + i * 2 - .6, hy + 4, 1.3, 5); g.fillRect(hx + i * 2 - .6, hy + 22, 1.3, 5); } }
+    g.strokeStyle = '#33292a'; g.lineWidth = 1; g.beginPath(); g.moveTo(hx - 3, hy - 17); g.lineTo(hx - 1, hy - 2); g.stroke();
+    g.strokeStyle = '#0b0809'; g.lineWidth = 1.3; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(hx - 12 + i * 3, hy - 22); g.quadraticCurveTo(hx - 18 + i * 4, hy + 10, hx - 16 + i * 4.5 + frame, hy + 52 + i * 2); g.stroke(); }
+  }), 26);
+}
+const FRAMES = [creature(0), creature(1), creature(2)];
+const apparition = toSprite(paintCanvas(64, 128, g => { g.fillStyle = '#050304'; g.beginPath(); g.ellipse(32, 14, 6, 11, 0, 0, 7); g.fill(); g.fillRect(27, 22, 10, 55); g.fillRect(20, 28, 5, 70); g.fillRect(39, 28, 5, 70); g.fillRect(27, 76, 4, 50); g.fillRect(33, 76, 4, 50); g.fillStyle = '#fff'; g.fillRect(28, 11, 2, 2); g.fillRect(34, 11, 2, 2); }), 14);
+const keySprite = toSprite(paintCanvas(32, 32, g => { g.strokeStyle = '#f2c35a'; g.fillStyle = '#f2c35a'; g.lineWidth = 3.4; g.beginPath(); g.arc(16, 9, 6, 0, 7); g.stroke(); g.fillRect(14.3, 14, 3.4, 15); g.fillRect(17, 22, 6, 3); g.fillRect(17, 17, 4.5, 3); }), 12);
+const paperSprite = toSprite(paintCanvas(32, 32, g => { g.fillStyle = '#d6c8a2'; g.save(); g.translate(16, 17); g.rotate(-.18); g.fillRect(-10, -12, 20, 24); g.fillStyle = '#6a553a'; for (let i = 0; i < 6; i++) g.fillRect(-7, -8 + i * 4, 14 - (i % 3) * 3, 1.4); g.restore(); }), 12);
+const battSprite = toSprite(paintCanvas(32, 32, g => { g.fillStyle = '#2a2d33'; g.fillRect(11, 9, 10, 18); g.fillStyle = '#d6a43a'; g.fillRect(11, 13, 10, 7); g.fillStyle = '#9a9ea6'; g.fillRect(14, 6, 4, 3); }), 10);
+
+/* ====== sound ====== */
+let ac = null, master, reverb, droneGain, staticGain, noiseBuf, panCreature;
+function audioInit() {
+  if (ac) return; const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A();
+  master = ac.createGain(); master.gain.value = .9; master.connect(ac.destination);
+  const len = ac.sampleRate * 2.2, ir = ac.createBuffer(2, len, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+  reverb = ac.createConvolver(); reverb.buffer = ir; const rg = ac.createGain(); rg.gain.value = .5; reverb.connect(rg); rg.connect(master);
+  noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); { const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  droneGain = ac.createGain(); droneGain.gain.value = .05; droneGain.connect(master);
+  for (const f of [41, 61.7, 88.5]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 130; const lfo = ac.createOscillator(); lfo.frequency.value = .05 + Math.random() * .1; const lg = ac.createGain(); lg.gain.value = 8; lfo.connect(lg); lg.connect(o.frequency); lfo.start(); o.connect(lp); lp.connect(droneGain); o.start(); }
+  const ns = ac.createBufferSource(); ns.buffer = noiseBuf; ns.loop = true; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = .8; staticGain = ac.createGain(); staticGain.gain.value = 0; panCreature = ac.createStereoPanner ? ac.createStereoPanner() : null;
+  ns.connect(bp); bp.connect(staticGain); if (panCreature) { staticGain.connect(panCreature); panCreature.connect(master); } else staticGain.connect(master); ns.start();
+}
+function panned(g, pan) { if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); return p; } return g; }
+function noiseHit(t, len, freq, q, vol, pan = 0, wet = .3) { if (!ac) return; const s = ac.createBufferSource(); s.buffer = noiseBuf; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; const g = ac.createGain(); g.gain.setValueAtTime(vol, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + t + len); s.connect(f); f.connect(g); const out = panned(g, pan); out.connect(master); const w = ac.createGain(); w.gain.value = wet; out.connect(w); w.connect(reverb); s.start(ac.currentTime + t, Math.random()); s.stop(ac.currentTime + t + len + .05); }
+function tone(f, to, len, vol, type = 'sine', pan = 0, wet = .4) { if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), ac.currentTime + len); g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + len); o.connect(g); const out = panned(g, pan); out.connect(master); const w = ac.createGain(); w.gain.value = wet; out.connect(w); w.connect(reverb); o.start(); o.stop(ac.currentTime + len + .05); }
+const sfx = {
+  step(v = .12, pan = 0) { noiseHit(0, .09, 160 + Math.random() * 80, 1.2, v, pan, .15); noiseHit(.01, .05, 900, 2, v * .25, pan, .1); },
+  creak() { tone(180 + Math.random() * 60, 70, .9, .05, 'sawtooth', 0, .5); noiseHit(0, .8, 900, 6, .03, 0, .5); },
+  key() { [1319, 1760, 2093].forEach((f, i) => setTimeout(() => tone(f, f * .99, 1.4, .07, 'sine', 0, .8), i * 90)); },
+  paper() { noiseHit(0, .22, 3500, .7, .1, 0, .1); },
+  bang(pan) { noiseHit(0, .5, 90, .6, .6, pan, .9); tone(70, 38, .6, .4, 'sine', pan, .8); },
+  growl(pan) { tone(95, 55, 1.3, .22, 'sawtooth', pan, .5); noiseHit(0, 1.2, 420, 2, .1, pan, .5); },
+  whisper() { for (let i = 0; i < 5; i++) noiseHit(i * .22, .35, 2600 + Math.random() * 1200, 4, .035, Math.random() * 2 - 1, .8); },
+  heart(v) { tone(58, 34, .16, v, 'sine', 0, .1); setTimeout(() => tone(52, 30, .15, v * .7, 'sine', 0, .1), 170); },
+  scream() { tone(900, 300, 1.4, .5, 'sawtooth', 0, .4); tone(1350, 420, 1.2, .35, 'square', 0, .4); noiseHit(0, 1.4, 1800, .5, .5, 0, .3); tone(60, 40, 1.4, .6, 'sine', 0, .1); },
+  breath(v) { noiseHit(0, .5, 700, 1.1, v, 0, .2); },
+};
+
+/* ====== state ====== */
+const cvs = $('view'), g = cvs.getContext('2d');
+let VW = 420, VH = 236, img = null, buf = null, zbuf = null, rowDist = null;
+function resize() { const r = innerWidth / innerHeight; VH = innerWidth < 640 ? 200 : 236; VW = Math.round(clamp(VH * r, 300, 520)); cvs.width = VW; cvs.height = VH; img = g.createImageData(VW, VH); buf = new Uint32Array(img.data.buffer); zbuf = new Float32Array(VW); rowDist = new Float32Array(VH); }
 resize(); addEventListener('resize', resize);
 const touch = matchMedia('(pointer: coarse)').matches; if (touch) document.body.classList.add('touch');
-
-// sprites drawn once
-function paint(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); return c; }
-const keySprite = paint(64, 64, s => { s.fillStyle = '#e8b84a'; s.beginPath(); s.arc(32, 18, 11, 0, 7); s.fill(); s.fillStyle = '#1a1208'; s.beginPath(); s.arc(32, 18, 5, 0, 7); s.fill(); s.fillStyle = '#e8b84a'; s.fillRect(29, 28, 6, 26); s.fillRect(35, 44, 9, 5); s.fillRect(35, 36, 7, 4); });
-const doorSprite = paint(64, 64, s => { s.fillStyle = '#4d2e1b'; s.fillRect(8, 0, 48, 64); s.fillStyle = '#6a4228'; s.fillRect(12, 4, 40, 56); s.fillStyle = '#e8b84a'; s.beginPath(); s.arc(44, 34, 3, 0, 7); s.fill(); });
-const monster = paint(64, 96, s => {
-  s.fillStyle = '#07050a'; s.beginPath(); s.ellipse(32, 20, 11, 15, 0, 0, 7); s.fill();
-  s.fillRect(22, 30, 20, 40); s.beginPath(); s.moveTo(22, 34); s.lineTo(2, 80); s.lineTo(8, 82); s.lineTo(26, 48); s.fill(); s.beginPath(); s.moveTo(42, 34); s.lineTo(62, 80); s.lineTo(56, 82); s.lineTo(38, 48); s.fill();
-  s.fillRect(24, 68, 6, 28); s.fillRect(34, 68, 6, 28);
-  s.fillStyle = '#ff2a1f'; s.shadowColor = '#ff2a1f'; s.shadowBlur = 8; s.fillRect(26, 17, 4, 3); s.fillRect(35, 17, 4, 3);
-});
-
-const P = { x: 1.5, y: 1.5, a: 0.3, bob: 0, lamp: true };
-const keys = [[10.5, 1.5], [22.5, 10.5], [4.5, 21.5]].map(([x, y]) => ({ x, y, got: false }));
-const door = { x: 1.5, y: 22.5 };
-const M = { x: 20.5, y: 20.5, mode: 'wander', tx: 0, ty: 0, path: [], speed: 1.1, t: 0 };
-let state = 'menu', noise = 0, time = 0, collected = 0, flicker = 1, msgTimer = 0, scare = 0;
+const DIFF = [{ speed: .8, hear: .75, find: .15, stamina: 1.3 }, { speed: 1, hear: 1, find: .35, stamina: 1 }, { speed: 1.18, hear: 1.3, find: .6, stamina: .8 }];
+let diff = 1; document.querySelectorAll('#levels button').forEach(b => b.onclick = () => { diff = +b.dataset.d; document.querySelectorAll('#levels button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+const P = { x: 29.5, y: 14.5, a: Math.PI, bob: 0, lamp: true, battery: 100, stamina: 100, hidden: null, tired: 0, vel: 0 };
+const C = { x: 4.5, y: 5.5, a: 0, state: 'patrol', path: [], goal: null, anim: 0, wait: 0, seenT: 0, last: null, inspect: 0, repath: 0, stepT: 0, search: 0 };
+let mode = 'menu', noise = 0, time = 0, collected = 0, notesRead = 0, flicker = 1, msgT = 0, lightsOut = 0, shake = 0, fearV = 0, stepT = 0, beatT = 0, director = 20, ghost = null, deadT = 0, unlock = 0, reading = false, lastA = 0, best = 0;
+try { best = +(localStorage.getItem('hollow-best') || 0); } catch (e) { best = 0; }
 const keyDown = new Set();
-addEventListener('keydown', e => { keyDown.add(e.code); if (e.code === 'KeyF') P.lamp = !P.lamp; if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
+function lockPointer() { try { const r = cvs.requestPointerLock?.(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* not available */ } }
+if (best) $('best').textContent = 'Best escape: ' + Math.floor(best / 60) + ':' + String(Math.floor(best % 60)).padStart(2, '0');
+const mv = { x: 0, y: 0 }; let runBtn = false;
+
+/* ====== input ====== */
+addEventListener('keydown', e => { keyDown.add(e.code); if (e.code === 'KeyF' && mode === 'play') toggleLamp(); if (e.code === 'KeyE') useAction(); if (e.code === 'Escape' && (mode === 'play' || mode === 'pause')) setPause(mode === 'play'); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
 addEventListener('keyup', e => keyDown.delete(e.code));
-document.getElementById('lamp').onclick = () => { P.lamp = !P.lamp; };
-cvs.addEventListener('click', () => { if (state === 'play' && !touch && cvs.requestPointerLock) cvs.requestPointerLock?.(); });
-addEventListener('mousemove', e => { if (state === 'play' && document.pointerLockElement) P.a += e.movementX * 0.0028; });
+cvs.addEventListener('click', () => { if (mode === 'play' && !touch) lockPointer(); });
+addEventListener('mousemove', e => { if (mode === 'play' && document.pointerLockElement && !P.hidden && !reading) P.a += e.movementX * .0026; });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'play') setPause(true); });
 let stick = null, lookId = null, lookX = 0;
-const mv = { x: 0, y: 0 };
-const stickEl = document.getElementById('stick'), lookEl = document.getElementById('look');
-stickEl.addEventListener('pointerdown', e => { stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; stickEl.setPointerCapture(e.pointerId); });
-stickEl.addEventListener('pointermove', e => { if (stick && stick.id === e.pointerId) { mv.x = Math.max(-1, Math.min(1, (e.clientX - stick.x) / 50)); mv.y = Math.max(-1, Math.min(1, (e.clientY - stick.y) / 50)); } });
+$('stick').addEventListener('pointerdown', e => { stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; $('stick').setPointerCapture(e.pointerId); });
+$('stick').addEventListener('pointermove', e => { if (stick && stick.id === e.pointerId) { mv.x = clamp((e.clientX - stick.x) / 50, -1, 1); mv.y = clamp((e.clientY - stick.y) / 50, -1, 1); } });
 const stopStick = e => { if (stick && stick.id === e.pointerId) { stick = null; mv.x = mv.y = 0; } };
-stickEl.addEventListener('pointerup', stopStick); stickEl.addEventListener('pointercancel', stopStick);
-lookEl.addEventListener('pointerdown', e => { lookId = e.pointerId; lookX = e.clientX; lookEl.setPointerCapture(e.pointerId); });
-lookEl.addEventListener('pointermove', e => { if (lookId === e.pointerId) { P.a += (e.clientX - lookX) * 0.006; lookX = e.clientX; } });
-lookEl.addEventListener('pointerup', () => { lookId = null; }); lookEl.addEventListener('pointercancel', () => { lookId = null; });
+$('stick').addEventListener('pointerup', stopStick); $('stick').addEventListener('pointercancel', stopStick);
+$('look').addEventListener('pointerdown', e => { lookId = e.pointerId; lookX = e.clientX; $('look').setPointerCapture(e.pointerId); });
+$('look').addEventListener('pointermove', e => { if (lookId === e.pointerId && !P.hidden) { P.a += (e.clientX - lookX) * .006; lookX = e.clientX; } });
+$('look').addEventListener('pointerup', () => { lookId = null; }); $('look').addEventListener('pointercancel', () => { lookId = null; });
+$('bUse').onclick = () => useAction(); $('bLamp').onclick = () => toggleLamp(); $('bRun').onclick = () => { runBtn = !runBtn; $('bRun').setAttribute('aria-pressed', runBtn); };
+$('note').onclick = () => closeNote();
+function toggleLamp() { if (reading || mode !== 'play') return; if (!P.lamp && P.battery <= 0) { say('Dead. Find batteries.', 2); return; } P.lamp = !P.lamp; sfx.paper(); }
+function say(t, d = 3.4) { const m = $('msg'); m.textContent = t; m.style.opacity = 1; msgT = d; }
+function setPause(on) { if (on) { mode = 'pause'; $('pause').hidden = false; document.exitPointerLock?.(); ac?.suspend?.(); } else { mode = 'play'; $('pause').hidden = true; ac?.resume?.(); if (!touch) lockPointer(); } }
+$('resume').onclick = () => setPause(false); $('quit').onclick = () => { $('pause').hidden = true; endGame(false, 'You gave up. The house does not mind.'); };
 
-// sound: a drone, steps and a heartbeat made from oscillators
-let ac = null, drone = null, droneGain = null;
-function audio() {
-  if (ac) return; const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A();
-  droneGain = ac.createGain(); droneGain.gain.value = 0.05; droneGain.connect(ac.destination);
-  for (const f of [43, 64.5, 91]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160; o.connect(lp); lp.connect(droneGain); o.start(); }
-}
-function thump(f, v, d) { if (!ac) return; const o = ac.createOscillator(), gn = ac.createGain(); o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(f * 0.4, ac.currentTime + d); gn.gain.setValueAtTime(v, ac.currentTime); gn.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); }
-let beat = 0;
-
-function say(t) { const m = document.getElementById('msg'); m.textContent = t; m.style.opacity = 1; msgTimer = 3.2; }
-
-// shortest way on the grid (breadth first)
-function route(sx, sy, tx, ty) {
+/* ====== pathing ====== */
+function bfs(sx, sy, tx, ty) {
   const key = (x, y) => y * W + x, start = key(sx, sy), goal = key(tx, ty), prev = new Map([[start, -1]]), q = [start];
-  for (let i = 0; i < q.length; i++) { const c = q[i]; if (c === goal) break; const cx = c % W, cy = (c / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy, k = key(nx, ny); if (!wall(nx, ny) && !prev.has(k)) { prev.set(k, c); q.push(k); } } }
-  if (!prev.has(goal)) return []; const out = []; for (let c = goal; c !== start; c = prev.get(c)) out.push([c % W + 0.5, ((c / W) | 0) + 0.5]); return out.reverse();
+  for (let i = 0; i < q.length; i++) { const c = q[i]; if (c === goal) break; const cx = c % W, cy = (c / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy, k = key(nx, ny); if (nx >= 0 && ny >= 0 && nx < W && ny < H && passable(nx, ny) && !prev.has(k)) { prev.set(k, c); q.push(k); } } }
+  if (!prev.has(goal)) return []; const out = []; for (let c = goal; c !== start; c = prev.get(c)) out.push([c % W + .5, ((c / W) | 0) + .5]); return out.reverse();
 }
-const randomCell = () => { for (;;) { const x = 1 + Math.floor(Math.random() * (W - 2)), y = 1 + Math.floor(Math.random() * (H - 2)); if (!wall(x, y)) return [x, y]; } };
+const floorCells = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (grid[y][x] === '.') floorCells.push([x, y]);
+const randomFloor = () => floorCells[Math.floor(Math.random() * floorCells.length)];
 
+/* ====== flow ====== */
 function reset() {
-  Object.assign(P, { x: 1.5, y: 1.5, a: 0.3, lamp: true }); keys.forEach(k => k.got = false); collected = 0; Object.assign(M, { x: 20.5, y: 20.5, mode: 'wander', path: [], t: 0 }); noise = 0; time = 0; scare = 0;
-  document.getElementById('keys').textContent = '0 / 3';
+  collected = 0; notesRead = 0; time = 0; noise = 0; flicker = 1; lightsOut = 0; shake = 0; fearV = 0; director = 22; ghost = null; deadT = 0; unlock = 0; reading = false; runBtn = false;
+  Object.assign(P, { x: 29.5, y: 14.5, a: Math.PI, bob: 0, lamp: true, battery: 100, stamina: 100, hidden: null, tired: 0, vel: 0 });
+  Object.assign(C, { x: 4.5, y: 5.5, state: 'patrol', path: [], goal: null, wait: 6, seenT: 0, last: null, inspect: 0, search: 0 });
+  keys.forEach(k => k.got = false); NOTES.forEach(n => n.got = false); BATTS.forEach(b => b.got = false);
+  for (const d of doors.values()) { d.open = 0; d.want = 0; }
+  $('keys').textContent = '0 / 3'; $('notes').textContent = '0 / 5'; $('slats').style.opacity = 0; $('note').hidden = true; $('flash').style.opacity = 0;
 }
-document.getElementById('go').onclick = () => { audio(); ac?.resume?.(); reset(); state = 'play'; document.getElementById('start').hidden = true; say('Find three keys.'); };
-document.getElementById('again').onclick = () => { audio(); reset(); state = 'play'; document.getElementById('end').hidden = true; say('Find three keys.'); };
-function finish(won) {
-  state = 'over'; document.exitPointerLock?.(); document.getElementById('end').hidden = false;
-  document.getElementById('endTitle').textContent = won ? 'You got out' : 'It found you';
-  document.getElementById('endText').textContent = won ? `The cold night air. You escaped in ${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}.` : 'The hall goes quiet again. Try to be quieter next time.';
+function begin() { audioInit(); ac?.resume?.(); reset(); mode = 'play'; for (const id of ['start', 'end', 'pause']) $(id).hidden = true; say('Find three keys. Do not make noise.', 5); setTimeout(() => { if (mode === 'play') sfx.whisper(); }, 3500); if (!touch) lockPointer(); }
+$('go').onclick = begin; $('again').onclick = begin;
+function endGame(won, text) {
+  mode = 'over'; document.exitPointerLock?.(); $('end').hidden = false; $('slats').style.opacity = 0; $('note').hidden = true;
+  $('endTitle').textContent = won ? 'YOU GOT OUT' : 'IT FOUND YOU';
+  const t = Math.floor(time);
+  if (won && (!best || time < best)) { best = time; try { localStorage.setItem('hollow-best', best); } catch (e) { /* storage unavailable */ } }
+  $('endText').textContent = text || (won ? `You stand on the lawn and the door closes behind you. ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}. You read ${notesRead} of 5 notes.` : `It was quiet again. You read ${notesRead} of 5 notes. Try to be quieter.`);
 }
+function kill() { if (mode !== 'play') return; mode = 'dead'; deadT = 0; document.exitPointerLock?.(); sfx.scream(); shake = 1; $('flash').style.opacity = 1; $('slats').style.opacity = 0; $('note').hidden = true; }
 
+/* ====== interaction ====== */
+const facingCell = () => [Math.floor(P.x + Math.cos(P.a) * .9), Math.floor(P.y + Math.sin(P.a) * .9)];
+function nearest(list, r) { let b = null, bd = r; for (const o of list) { if (o.got) continue; const d = Math.hypot(o.x - P.x, o.y - P.y); if (d < bd) { bd = d; b = o; } } return b; }
+function useAction() {
+  if (mode !== 'play') return;
+  if (reading) return closeNote();
+  if (P.hidden) { P.hidden = null; $('slats').style.opacity = 0; sfx.creak(); noise = Math.max(noise, .4); return; }
+  const n = nearest(NOTES, 1.3); if (n) { n.got = true; notesRead++; $('notes').textContent = notesRead + ' / 5'; sfx.paper(); $('noteText').textContent = n.text; $('note').hidden = false; reading = true; return; }
+  const [fx, fy] = facingCell(), c = grid[fy]?.[fx];
+  if (c === 'H' && Math.hypot(fx + .5 - P.x, fy + .5 - P.y) < 1.6) { P.hidden = { a: P.a }; $('slats').style.opacity = .92; sfx.creak(); return; }
+  if (c === 'D') { const d = doors.get(fx + ',' + fy); d.want = d.want ? 0 : 1; sfx.creak(); noise = Math.max(noise, .5); return; }
+  if (c === 'F') { if (collected >= 3) { unlock = Math.max(unlock, .001); say('The chains rattle...', 3); } else say(`The chains hold. ${3 - collected} key${collected === 2 ? '' : 's'} missing.`); }
+}
+function closeNote() { if (!reading) return; reading = false; $('note').hidden = true; sfx.paper(); }
+
+/* ====== update ====== */
+function seesPlayer() {
+  const dx = P.x - C.x, dy = P.y - C.y, d = Math.hypot(dx, dy); if (d > 16) return false;
+  if (P.hidden && d > 1.3) return false;
+  if (!los(C.x, C.y, P.x, P.y)) return false;
+  const ang = Math.abs(((Math.atan2(dy, dx) - C.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+  const reach = P.lamp && P.battery > 0 ? 13 : 6.5;
+  return d < 3 || (d < reach && ang < 1.1);
+}
+function setGoal(x, y, state) { C.goal = [x, y]; C.state = state; C.path = bfs(Math.floor(C.x), Math.floor(C.y), Math.floor(x), Math.floor(y)); }
 function update(dt) {
-  time += dt; msgTimer -= dt; if (msgTimer < 0) document.getElementById('msg').style.opacity = 0;
-  let f = (keyDown.has('KeyW') || keyDown.has('ArrowUp') ? 1 : 0) - (keyDown.has('KeyS') || keyDown.has('ArrowDown') ? 1 : 0) - mv.y;
-  let s = (keyDown.has('KeyD') ? 1 : 0) - (keyDown.has('KeyA') ? 1 : 0) + mv.x;
-  if (keyDown.has('ArrowLeft')) P.a -= 2.2 * dt; if (keyDown.has('ArrowRight')) P.a += 2.2 * dt;
-  const run = keyDown.has('ShiftLeft') || keyDown.has('ShiftRight') || Math.hypot(mv.x, mv.y) > 0.95;
-  const len = Math.hypot(f, s) || 1, sp = (run ? 3.1 : 1.7) * Math.min(1, len);
-  const dx = (Math.cos(P.a) * f - Math.sin(P.a) * s) / len * sp * dt, dy = (Math.sin(P.a) * f + Math.cos(P.a) * s) / len * sp * dt;
-  const r = 0.22; if (!wall(P.x + dx + Math.sign(dx) * r, P.y)) P.x += dx; if (!wall(P.x, P.y + dy + Math.sign(dy) * r)) P.y += dy;
-  const moving = Math.hypot(f, s) > 0.05; P.bob += moving ? dt * (run ? 11 : 7) : 0;
-  const target = !moving ? 0.04 : run ? 1 : 0.38; noise += (target - noise) * Math.min(1, dt * (target > noise ? 6 : 1.4));
-  document.getElementById('noise').style.width = Math.round(noise * 100) + '%';
-  flicker = P.lamp ? (Math.random() < 0.015 ? 0.45 : Math.min(1, flicker + dt * 6)) : 0;
-  for (const k of keys) if (!k.got && Math.hypot(k.x - P.x, k.y - P.y) < 0.6) { k.got = true; collected++; document.getElementById('keys').textContent = collected + ' / 3'; say(collected === 3 ? 'All keys. Get to the front door.' : 'A key. ' + (3 - collected) + ' left.'); thump(520, 0.2, 0.4); M.mode = 'hunt'; M.tx = P.x; M.ty = P.y; M.path = route(Math.floor(M.x), Math.floor(M.y), Math.floor(P.x), Math.floor(P.y)); }
-  if (collected === 3 && Math.hypot(door.x - P.x, door.y - P.y) < 0.8) return finish(true);
-  // the creature: it hears, and walks to where the loudest noise was
-  const d = Math.hypot(M.x - P.x, M.y - P.y);
-  const hearing = noise * 11;
-  if (d < hearing && Math.random() < dt * 3) { M.mode = 'hunt'; M.tx = P.x; M.ty = P.y; M.path = route(Math.floor(M.x), Math.floor(M.y), Math.floor(P.x), Math.floor(P.y)); }
-  const speed = M.mode === 'hunt' ? 1.35 + collected * 0.25 : 0.8;
-  if (!M.path.length) { const c = randomCell(); M.path = route(Math.floor(M.x), Math.floor(M.y), c[0], c[1]); if (M.mode === 'hunt') M.mode = 'wander'; }
-  if (M.path.length) { const [tx, ty] = M.path[0], ex = tx - M.x, ey = ty - M.y, el = Math.hypot(ex, ey); if (el < 0.08) M.path.shift(); else { M.x += ex / el * speed * dt; M.y += ey / el * speed * dt; } }
-  if (d < 0.55) return finish(false);
-  scare = Math.max(0, 1 - d / 7); if (droneGain) droneGain.gain.value = 0.04 + scare * 0.12;
-  beat -= dt; if (beat < 0 && scare > 0.2) { thump(70, 0.35 * scare + 0.1, 0.18); setTimeout(() => thump(60, 0.25 * scare, 0.16), 160); beat = 1.3 - scare * 0.8; }
-}
-
-const zbuf = new Float32Array(1024);
-function draw() {
-  const hz = VH / 2 + Math.sin(P.bob) * 1.5;
-  g.fillStyle = '#050407'; g.fillRect(0, 0, VW, VH);
-  const fov = Math.PI / 2.9, lampPower = flicker;
-  const light = (dist, col) => { const cone = Math.max(0, 1 - Math.abs(col / VW - 0.5) * 2.4); return Math.min(1, 0.09 + lampPower * (1.2 * cone + 0.25) / (1 + dist * dist * 0.28)); };
-  // floor and ceiling shading in bands
-  for (let y = 0; y < VH; y += 2) { const dy = Math.abs(y - hz) + 1, dist = (VH * 0.5) / dy * 1.0, v = Math.min(0.5, 0.03 + lampPower * 0.22 / (1 + dist * dist * 0.2)); const base = y < hz ? [34, 28, 36] : [52, 40, 30]; g.fillStyle = `rgb(${base[0] * v * 2 | 0},${base[1] * v * 2 | 0},${base[2] * v * 2 | 0})`; g.fillRect(0, y, VW, 2); }
-  for (let x = 0; x < VW; x++) {
-    const ra = P.a - fov / 2 + fov * x / VW, rx = Math.cos(ra), ry = Math.sin(ra);
-    let mx = Math.floor(P.x), my = Math.floor(P.y); const ddx = Math.abs(1 / (rx || 1e-9)), ddy = Math.abs(1 / (ry || 1e-9));
-    let sx = rx < 0 ? -1 : 1, sy = ry < 0 ? -1 : 1, sdx = (rx < 0 ? P.x - mx : mx + 1 - P.x) * ddx, sdy = (ry < 0 ? P.y - my : my + 1 - P.y) * ddy, side = 0;
-    for (let i = 0; i < 64; i++) { if (sdx < sdy) { sdx += ddx; mx += sx; side = 0; } else { sdy += ddy; my += sy; side = 1; } if (wall(mx, my)) break; }
-    let dist = side === 0 ? sdx - ddx : sdy - ddy; const hit = side === 0 ? P.y + dist * ry : P.x + dist * rx, u = hit - Math.floor(hit);
-    dist *= Math.cos(ra - P.a); zbuf[x] = dist;
-    const h = Math.min(VH * 3, VH / Math.max(dist, 0.05)), top = hz - h / 2;
-    const brick = (Math.floor(u * 6) + Math.floor((hz + 3) * 0)) % 2 === 0 ? 1 : 0.82, row = Math.floor(((u * 6) % 1) * 0) ;
-    const v = light(dist, x) * (side ? 0.78 : 1) * brick;
-    g.fillStyle = `rgb(${110 * v | 0},${86 * v | 0},${72 * v | 0})`; g.fillRect(x, top, 1, h);
-    g.fillStyle = `rgba(0,0,0,${0.35 * (1 - v)})`; g.fillRect(x, top + h * 0.5, 1, 1);
+  time += dt; msgT -= dt; if (msgT < 0) $('msg').style.opacity = 0;
+  const D = DIFF[diff];
+  if (!reading && !P.hidden) {
+    const f = (keyDown.has('KeyW') || keyDown.has('ArrowUp') ? 1 : 0) - (keyDown.has('KeyS') || keyDown.has('ArrowDown') ? 1 : 0) - mv.y, s = (keyDown.has('KeyD') ? 1 : 0) - (keyDown.has('KeyA') ? 1 : 0) + mv.x;
+    if (keyDown.has('ArrowLeft')) P.a -= 2.1 * dt; if (keyDown.has('ArrowRight')) P.a += 2.1 * dt;
+    const len = Math.hypot(f, s), moving = len > .05;
+    const wantRun = (keyDown.has('ShiftLeft') || keyDown.has('ShiftRight') || runBtn) && P.tired <= 0 && P.stamina > 0 && moving;
+    const sp = (wantRun ? 3.3 : 1.75) * Math.min(1, len);
+    if (wantRun) { P.stamina -= 22 * D.stamina * dt; if (P.stamina <= 0) P.tired = 3; } else P.stamina = Math.min(100, P.stamina + (moving ? 8 : 18) * dt);
+    P.tired -= dt;
+    const dx = len ? (Math.cos(P.a) * f - Math.sin(P.a) * s) / len * sp * dt : 0, dy = len ? (Math.sin(P.a) * f + Math.cos(P.a) * s) / len * sp * dt : 0, r = .24;
+    if (!solidAt(P.x + dx + Math.sign(dx) * r, P.y)) P.x += dx; if (!solidAt(P.x, P.y + dy + Math.sign(dy) * r)) P.y += dy;
+    P.bob += moving ? dt * (wantRun ? 11 : 7) : 0; P.vel = moving ? sp : 0;
+    const target = !moving ? .02 : wantRun ? 1 : .34; noise += (target - noise) * Math.min(1, dt * (target > noise ? 7 : 1.2));
+    if (moving) { stepT -= dt * sp; if (stepT <= 0) { stepT = 1.15; sfx.step(wantRun ? .2 : .1, Math.sin(P.bob) * .3); } }
+    if (P.tired > 2.8) sfx.breath(.12);
+  } else { P.vel = 0; noise += (0 - noise) * Math.min(1, dt * 4); }
+  if (P.lamp && P.battery > 0) P.battery = Math.max(0, P.battery - dt * .52 * (diff === 2 ? 1.4 : 1)); else if (P.lamp) { P.lamp = false; say('The flashlight died.', 4); }
+  flicker = P.lamp && P.battery > 0 ? (P.battery < 18 ? (Math.random() < .12 ? .25 : .85) : Math.random() < .012 ? .5 : Math.min(1, flicker + dt * 6)) : 0;
+  $('bat').firstChild.style.width = P.battery + '%'; $('bat').classList.toggle('low', P.battery < 20); $('sta').firstChild.style.width = P.stamina + '%';
+  for (const k of keys) if (!k.got && Math.hypot(k.x - P.x, k.y - P.y) < .7) { k.got = true; collected++; $('keys').textContent = collected + ' / 3'; sfx.key(); say(collected === 3 ? 'All three keys. The front door is at the end of the hall.' : 'A key. The air feels colder.', 4.5); lightsOut = 2.4 + collected; setGoal(P.x, P.y, 'investigate'); C.wait = 0; sfx.growl(0); }
+  for (const b of BATTS) if (!b.got && Math.hypot(b.x - P.x, b.y - P.y) < .7) { b.got = true; P.battery = Math.min(100, P.battery + 55); sfx.paper(); say('Batteries.', 2); }
+  if (unlock > 0) { unlock += dt; if (Math.hypot(P.x - 1, P.y - 14.8) > 2.2) unlock = 0; else { noise = Math.max(noise, .6); if (unlock > 3) return endGame(true); } }
+  for (const d of doors.values()) { const df = d.want - d.open; d.open += Math.sign(df) * Math.min(Math.abs(df), dt * 2.2); }
+  if (!reading && !P.hidden) for (const d of doors.values()) if (!d.want && Math.hypot(d.x + .5 - P.x, d.y + .5 - P.y) < 1.15 && P.vel > 0 && (Math.cos(P.a) * (d.x + .5 - P.x) + Math.sin(P.a) * (d.y + .5 - P.y)) > 0) { d.want = 1; sfx.creak(); noise = Math.max(noise, .45); }
+  // creature
+  const aggr = 1 + collected * .09;
+  C.anim += dt * (C.state === 'chase' ? 7 : 3.5);
+  const d = Math.hypot(C.x - P.x, C.y - P.y), sees = seesPlayer();
+  if (sees) { C.seenT = 0; C.last = [P.x, P.y]; if (C.state !== 'chase') { C.state = 'chase'; sfx.growl(clamp((P.x - C.x) / 8, -1, 1)); shake = Math.max(shake, .35); say('It saw you. RUN.', 2.5); } }
+  else {
+    C.seenT += dt;
+    const hear = noise * 11 * D.hear * aggr;
+    if (d < hear && C.state !== 'chase' && Math.random() < dt * 3) setGoal(P.x, P.y, 'investigate');
+    if (C.state === 'chase' && C.seenT > 5) { C.state = 'search'; C.search = 0; C.wait = 0; setGoal(C.last?.[0] ?? P.x, C.last?.[1] ?? P.y, 'search'); }
   }
-  // sprites
-  const list = [{ x: door.x, y: door.y, img: doorSprite, w: 0.9, z: 0, solid: true }, ...keys.filter(k => !k.got).map(k => ({ x: k.x, y: k.y, img: keySprite, w: 0.5, z: 0.35 })), { x: M.x, y: M.y, img: monster, w: 0.8, h: 1.25, z: 0, creature: true }];
-  list.forEach(s => { s.d = Math.hypot(s.x - P.x, s.y - P.y); }); list.sort((a, b) => b.d - a.d);
-  for (const s of list) {
-    let ang = Math.atan2(s.y - P.y, s.x - P.x) - P.a; while (ang > Math.PI) ang -= 2 * Math.PI; while (ang < -Math.PI) ang += 2 * Math.PI;
-    if (Math.abs(ang) > fov) continue; const dist = s.d * Math.cos(ang); if (dist < 0.15) continue;
-    const hh = VH / dist * (s.h || 1) * (s.creature ? 1 : s.w), ww = VH / dist * s.w, cx = (0.5 + ang / fov) * VW, ty = hz - hh * (s.creature ? 0.6 : 0.5) + (s.z ? hh * 0.2 : 0) + (s.z ? Math.sin(time * 3) * 2 : 0);
-    const pulse = s.creature ? Math.min(1, 0.1 + lampPower * 0.8 / (1 + dist * dist * 0.15)) : s.img === keySprite ? 0.9 : light(dist, cx);
-    for (let c = Math.max(0, Math.floor(cx - ww / 2)); c < Math.min(VW, cx + ww / 2); c++) {
-      if (dist >= zbuf[c]) continue; const u = (c - (cx - ww / 2)) / ww; g.globalAlpha = Math.min(1, pulse + (s.creature && Math.abs(c / VW - 0.5) < 0.2 ? 0.15 * lampPower : 0)); g.drawImage(s.img, Math.floor(u * s.img.width), 0, 1, s.img.height, c, ty, 1, hh); g.globalAlpha = 1;
+  C.repath -= dt;
+  if (C.state === 'chase' && C.repath <= 0) { C.repath = .35; const tg = C.last ?? [P.x, P.y]; C.path = bfs(Math.floor(C.x), Math.floor(C.y), Math.floor(tg[0]), Math.floor(tg[1])); }
+  if (C.wait > 0) C.wait -= dt;
+  else {
+    if (!C.path.length) {
+      if (C.state === 'search') { C.search++; if (C.search > 3) { C.search = 0; C.state = 'patrol'; } else { const [rx, ry] = randomFloor(); if (Math.hypot(rx - C.x, ry - C.y) < 9) setGoal(rx + .5, ry + .5, 'search'); else C.wait = .8; } }
+      else if (C.state === 'investigate') { C.wait = 2.5; C.state = 'search'; C.search = 0; }
+      else { C.state = 'patrol'; const [rx, ry] = randomFloor(); setGoal(rx + .5, ry + .5, 'patrol'); C.wait = 1 + Math.random() * 2.5; }
+    }
+    const speed = (C.state === 'chase' ? 2.55 * aggr : C.state === 'investigate' ? 1.55 : 1.0) * D.speed;
+    if (C.path.length) {
+      const [tx, ty] = C.path[0], ex = tx - C.x, ey = ty - C.y, el = Math.hypot(ex, ey);
+      const door = doors.get(Math.floor(tx) + ',' + Math.floor(ty));
+      if (door && door.open < .9) { door.want = 1; if (!door.cr) { door.cr = true; sfx.creak(); setTimeout(() => { door.cr = false; }, 1500); } }
+      if (!(door && door.open < .6)) { if (el < .1) C.path.shift(); else { C.x += ex / el * speed * dt; C.y += ey / el * speed * dt; C.a += ((((Math.atan2(ey, ex) - C.a) + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 6); } }
     }
   }
-  if (scare > 0.55) { g.fillStyle = `rgba(120,0,0,${(scare - 0.55) * 0.5})`; g.fillRect(0, 0, VW, VH); }
+  if (P.hidden && C.state !== 'patrol' && d < 1.9) { C.inspect += dt; C.wait = 1; if (C.inspect > 3) { C.inspect = 0; if (Math.random() < D.find) return kill(); C.state = 'patrol'; C.path = []; C.wait = 0; say('It leaves. Wait a little longer.', 3); } } else C.inspect = Math.max(0, C.inspect - dt);
+  if (d < .62 && !P.hidden) return kill();
+  C.stepT -= dt; if (C.stepT <= 0 && C.path.length && C.wait <= 0) { C.stepT = C.state === 'chase' ? .38 : .75; sfx.step(clamp(.5 / (1 + d * .6), .02, .4), clamp(Math.sin(Math.atan2(C.y - P.y, C.x - P.x) - P.a) * 1.2, -1, 1)); }
+  fearV += ((clamp(1 - d / 9) * (C.state === 'chase' ? 1 : .55) + (C.state === 'chase' ? .15 : 0)) - fearV) * Math.min(1, dt * 3);
+  if (staticGain) { staticGain.gain.value = clamp(1 - d / 8) ** 2 * .22; if (panCreature) panCreature.pan.value = clamp(Math.sin(Math.atan2(C.y - P.y, C.x - P.x) - P.a), -1, 1); droneGain.gain.value = .045 + fearV * .1; }
+  beatT -= dt; if (beatT < 0 && fearV > .12) { sfx.heart(.2 + fearV * .5); beatT = 1.15 - fearV * .7; }
+  shake = Math.max(0, shake - dt * 1.4);
+  director -= dt; lightsOut = Math.max(0, lightsOut - dt);
+  if (director <= 0) {
+    director = 14 + Math.random() * 18; const r = Math.random();
+    if (r < .3) { sfx.bang(Math.random() * 2 - 1); say('Something fell in another room.', 2.5); if (C.state === 'patrol' && Math.random() < .5) { const [rx, ry] = randomFloor(); setGoal(rx + .5, ry + .5, 'investigate'); } }
+    else if (r < .55) sfx.whisper();
+    else if (r < .75 && d > 9 && !ghost) { const ang = P.a + (Math.random() - .5) * .5; for (let t = 9; t < 15; t += .5) { if (solidAt(P.x + Math.cos(ang) * t, P.y + Math.sin(ang) * t)) { ghost = { x: P.x + Math.cos(ang) * (t - 1.5), y: P.y + Math.sin(ang) * (t - 1.5), life: 0 }; break; } } }
+    else lightsOut = 1 + Math.random() * 1.5;
+  }
+  if (ghost) { ghost.life += dt; const dx = ghost.x - P.x, dy = ghost.y - P.y, ang = Math.abs(((Math.atan2(dy, dx) - P.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (ang < .35 && ghost.life > .4 && los(P.x, P.y, ghost.x, ghost.y)) { ghost = null; sfx.whisper(); shake = Math.max(shake, .25); } else if (ghost.life > 12) ghost = null; }
 }
-let last = performance.now();
-function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (state === 'play') update(dt); draw(); requestAnimationFrame(loop); }
+
+/* ====== rendering ====== */
+const pack = (r, gg, b) => (255 << 24) | (b << 16) | (gg << 8) | r;
+function render() {
+  let ca = P.a; const cx = P.x, cy = P.y;
+  if (P.hidden) ca = P.hidden.a;
+  if (mode === 'dead') ca = P.a + (((Math.atan2(C.y - P.y, C.x - P.x) - P.a + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * clamp(deadT * 6);
+  const dirX = Math.cos(ca), dirY = Math.sin(ca), fovS = .78, planeX = -dirY * fovS, planeY = dirX * fovS;
+  const sh = shake * (hash(Math.floor(time * 40), 1, 5) - .5) * 14;
+  const hz = Math.round(VH / 2 + Math.sin(P.bob) * 2.6 * (P.vel > 2.5 ? 1.5 : 1) + sh);
+  const flashI = flicker * 2.6;
+  const fA = lightsOut > 0 ? 0 : (Math.random() < .03 ? .4 : 1), fB = lightsOut > 0 ? 0 : (Math.random() < .05 ? .3 : 1), fC = lightsOut > 0 ? 0 : 1;
+  const fx = VW / 2 + Math.sin(P.bob * .5) * 4 - (ca - lastA) * 40, fy = hz + VH * .06; lastA = ca;
+  const flashAt = (x, y) => { const dx = (x - fx) / VH, dy = (y - fy) / VH, r2 = dx * dx + dy * dy; return Math.max(0, 1.2 / (1 + r2 * 15) - .2); };
+  for (let y = 0; y < VH; y++) rowDist[y] = (VH * .5) / Math.max(.5, Math.abs(y - hz));
+  for (let y = 0; y < VH; y++) {
+    if (y === hz) { for (let x = 0; x < VW; x++) buf[y * VW + x] = pack(0, 0, 0); continue; }
+    const isFloor = y > hz, dist = rowDist[y], tx0 = isFloor ? TEX.floor : TEX.ceil, fall = 1 / (1 + dist * dist * .1);
+    for (let x = 0; x < VW; x++) {
+      const camX = 2 * x / VW - 1, wx = cx + (dirX + planeX * camX) * dist, wy = cy + (dirY + planeY * camX) * dist;
+      const ix = Math.floor(wx), iy = Math.floor(wy), ci = iy * W + ix;
+      let lamp = 0; if (ix >= 0 && iy >= 0 && ix < W && iy < H) lamp = lmap.a[ci] * fA + lmap.b[ci] * fB + lmap.c[ci] * fC;
+      const fl = flashI * flashAt(x, y) * fall * 1.2 * (isFloor ? 1 : .5);
+      const r = .014 + fl + lamp, gg = .018 + fl * .95 + lamp * .72, b = .028 + fl * .82 + lamp * .38;
+      const o = ((((wy - iy) * T) & 63) * T + (((wx - ix) * T) & 63)) * 3;
+      buf[y * VW + x] = pack(clamp(tx0[o] * r * 1.35, 0, 255) | 0, clamp(tx0[o + 1] * gg * 1.35, 0, 255) | 0, clamp(tx0[o + 2] * b * 1.35, 0, 255) | 0);
+    }
+  }
+  for (let x = 0; x < VW; x++) {
+    const camX = 2 * x / VW - 1, rx = dirX + planeX * camX, ry = dirY + planeY * camX;
+    let mx = Math.floor(cx), my = Math.floor(cy); const ddx = Math.abs(1 / (rx || 1e-9)), ddy = Math.abs(1 / (ry || 1e-9));
+    const sx = rx < 0 ? -1 : 1, sy = ry < 0 ? -1 : 1; let sdx = (rx < 0 ? cx - mx : mx + 1 - cx) * ddx, sdy = (ry < 0 ? cy - my : my + 1 - cy) * ddy, side = 0, ch = '#';
+    for (let i = 0; i < 48; i++) { if (sdx < sdy) { sdx += ddx; mx += sx; side = 0; } else { sdy += ddy; my += sy; side = 1; } ch = grid[my]?.[mx] ?? '#'; if (ch === '.') continue; if (ch === 'D' && doors.get(mx + ',' + my).open >= .55) continue; break; }
+    const dist = Math.max(.05, side === 0 ? sdx - ddx : sdy - ddy); zbuf[x] = dist;
+    let wallX = side === 0 ? cy + dist * ry : cx + dist * rx; wallX -= Math.floor(wallX);
+    let texX = Math.floor(wallX * T); if ((side === 0 && rx > 0) || (side === 1 && ry < 0)) texX = T - 1 - texX;
+    const lh = VH / dist, top = hz - lh / 2, y0 = Math.max(0, Math.floor(top)), y1 = Math.min(VH - 1, Math.floor(top + lh));
+    const tx0 = WALLTEX[ch] ?? TEX.brick, px = mx - (side === 0 ? sx : 0), py = my - (side === 1 ? sy : 0), ci = py * W + px;
+    let lamp = 0; if (px >= 0 && py >= 0 && px < W && py < H) lamp = (lmap.a[ci] * fA + lmap.b[ci] * fB + lmap.c[ci] * fC) * 1.1;
+    const fall = 1 / (1 + dist * dist * .1), sideK = side ? .78 : 1;
+    for (let y = y0; y <= y1; y++) {
+      const v = (y - top) / lh, o = (Math.min(63, Math.floor(v * T)) * T + texX) * 3, fl = flashI * flashAt(x, y) * fall * 1.25;
+      const r = (.014 + fl + lamp) * sideK, gg = (.018 + fl * .95 + lamp * .72) * sideK, b = (.028 + fl * .82 + lamp * .38) * sideK;
+      buf[y * VW + x] = pack(clamp(tx0[o] * r * 1.4, 0, 255) | 0, clamp(tx0[o + 1] * gg * 1.4, 0, 255) | 0, clamp(tx0[o + 2] * b * 1.4, 0, 255) | 0);
+    }
+  }
+  const sprites = [];
+  for (const k of keys) if (!k.got) sprites.push({ x: k.x, y: k.y, spr: keySprite, w: .35, h: .35, z: .25 + Math.sin(time * 2 + k.x) * .03, glow: 1.4 });
+  for (const n of NOTES) if (!n.got) sprites.push({ x: n.x, y: n.y, spr: paperSprite, w: .3, h: .3, z: .1, glow: .8 });
+  for (const b of BATTS) if (!b.got) sprites.push({ x: b.x, y: b.y, spr: battSprite, w: .3, h: .3, z: .1, glow: .8 });
+  if (ghost) sprites.push({ x: ghost.x, y: ghost.y, spr: apparition, w: .5, h: 1, z: 0, alpha: clamp(ghost.life * 2) * .8 });
+  const frame = mode === 'dead' ? 2 : C.state === 'chase' && C.path.length ? (Math.floor(C.anim) % 2 ? 1 : 0) : (Math.floor(C.anim * .5) % 2 ? 1 : 0);
+  const cs = { x: C.x, y: C.y, spr: FRAMES[frame], w: .55, h: 1.1, z: 0, creature: true };
+  if (mode === 'dead') { const k = .55 - clamp(deadT * 2) * .25; cs.x = P.x + Math.cos(ca) * k; cs.y = P.y + Math.sin(ca) * k; }
+  sprites.push(cs);
+  for (const s of sprites) s.d = (s.x - cx) ** 2 + (s.y - cy) ** 2; sprites.sort((a, b) => b.d - a.d);
+  const invDet = 1 / (planeX * dirY - dirX * planeY);
+  for (const s of sprites) {
+    const sx = s.x - cx, sy = s.y - cy, tx = invDet * (dirY * sx - dirX * sy), ty = invDet * (-planeY * sx + planeX * sy); if (ty < .1) continue;
+    const scrX = Math.floor((VW / 2) * (1 + tx / ty)), hh = Math.abs(VH / ty) * s.h, ww = Math.abs(VH / ty) * s.w;
+    const topPix = Math.floor(hz - (VH / ty) * (s.h - .5 + (s.z || 0))), x0 = Math.floor(scrX - ww / 2), x1 = Math.floor(scrX + ww / 2);
+    const cell = Math.floor(s.y) * W + Math.floor(s.x), lampL = cell >= 0 && cell < W * H ? lmap.a[cell] * fA + lmap.b[cell] * fB + lmap.c[cell] * fC : 0;
+    for (let x = Math.max(0, x0); x < Math.min(VW, x1); x++) {
+      if (ty >= zbuf[x]) continue; const u = Math.min(s.spr.w - 1, Math.floor((x - x0) / Math.max(1, ww) * s.spr.w)), fl = flashI * flashAt(x, hz) * (1 / (1 + ty * ty * .1)) * 1.4;
+      const lum = s.glow ? s.glow : clamp(.06 + fl + lampL * 1.2, 0, 1.4) * (s.creature ? 1.25 : 1);
+      for (let y = Math.max(0, topPix); y < Math.min(VH, topPix + hh); y++) {
+        const v = Math.min(s.spr.h - 1, Math.floor((y - topPix) / hh * s.spr.h)), px = s.spr.data[v * s.spr.w + u], a = px >>> 24; if (a < 90) continue;
+        const o = y * VW + x, r = px & 255, gg = (px >> 8) & 255, b = (px >> 16) & 255;
+        if (s.alpha !== undefined) { const bg = buf[o], br = bg & 255, bgg = (bg >> 8) & 255, bb = (bg >> 16) & 255; buf[o] = pack(br + (r * lum - br) * s.alpha | 0, bgg + (gg * lum - bgg) * s.alpha | 0, bb + (b * lum - bb) * s.alpha | 0); }
+        else buf[o] = pack(clamp(r * lum, 0, 255) | 0, clamp(gg * lum, 0, 255) | 0, clamp(b * lum, 0, 255) | 0);
+      }
+    }
+  }
+  if (fearV > .45 || mode === 'dead') { const bands = Math.floor((fearV - .3) * 6) + (mode === 'dead' ? 6 : 0); for (let i = 0; i < bands; i++) { const y = Math.floor(Math.random() * VH), hgt = 1 + Math.floor(Math.random() * 4), off = Math.floor((Math.random() - .5) * 18); for (let yy = y; yy < Math.min(VH, y + hgt); yy++) { const row = buf.slice(yy * VW, yy * VW + VW); for (let x = 0; x < VW; x++) buf[yy * VW + x] = row[(x + off + VW) % VW]; } } }
+  g.putImageData(img, 0, 0);
+}
+const grain = $('grain').getContext('2d'), gimg = grain.createImageData(160, 90), g32 = new Uint32Array(gimg.data.buffer);
+function drawGrain() { for (let i = 0; i < g32.length; i++) { const v = (Math.random() * 255) | 0; g32[i] = pack(v, v, v); } grain.putImageData(gimg, 0, 0); }
+let last = performance.now(), gTick = 0;
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (mode === 'play') update(dt);
+  if (mode === 'dead') { deadT += dt; shake = 1; $('flash').style.opacity = Math.max(0, 1 - deadT * 4); if (deadT > 1.7) endGame(false); }
+  if (mode !== 'pause') { gTick -= dt; if (gTick <= 0) { drawGrain(); gTick = .06; } render(); }
+  $('fear').style.opacity = clamp(fearV * 1.1 + (mode === 'dead' ? 1 : 0)); cvs.style.transform = shake > .05 ? `translate(${(Math.random() - .5) * shake * 10}px, ${(Math.random() - .5) * shake * 10}px) scale(1.03)` : '';
+  if (mode === 'play') {
+    let prompt = ''; const n = nearest(NOTES, 1.3), [fx, fy] = facingCell(), c = grid[fy]?.[fx];
+    if (reading) prompt = 'E - put away'; else if (P.hidden) prompt = 'E - leave the closet'; else if (n) prompt = 'E - read'; else if (c === 'H') prompt = 'E - hide'; else if (c === 'D') prompt = 'E - open / close'; else if (c === 'F') prompt = collected >= 3 ? 'E - unlock the door' : 'locked';
+    if (unlock > 0) prompt = 'Unlocking...';
+    const p = $('prompt'); p.textContent = prompt; p.style.opacity = prompt ? .85 : 0;
+  }
+  requestAnimationFrame(loop);
+}
 requestAnimationFrame(loop);
-window.__hollow = { P, M, keys, get state() { return state; } };
+window.__hollow = { P, C, keys, grid, doors, notes: NOTES, get mode() { return mode; }, begin, kill, update, render };
 })();
 </script>
 </body>
