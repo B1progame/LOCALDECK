@@ -4,75 +4,149 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Neon Serpent</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Neon Serpent","type":"game","genre":"arcade","description":"A glowing snake that grows with every bite. Portals through the walls, speed levels, power-ups and a saved high score.","tags":["demo","arcade","snake"],"controls":["keyboard","touch"]}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Neon Serpent","type":"game","genre":"arcade","description":"A glowing snake with four modes (portals, walls, growing maze, rival snake), five power-ups, combo multipliers, unlockable skins, music and a saved high score per mode.","tags":["demo","arcade","snake"],"controls":["keyboard","touch"]}</script>
 <style>
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; background: radial-gradient(circle at 50% 30%, #1b0c3a, #05030c 75%); color: #e8e1ff; font: 15px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; overflow: hidden; touch-action: none; user-select: none; }
   body { display: flex; flex-direction: column; align-items: center; }
-  header { width: 100%; max-width: 640px; display: flex; gap: 14px; align-items: center; padding: 10px 14px; }
+  header { width: 100%; max-width: 680px; display: flex; gap: 12px; align-items: center; padding: 8px 14px; flex-wrap: wrap; }
   h1 { margin-right: auto; font-size: 19px; font-weight: 850; letter-spacing: .04em; background: linear-gradient(90deg, #22d3ee, #a78bfa, #f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .stat { font-size: 13px; color: #b9a9f5; } .stat b { color: #fff; font-size: 17px; margin-left: 4px; }
+  .stat { font-size: 12px; color: #b9a9f5; text-transform: uppercase; letter-spacing: .06em; } .stat b { color: #fff; font-size: 17px; margin-left: 4px; }
+  .ib { height: 34px; width: 34px; padding: 0; border-radius: 10px; background: #ffffff14; border: 1px solid #ffffff26; color: #fff; font-size: 14px; cursor: pointer; }
+  #pw { width: 100%; max-width: 680px; padding: 0 14px; display: flex; gap: 8px; min-height: 24px; font-size: 12px; }
+  .pw { padding: 2px 10px; border-radius: 99px; background: #ffffff14; border: 1px solid #ffffff2a; } .pw i { display: inline-block; height: 4px; background: currentColor; border-radius: 2px; vertical-align: middle; margin-left: 6px; }
   #wrap { position: relative; flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; padding: 0 10px 10px; }
   canvas { max-width: 100%; max-height: 100%; border-radius: 16px; box-shadow: 0 0 60px #7c3aed55, 0 0 0 1px #ffffff1a; background: #0a0618; }
-  .over { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: #05030ccc; }
+  .over { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; background: #05030cdd; overflow: auto; padding: 14px; }
   .over[hidden] { display: none; }
-  .over h2 { font-size: 32px; margin-bottom: 6px; } .over p { opacity: .8; margin-bottom: 16px; }
-  button { height: 44px; padding: 0 26px; border: 0; border-radius: 12px; font: 700 15px system-ui; color: #fff; background: linear-gradient(90deg, #8b5cf6, #ec4899); cursor: pointer; box-shadow: 0 8px 24px #a855f755; }
-  .chips { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; }
-  .chips button { height: 36px; padding: 0 16px; background: #ffffff14; box-shadow: none; border: 1px solid #ffffff26; }
-  .chips button[aria-pressed="true"] { background: #8b5cf6aa; }
+  .over h2 { font-size: 32px; margin-bottom: 6px; } .over p { opacity: .8; margin: 0 auto 14px; max-width: 460px; font-size: 14px; }
+  button.go { height: 46px; padding: 0 30px; border: 0; border-radius: 12px; font: 700 15px system-ui; color: #fff; background: linear-gradient(90deg, #8b5cf6, #ec4899); cursor: pointer; box-shadow: 0 8px 24px #a855f755; }
+  .chips { display: flex; gap: 8px; justify-content: center; margin-bottom: 12px; flex-wrap: wrap; }
+  .chips button { height: 38px; padding: 0 14px; border-radius: 10px; background: #ffffff14; border: 1px solid #ffffff26; color: #fff; font: 600 13px system-ui; cursor: pointer; }
+  .chips button[aria-pressed="true"] { background: #8b5cf6aa; border-color: #c4b5fd; }
+  .chips button:disabled { opacity: .35; cursor: not-allowed; }
+  .lab { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; opacity: .55; margin: 8px 0 4px; }
+  #ach { font-size: 12px; opacity: .8; } #toast { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: #22d3eeee; color: #04141a; padding: 6px 16px; border-radius: 99px; font-weight: 700; opacity: 0; transition: opacity .3s; pointer-events: none; }
 </style>
 </head>
 <body>
-<header><h1>NEON SERPENT</h1><span class="stat">Score<b id="score">0</b></span><span class="stat">Best<b id="best">0</b></span></header>
-<div id="wrap"><canvas id="c" width="600" height="600" aria-label="Snake playing field"></canvas>
-<div class="over" id="over"><div><h2 id="title">Neon Serpent</h2><p id="sub">Arrow keys, WASD or swipe. Eat the glowing orbs. The walls are portals.</p><div class="chips" id="speeds"><button type="button" data-s="0">Calm</button><button type="button" data-s="1" aria-pressed="true">Normal</button><button type="button" data-s="2">Fast</button></div><button id="start" type="button">Play</button></div></div></div>
+<header><h1>NEON SERPENT</h1><span class="stat">Score<b id="score">0</b></span><span class="stat">Best<b id="best">0</b></span><span class="stat">Combo<b id="combo">x1</b></span><button class="ib" id="pauseB" type="button" aria-label="Pause">II</button><button class="ib" id="muteB" type="button" aria-label="Sound">&#9835;</button></header>
+<div id="pw"></div>
+<div id="wrap"><canvas id="c" width="600" height="600" aria-label="Snake playing field"></canvas><div id="toast"></div>
+<div class="over" id="over"><div><h2 id="title">Neon Serpent</h2><p id="sub">Arrow keys, WASD or swipe. Eat orbs, chain them for combos, grab power-ups. P pauses, M mutes.</p>
+<div class="lab">Mode</div><div class="chips" id="modes"><button type="button" data-m="0" aria-pressed="true">Portals</button><button type="button" data-m="1">Walls</button><button type="button" data-m="2">Maze</button><button type="button" data-m="3">Rival</button></div>
+<div class="lab">Speed</div><div class="chips" id="speeds"><button type="button" data-s="0">Calm</button><button type="button" data-s="1" aria-pressed="true">Normal</button><button type="button" data-s="2">Fast</button></div>
+<div class="lab">Skin (unlock by best score)</div><div class="chips" id="skins"></div>
+<button class="go" id="start" type="button">Play</button><p id="ach" style="margin-top:12px"></p></div></div></div>
 <script>
 (() => {
 'use strict';
-const N = 24, cv = document.getElementById('c'), g = cv.getContext('2d'), cell = cv.width / N;
-const SPEEDS = [150, 115, 85]; let speedIdx = 1;
-let snake, dir, queue, food, bonus, score, best = +(localStorage.getItem('serpent-best') || 0), over = true, acc = 0, tick = 0, particles = [], level, walls;
-document.getElementById('best').textContent = best;
-document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => { speedIdx = +b.dataset.s; document.querySelectorAll('#speeds button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+const $ = id => document.getElementById(id);
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* no storage */ } } };
+const N = 24, cv = $('c'), g = cv.getContext('2d'), cell = cv.width / N;
+const SPEEDS = [150, 115, 85], MODES = ['Portals', 'Walls', 'Maze', 'Rival'];
+const SKINS = [['Neon', 0, k => [270 - k * 90, 90, 62 - k * 18]], ['Fire', 100, k => [5 + k * 45, 95, 60 - k * 12]], ['Toxic', 300, k => [95 + k * 60, 90, 52 - k * 10]], ['Gold', 600, k => [48, 95 - k * 20, 62 - k * 16]], ['Rainbow', 1000, k => [k * 360 * 1.5, 90, 60]]];
+const POWERS = { ghost: { c: '#e5e7eb', t: 9, n: 'Ghost' }, slow: { c: '#60a5fa', t: 9, n: 'Slow' }, dbl: { c: '#facc15', t: 12, n: 'x2' }, magnet: { c: '#f87171', t: 10, n: 'Magnet' }, shrink: { c: '#4ade80', t: 0, n: 'Shrink' } };
+let mode = store.get('serpent-mode', 0), speedIdx = 1, skin = store.get('serpent-skin', 0), bestAll = store.get('serpent-bests', [0, 0, 0, 0]), ach = store.get('serpent-ach', {}), muted = store.get('serpent-mute', false);
+let snake, prev, dir, queue, food, bonus, score, over = true, paused = false, acc = 0, tick = 0, particles = [], level, walls, rival, powers, combo, comboT, shake = 0, eaten = 0, frac = 0, trail = [];
 const rnd = n => Math.floor(Math.random() * n);
-function free() { for (;;) { const p = { x: rnd(N), y: rnd(N) }; if (!snake.some(s => s.x === p.x && s.y === p.y) && !walls.some(w => w.x === p.x && w.y === p.y)) return p; } }
-function reset() { snake = [{ x: 12, y: 12 }, { x: 11, y: 12 }, { x: 10, y: 12 }]; dir = { x: 1, y: 0 }; queue = []; score = 0; level = 1; walls = []; food = free(); bonus = null; over = false; particles = []; document.getElementById('score').textContent = 0; }
-function steer(x, y) { const last = queue.length ? queue[queue.length - 1] : dir; if (last.x === -x && last.y === -y || last.x === x && last.y === y) return; if (queue.length < 3) queue.push({ x, y }); }
-addEventListener('keydown', e => { const m = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }[e.code]; if (m) { e.preventDefault(); steer(...m); } if (e.code === 'Space' && over) start(); });
+const unlockedSkin = i => Math.max(...bestAll) >= SKINS[i][1];
+function buildMenu() {
+  $('modes').innerHTML = MODES.map((m, i) => `<button type="button" data-m="${i}" aria-pressed="${i === mode}">${m}</button>`).join('');
+  $('modes').querySelectorAll('button').forEach(b => b.onclick = () => { mode = +b.dataset.m; store.set('serpent-mode', mode); buildMenu(); });
+  $('skins').innerHTML = SKINS.map((s, i) => `<button type="button" data-k="${i}" aria-pressed="${i === skin}" ${unlockedSkin(i) ? '' : 'disabled'}>${s[0]}${unlockedSkin(i) ? '' : ' ' + s[1]}</button>`).join('');
+  $('skins').querySelectorAll('button').forEach(b => b.onclick = () => { skin = +b.dataset.k; store.set('serpent-skin', skin); buildMenu(); });
+  document.querySelectorAll('#speeds button').forEach(b => { b.onclick = () => { speedIdx = +b.dataset.s; document.querySelectorAll('#speeds button').forEach(x => x.setAttribute('aria-pressed', x === b)); }; });
+  $('best').textContent = bestAll[mode];
+  const n = Object.keys(ach).length; $('ach').textContent = `Achievements ${n} / 5: ${[['len20', 'Length 20'], ['combo5', 'Combo x5'], ['lvl5', 'Level 5'], ['ghost', 'Ghost eater'], ['rival', 'Rival slayer']].map(([k, t]) => (ach[k] ? '[x] ' : '[ ] ') + t).join('   ')}`;
+}
+function unlock(k, text) { if (ach[k]) return; ach[k] = 1; store.set('serpent-ach', ach); const t = $('toast'); t.textContent = 'Achievement: ' + text; t.style.opacity = 1; setTimeout(() => { t.style.opacity = 0; }, 2400); beep(1200, .3, 'triangle'); }
+function occupied(x, y) { return snake.some(s => s.x === x && s.y === y) || walls.some(w => w.x === x && w.y === y) || (rival && rival.body.some(s => s.x === x && s.y === y)) || (food && food.x === x && food.y === y) || (bonus && bonus.x === x && bonus.y === y); }
+function free() { for (let i = 0; i < 500; i++) { const p = { x: rnd(N), y: rnd(N) }; if (!occupied(p.x, p.y)) return p; } return { x: 0, y: 0 }; }
+function reset() {
+  snake = [{ x: 12, y: 12 }, { x: 11, y: 12 }, { x: 10, y: 12 }]; prev = snake.map(s => ({ ...s })); dir = { x: 1, y: 0 }; queue = []; score = 0; level = 1; walls = []; food = null; bonus = null; over = false; paused = false; particles = []; powers = {}; combo = 1; comboT = 0; eaten = 0; trail = [];
+  rival = mode === 3 ? { body: [{ x: 4, y: 5 }, { x: 3, y: 5 }, { x: 2, y: 5 }], dir: { x: 1, y: 0 }, dead: 0 } : null;
+  if (mode === 2) { for (let i = 0; i < 6; i++) walls.push(free()); }
+  food = free(); $('score').textContent = 0; $('combo').textContent = 'x1'; showPowers();
+}
+function steer(x, y) { if (over || paused) return; const last = queue.length ? queue[queue.length - 1] : dir; if (last.x === -x && last.y === -y || last.x === x && last.y === y) return; if (queue.length < 3) queue.push({ x, y }); }
+addEventListener('keydown', e => { const m = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] }[e.code]; if (m) { e.preventDefault(); steer(...m); } if (e.code === 'Space') { e.preventDefault(); if (over) start(); else togglePause(); } if (e.code === 'KeyP' || e.code === 'Escape') togglePause(); if (e.code === 'KeyM') toggleMute(); });
 let t0 = null; addEventListener('pointerdown', e => { t0 = [e.clientX, e.clientY]; }); addEventListener('pointerup', e => { if (!t0) return; const dx = e.clientX - t0[0], dy = e.clientY - t0[1]; t0 = null; if (Math.hypot(dx, dy) < 24) return; if (Math.abs(dx) > Math.abs(dy)) steer(Math.sign(dx), 0); else steer(0, Math.sign(dy)); });
-let ac; function beep(f, d = .08, type = 'square', v = .05) { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.value = f; gn.gain.setValueAtTime(v, ac.currentTime); gn.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch {} }
-function burst(x, y, color) { for (let i = 0; i < 14; i++) { const a = Math.random() * 7, s = 40 + Math.random() * 120; particles.push({ x: (x + .5) * cell, y: (y + .5) * cell, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, color }); } }
+function togglePause() { if (over) return; paused = !paused; $('pauseB').textContent = paused ? '>' : 'II'; if (paused) { $('title').textContent = 'Paused'; $('sub').textContent = 'Press P or Space to continue.'; $('start').textContent = 'Resume'; $('over').hidden = false; } else $('over').hidden = true; }
+function toggleMute() { muted = !muted; store.set('serpent-mute', muted); $('muteB').style.opacity = muted ? .4 : 1; } $('muteB').style.opacity = muted ? .4 : 1;
+$('pauseB').onclick = togglePause; $('muteB').onclick = toggleMute;
+let ac; function beep(f, d = .08, type = 'square', v = .05) { if (muted) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), gn = ac.createGain(); o.type = type; o.frequency.value = f; gn.gain.setValueAtTime(v, ac.currentTime); gn.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.connect(gn); gn.connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) { /* no audio */ } }
+let beat = 0; const BASS = [55, 55, 82.4, 55, 65.4, 65.4, 98, 65.4]; function music() { if (over || paused || muted) return; beat++; beep(BASS[beat % 8] * (level > 4 ? 2 : 1), .16, 'sawtooth', .03); if (beat % 2 === 0) beep([440, 523, 659, 784][(beat >> 1) % 4] * 1, .06, 'triangle', .015); }
+setInterval(() => { if (!over && !paused) music(); }, 230);
+function burst(x, y, color, n = 14) { for (let i = 0; i < n; i++) { const a = Math.random() * 7, s = 40 + Math.random() * 120; particles.push({ x: (x + .5) * cell, y: (y + .5) * cell, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, color }); } }
+function showPowers() { $('pw').innerHTML = Object.entries(powers).map(([k, v]) => `<span class="pw" style="color:${POWERS[k].c}">${POWERS[k].n}<i style="width:${Math.max(4, v / POWERS[k].t * 40)}px"></i></span>`).join(''); }
+function gain(base) { const m = combo * (powers.dbl ? 2 : 1); score += base * level * m; $('score').textContent = score; }
+function enemyAt(x, y) { return rival && rival.body.some(s => s.x === x && s.y === y); }
 function step() {
   if (queue.length) dir = queue.shift();
-  const h = snake[0]; const n = { x: (h.x + dir.x + N) % N, y: (h.y + dir.y + N) % N };
-  if (snake.some((s, i) => i < snake.length - 1 && s.x === n.x && s.y === n.y) || walls.some(w => w.x === n.x && w.y === n.y)) return die();
-  snake.unshift(n);
-  if (n.x === food.x && n.y === food.y) { score += 10 * level; burst(n.x, n.y, '#22d3ee'); beep(660 + Math.min(snake.length, 20) * 15); food = free(); if (snake.length % 5 === 0) { level++; walls.push(free(), free()); beep(990, .2, 'sawtooth'); } if (!bonus && Math.random() < .3) bonus = { ...free(), life: 60 }; }
-  else if (bonus && n.x === bonus.x && n.y === bonus.y) { score += 50; burst(n.x, n.y, '#f472b6'); beep(1200, .2, 'triangle'); bonus = null; snake.pop(); snake.pop(); if (snake.length < 3) snake.push({ ...snake[snake.length - 1] }); }
+  const h = snake[0]; let nx = h.x + dir.x, ny = h.y + dir.y;
+  if (mode !== 1) { nx = (nx + N) % N; ny = (ny + N) % N; } else if (nx < 0 || ny < 0 || nx >= N || ny >= N) return die('You hit the wall.');
+  const hitSelf = snake.some((s, i) => i < snake.length - 1 && s.x === nx && s.y === ny), hitWall = walls.some(w => w.x === nx && w.y === ny);
+  if ((hitSelf || hitWall) && !powers.ghost) return die(hitWall ? 'You hit a block.' : 'You bit yourself.');
+  if (hitSelf || hitWall) { unlock('ghost', 'Ghost eater'); burst(nx, ny, '#e5e7eb', 6); }
+  if (enemyAt(nx, ny)) { if (rival.body[0].x === nx && rival.body[0].y === ny) { killRival(); } else if (!powers.ghost) return die('You hit the rival.'); }
+  prev = snake.map(s => ({ ...s })); snake.unshift({ x: nx, y: ny });
+  if (nx === food.x && ny === food.y) { eaten++; combo = Math.min(5, comboT > 0 ? combo + 1 : 1); comboT = 2.6; if (combo >= 5) unlock('combo5', 'Combo x5'); gain(10); $('combo').textContent = 'x' + combo; burst(nx, ny, '#22d3ee'); beep(660 + Math.min(snake.length, 20) * 15); food = free(); if (snake.length % 5 === 0) { level++; if (level >= 5) unlock('lvl5', 'Level 5'); if (mode !== 1) walls.push(free()); if (mode === 2) walls.push(free()); beep(990, .2, 'sawtooth'); shake = .3; } if (!bonus && Math.random() < .4) { const k = Object.keys(POWERS)[rnd(5)]; bonus = { ...free(), life: 60, k }; } if (snake.length >= 20) unlock('len20', 'Length 20'); }
+  else if (bonus && nx === bonus.x && ny === bonus.y) { const k = bonus.k; bonus = null; gain(50); burst(nx, ny, POWERS[k].c, 22); beep(1200, .2, 'triangle'); if (k === 'shrink') { for (let i = 0; i < 4 && snake.length > 3; i++) snake.pop(); } else powers[k] = POWERS[k].t; showPowers(); snake.pop(); }
   else snake.pop();
+  if (powers.magnet && !over) { const dx = Math.sign(h.x - food.x), dy = Math.sign(h.y - food.y); const fx = food.x + (Math.abs(h.x - food.x) >= Math.abs(h.y - food.y) ? dx : 0), fy = food.y + (Math.abs(h.x - food.x) < Math.abs(h.y - food.y) ? dy : 0); if (!walls.some(w => w.x === fx && w.y === fy) && !snake.some(s => s.x === fx && s.y === fy)) { food.x = fx; food.y = fy; } }
   if (bonus && --bonus.life < 0) bonus = null;
-  document.getElementById('score').textContent = score;
+  if (rival) stepRival();
+  frac = 0;
 }
-function die() { over = true; beep(120, .5, 'sawtooth', .12); for (const s of snake) burst(s.x, s.y, '#a78bfa'); if (score > best) { best = score; localStorage.setItem('serpent-best', best); document.getElementById('best').textContent = best; } document.getElementById('title').textContent = 'Game over'; document.getElementById('sub').textContent = `Score ${score}. Level ${level}. Length ${snake.length}.`; document.getElementById('start').textContent = 'Again'; document.getElementById('over').hidden = false; }
-function start() { reset(); document.getElementById('over').hidden = true; }
-document.getElementById('start').onclick = start;
+function killRival() { burst(rival.body[0].x, rival.body[0].y, '#fb923c', 30); gain(100); unlock('rival', 'Rival slayer'); beep(300, .3, 'sawtooth'); rival.body = [{ x: 2, y: 2 }]; rival.dir = { x: 1, y: 0 }; rival.dead = 3; }
+function stepRival() {
+  if (rival.dead > 0) { rival.dead -= 1; if (rival.dead > 0) return; }
+  const hd = rival.body[0], opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([x, y]) => !(x === -rival.dir.x && y === -rival.dir.y)).map(([x, y]) => ({ x, y, nx: (hd.x + x + N) % N, ny: (hd.y + y + N) % N }));
+  const safe = opts.filter(o => !walls.some(w => w.x === o.nx && w.y === o.ny) && !rival.body.some(s => s.x === o.nx && s.y === o.ny));
+  const pool = safe.length ? safe : opts; pool.sort((a, b) => (Math.abs(a.nx - food.x) + Math.abs(a.ny - food.y)) - (Math.abs(b.nx - food.x) + Math.abs(b.ny - food.y)));
+  const pick = pool[Math.random() < .12 && pool.length > 1 ? 1 : 0]; rival.dir = { x: pick.x, y: pick.y };
+  if (snake.some((s, i) => i > 0 && s.x === pick.nx && s.y === pick.ny)) { killRival(); return; }
+  if (snake[0].x === pick.nx && snake[0].y === pick.ny) return die('The rival got you.');
+  rival.body.unshift({ x: pick.nx, y: pick.ny });
+  if (pick.nx === food.x && pick.ny === food.y) { food = free(); burst(pick.nx, pick.ny, '#fb923c', 8); } else rival.body.pop();
+}
+function die(why) { over = true; paused = false; shake = 1; beep(120, .5, 'sawtooth', .12); for (const s of snake) burst(s.x, s.y, '#a78bfa', 4); if (score > bestAll[mode]) { bestAll[mode] = score; store.set('serpent-bests', bestAll); } $('best').textContent = bestAll[mode]; $('title').textContent = 'Game over'; $('sub').textContent = `${why} Score ${score}, level ${level}, length ${snake.length}, mode ${MODES[mode]}.`; $('start').textContent = 'Again'; buildMenu(); $('over').hidden = false; }
+function start() { if (paused) { togglePause(); return; } reset(); $('over').hidden = true; $('best').textContent = bestAll[mode]; }
+$('start').onclick = start;
+function drawSnake(body, hueFn, headSize) {
+  body.forEach((s, i) => { const k = i / Math.max(1, body.length), c = hueFn(k); let x = s.x, y = s.y; const p = body === snake ? prev[Math.min(i, prev.length - 1)] : null; if (p && Math.abs(p.x - x) <= 1 && Math.abs(p.y - y) <= 1) { x = p.x + (x - p.x) * frac; y = p.y + (y - p.y) * frac; }
+    g.shadowColor = `hsl(${c[0]},${c[1]}%,60%)`; g.fillStyle = `hsl(${c[0]},${c[1]}%,${c[2]}%)`; g.globalAlpha = powers.ghost && body === snake ? .55 : 1; g.beginPath(); g.roundRect(x * cell + 2, y * cell + 2, cell - 4, cell - 4, i === 0 ? headSize : 6); g.fill(); g.globalAlpha = 1; });
+}
 function draw(dt) {
-  g.fillStyle = '#0a0618'; g.fillRect(0, 0, cv.width, cv.height);
+  g.save(); if (shake > 0) { g.translate((Math.random() - .5) * shake * 14, (Math.random() - .5) * shake * 14); shake = Math.max(0, shake - dt * 2); }
+  const bgH = (240 + level * 14) % 360; g.fillStyle = `hsl(${bgH},60%,5%)`; g.fillRect(-20, -20, cv.width + 40, cv.height + 40);
   g.strokeStyle = '#ffffff0d'; g.lineWidth = 1; for (let i = 1; i < N; i++) { g.beginPath(); g.moveTo(i * cell, 0); g.lineTo(i * cell, cv.height); g.moveTo(0, i * cell); g.lineTo(cv.width, i * cell); g.stroke(); }
-  if (!snake) return;
+  if (mode === 1) { g.strokeStyle = '#ef4444'; g.lineWidth = 4; g.strokeRect(2, 2, cv.width - 4, cv.height - 4); }
+  if (!snake) { g.restore(); return; }
   g.shadowBlur = 16; for (const w of walls) { g.shadowColor = '#ef4444'; g.fillStyle = '#7f1d1d'; g.fillRect(w.x * cell + 3, w.y * cell + 3, cell - 6, cell - 6); }
   const pulse = 1 + Math.sin(tick * 6) * .12; g.shadowColor = '#22d3ee'; g.fillStyle = '#22d3ee'; g.beginPath(); g.arc((food.x + .5) * cell, (food.y + .5) * cell, cell * .3 * pulse, 0, 7); g.fill();
-  if (bonus) { g.shadowColor = '#f472b6'; g.fillStyle = bonus.life < 15 && Math.floor(tick * 8) % 2 ? '#ffffff55' : '#f472b6'; g.beginPath(); g.moveTo((bonus.x + .5) * cell, bonus.y * cell + 3); g.lineTo((bonus.x + 1) * cell - 3, (bonus.y + .5) * cell); g.lineTo((bonus.x + .5) * cell, (bonus.y + 1) * cell - 3); g.lineTo(bonus.x * cell + 3, (bonus.y + .5) * cell); g.fill(); }
-  snake.forEach((s, i) => { const k = i / snake.length, hue = 270 - k * 90; g.shadowColor = `hsl(${hue},95%,60%)`; g.fillStyle = `hsl(${hue},90%,${62 - k * 18}%)`; const r = i === 0 ? 8 : 6; g.beginPath(); g.roundRect(s.x * cell + 2, s.y * cell + 2, cell - 4, cell - 4, r); g.fill(); });
+  if (bonus) { const c = POWERS[bonus.k].c; g.shadowColor = c; g.fillStyle = bonus.life < 15 && Math.floor(tick * 8) % 2 ? '#ffffff55' : c; g.beginPath(); g.moveTo((bonus.x + .5) * cell, bonus.y * cell + 3); g.lineTo((bonus.x + 1) * cell - 3, (bonus.y + .5) * cell); g.lineTo((bonus.x + .5) * cell, (bonus.y + 1) * cell - 3); g.lineTo(bonus.x * cell + 3, (bonus.y + .5) * cell); g.fill(); g.shadowBlur = 0; g.fillStyle = '#000'; g.font = '700 12px system-ui'; g.textAlign = 'center'; g.fillText(POWERS[bonus.k].n[0], (bonus.x + .5) * cell, (bonus.y + .5) * cell + 4); g.shadowBlur = 16; }
+  if (rival && rival.dead <= 0) drawSnake(rival.body, k => [25 - k * 15, 95, 58 - k * 14], 8);
+  drawSnake(snake, SKINS[skin][2], 8);
   const h = snake[0]; g.shadowBlur = 0; g.fillStyle = '#fff'; const ex = dir.y ? 6 : 0, ey = dir.x ? 6 : 0; for (const sg of [-1, 1]) { g.beginPath(); g.arc((h.x + .5) * cell + dir.x * 5 + sg * ex, (h.y + .5) * cell + dir.y * 5 + sg * ey, 2.4, 0, 7); g.fill(); }
   for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * 1.6; g.globalAlpha = Math.max(0, p.life); g.fillStyle = p.color; g.fillRect(p.x - 2, p.y - 2, 4, 4); } g.globalAlpha = 1; particles = particles.filter(p => p.life > 0);
+  g.restore();
 }
 let last = performance.now();
-function loop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; tick += dt; if (!over) { acc += dt * 1000; const iv = Math.max(45, SPEEDS[speedIdx] - (level - 1) * 6); while (acc >= iv) { acc -= iv; if (!over) step(); } } draw(dt); requestAnimationFrame(loop); }
-function fit() { const s = Math.min(innerWidth - 20, innerHeight - 90); cv.style.width = cv.style.height = Math.max(200, s) + 'px'; } fit(); addEventListener('resize', fit);
-requestAnimationFrame(loop);
-window.__serpent = { step, get snake() { return snake; }, start };
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; tick += dt;
+  if (!over && !paused) {
+    let iv = Math.max(45, SPEEDS[speedIdx] - (level - 1) * 6); if (powers.slow) iv *= 1.6;
+    acc += dt * 1000; while (acc >= iv) { acc -= iv; if (!over) step(); } frac = Math.min(1, acc / iv);
+    if (comboT > 0) { comboT -= dt; if (comboT <= 0) { combo = 1; $('combo').textContent = 'x1'; } }
+    let ch = false; for (const k in powers) { powers[k] -= dt; if (powers[k] <= 0) delete powers[k]; ch = true; } if (ch) showPowers();
+  }
+  draw(dt); requestAnimationFrame(loop);
+}
+function fit() { const s = Math.min(innerWidth - 20, innerHeight - 120); cv.style.width = cv.style.height = Math.max(200, s) + 'px'; } fit(); addEventListener('resize', fit);
+buildMenu(); requestAnimationFrame(loop);
+window.__serpent = { step, get snake() { return snake; }, get over() { return over; }, get food() { return food; }, get mode() { return mode; }, setMode(m) { mode = m; }, start, get rival() { return rival; }, get powers() { return powers; }, givePower(k) { powers[k] = POWERS[k].t; } };
 })();
 </script>
 </body>
