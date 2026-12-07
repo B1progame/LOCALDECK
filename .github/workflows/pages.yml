@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: localdeck-pages-v2
+  group: pages
   cancel-in-progress: true
 
 jobs:
