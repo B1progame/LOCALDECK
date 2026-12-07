@@ -28,6 +28,7 @@ import { think, dispatch, newBrain, createSight, streetSpot, ahead } from './pol
 import { createHelicopter, createTracers } from './air.js';
 import { createSound, STATIONS } from './sound.js';
 import { drawIsland, drawMini, drawBig, drawDash, drawCar } from './radar.js';
+import { freshWanted, collectLoot, advanceWanted, lootTarget, objectiveColor, bankLoot, STAR_SECONDS } from './wantedObjective.js';
 
 const de = (navigator.language || '').toLowerCase().startsWith('de');
 const t = (german, english) => (de ? german : english);
@@ -37,7 +38,8 @@ fillIcons();
 const phone = matchMedia('(pointer: coarse)').matches;
 const money = n => `$${Math.round(n).toLocaleString(de ? 'de-DE' : 'en-US')}`;
 const STEP = 1 / 60;
-const STARS = [0, 0, 5000, 25000, 70000, 150000];
+// TEST: Night Pursuit wanted level and navigation
+// Thresholds and timed objective state live in wantedObjective.js.
 const WANTED_COPS = [0, 1, 3, 4, 5, 7];
 // what the police send, by star level
 const TIERS = [
@@ -188,6 +190,7 @@ async function boot() {
   const crowd = createCrowd(scene, phone ? 60 : 150, world.layout.beach);
 
   const game = {
+    ...freshWanted(),
     mode: 'menu', over: 0, why: '', time: 0, loot: 0, bank: 0, stars: 1, rammed: 0, wrecks: 0, nitro: 100, bust: 0, cam: 0,
     spawn: 2, block: 20, spike: 30, shake: 0, heist: null, progress: 0, cooldown: new Map(), known: { x: 0, z: 0, vx: 0, vz: 0, age: 99 },
     seen: false, target: null, picked: null, route: null, routeIn: 0, dispatchIn: 0, lights: true, station: 1, hurt: 0, atHome: false, top: 0,
@@ -386,11 +389,8 @@ async function boot() {
   }
 
   // ---------- police ----------
-  const stars = () => {
-    let level = game.loot > 0 ? 1 : 0;
-    for (let s = 2; s <= 5; s++) if (game.loot >= STARS[s]) level = s;
-    return Math.min(5, Math.max(game.forced, level + Math.floor(game.rammed / 3)));
-  };
+  // TEST: use event-based heat rather than recalculating it from cash every frame.
+  const stars = dt => advanceWanted(game, dt, Boolean(jobs.active));
   const free = spot => [me(), player, ...cops, ...traffic].every(c => Math.hypot(c.x - spot.x, c.z - spot.z) > 14);
   function addCop(spot, parked = false) {
     // mostly the newest kind of unit, now and then an older one
@@ -819,13 +819,24 @@ async function boot() {
     game.top = Math.max(game.top, speed);
 
     // stars
-    const level = stars();
+    const previousLevel = game.stars;
+    const level = stars(dt);
     if (level > game.stars) {
       if (!game.stars) game.known.age = 0;   // they have just noticed you: the search starts now
       popup(`${t('FAHNDUNGSSTUFE', 'WANTED LEVEL')} ${level}`, de ? TIERS[level].de : TIERS[level].en);
       sound.chime([57, 64, 69, 76], 0.11, 0.13);
     }
     game.stars = level;
+    // TEST: finish the arcade objective when its countdown reaches zero.
+    if (game.loot && !jobs.active && level !== previousLevel) {
+      game.routeIn = 0;
+      if (level === 0) {
+        game.rammed = 0; game.wantedRams = 0; game.forced = 0;
+        for (const cop of cops.splice(0)) removeCar(cop);
+        game.seen = false; game.known.age = 99;
+        popup(t('FAHNDUNG BEENDET', 'WANTED LEVEL CLEARED'), t('Zur Werkstatt', 'Return to garage'));
+      }
+    }
 
     // new patrols
     game.spawn -= dt;
@@ -847,7 +858,7 @@ async function boot() {
     helis[1].show(level >= 5 && !game.heliGone, { x: here.x + 320, z: here.z + 300 });
 
     // lost them?
-    if (game.known.age > 14 && (game.rammed > 0 || (game.forced && !jobs.active))) {
+    if (!game.loot && game.known.age > 14 && (game.rammed > 0 || (game.forced && !jobs.active))) {
       game.rammed = 0; game.forced = 0;
       popup(t('ABGEHÄNGT', 'LOST THEM'), game.loot ? t('Sie suchen noch', 'They are still searching') : '');
     }
@@ -874,12 +885,13 @@ async function boot() {
       game.progress += dt / here.seconds;
       if (Math.floor(game.progress * here.seconds * 3) !== Math.floor((game.progress - dt / here.seconds) * here.seconds * 3)) audio.tone(520 + game.progress * 600, { length: 0.06, type: 'square', gain: 0.05 });
       if (game.progress >= 1) {
-        game.loot += here.loot;
+        collectLoot(game, here.loot, here.x, here.z);
+        game.picked = null;
         game.cooldown.set(here.id, 150);
         game.heist = null; game.progress = 0;
         // the alarm tells them where you are
         Object.assign(game.known, { x: player.x, z: player.z, vx: 0, vz: 0, age: 0 });
-        popup(`+ ${money(here.loot)}`, t('Jetzt weg hier. Zur Werkstatt, um es zu sichern.', 'Get out. Bank it at the garage.'));
+        popup(`+ ${money(here.loot)}`, t('Folge der blauen Route. Fahndung läuft ab.', 'Follow the blue route. Wanted timer active.'));
         sound.chime([72, 76, 79, 84, 88], 0.07, 0.14);
         if (cops.filter(c => !c.dead).length < 2) addCop(spawnSpot(90, 150));
       }
@@ -887,16 +899,15 @@ async function boot() {
 
     const home = game.on === 'car' && Math.hypot(HIDEOUT.x - player.x, HIDEOUT.z - player.z) < 6;
     if (home && speed < 2.5) {
-      const watched = game.seen || cops.some(c => !c.dead && Math.hypot(c.x - player.x, c.z - player.z) < 45);
+      const watched = game.loot ? game.stars > 0 || game.wantedHeat > 0 : game.seen || cops.some(c => !c.dead && Math.hypot(c.x - player.x, c.z - player.z) < 45);
       const hurt = player.health < 100 || player.vehicle.state.flat.some(Boolean) || Object.values(player.zones).some(Boolean);
       if (!game.atHome) {
         game.atHome = true;
-        if (watched) popup(t('SIE SEHEN DICH', 'THEY CAN SEE YOU'), t('Erst abhängen, dann in die Werkstatt', 'Lose them before using the garage'));
+        if (watched) popup(t('WERKSTATT GESPERRT', 'GARAGE LOCKED'), game.loot ? t('Warte auf null Sterne', 'Complete the wanted countdown') : t('Erst abhängen, dann in die Werkstatt', 'Lose them before using the garage'));
       }
       if (!watched && (game.loot || hurt || player.spec.id === 'borrowed')) {
-        const had = game.loot;
+        const had = game.loot ? bankLoot(game, garage) : 0;
         game.run += had;
-        garage.earn(had);
         game.loot = 0; game.rammed = 0; game.forced = 0; game.stars = 0; game.nitro = 100;
         applyCar();
         repair();
@@ -1138,7 +1149,7 @@ async function boot() {
   function placeGuide() {
     const route = game.route, p = me();
     if (!route || route.length < 2 || game.on === 'air' || game.over) { guideMesh.count = 0; return; }
-    guideMesh.material.color.set(game.stars > 0 ? 0xff4d4d : 0xffbf2f);
+    guideMesh.material.color.set(objectiveColor(game.target, game.stars > 0 ? '#ff4d4d' : '#ffbf2f'));
     guideMesh.material.opacity = 0.55 + 0.3 * Math.sin(now * 5);
     let n = 0, carry = (now * 6) % 5, x = route[0][0], z = route[0][1];
     for (let i = 1; i < route.length && n < 56; i++) {
@@ -1158,14 +1169,15 @@ async function boot() {
   function navigate(dt) {
     const p = me();
     if (game.picked && !jobs.active && Math.hypot(game.picked.x - p.x, game.picked.z - p.z) < 8) game.picked = null;
-    let target = game.picked;
-    // wanted: the minimap shows the way to the garage, where you can disappear once nobody sees you
+    // TEST: the cash objective takes priority over an old manual waypoint.
+    const objective = lootTarget(game, HIDEOUT, Boolean(jobs.active));
+    let target = objective ? { ...objective, name: objective.kind === 'wanted-home' ? t('Zur Werkstatt', 'Return to garage') : t('Checkpoint', 'Checkpoint') } : game.picked;
     if (!target && game.stars > 0 && !jobs.active) target = { ...HIDEOUT, name: t('Flucht: Werkstatt', 'Escape: garage') };
-    else if (!target && !jobs.active && (game.loot >= 40000 || (game.loot > 0 && player.health < 45))) target = { ...HIDEOUT, name: t('Werkstatt', 'Garage') };
     else if (!target && !jobs.active && game.on === 'car') {
       const open = openHeists().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
       if (open) target = { x: open.x, z: open.z, name: `${de ? open.de : open.en} · ${money(open.loot)}` };
     }
+    if (game.target?.x !== target?.x || game.target?.z !== target?.z || game.target?.kind !== target?.kind) game.routeIn = 0;
     game.target = target;
     game.routeIn -= dt;
     if (game.routeIn > 0) { placeGuide(); return; }
@@ -1192,7 +1204,7 @@ async function boot() {
     text('stars', Array.from({ length: 5 }, (_, i) => icon('star', 22).replace('class="ic"', `class="ic${i < game.stars ? ' on' : ''}"`)).join(''));
     $('stars').classList.toggle('seen', game.seen && game.stars > 0);
     text('objective', game.target ? `${game.target.name ?? ''} <b>${Math.round(Math.hypot(game.target.x - p.x, game.target.z - p.z))} m</b>` : '');
-    text('hint', game.stars && !game.seen && game.known.age < 60 && cops.length ? t('Außer Sicht', 'Out of sight') : '');
+    text('hint', game.loot && !jobs.active ? (game.stars > 0 || game.wantedHeat > 0 ? t('Nächster Stern: ', 'Next star: ') + Math.ceil(Math.max(0, STAR_SECONDS - game.wantedTime)) + ' s' : t('Werkstatt bereit', 'Garage available')) : game.stars && !game.seen && game.known.age < 60 && cops.length ? t('Außer Sicht', 'Out of sight') : '');
     $('job').hidden = !game.job;
     if (game.job) text('job', `<strong>${game.job.title}</strong>${game.job.text}<b>${game.job.value}</b>`);
     $('bust').hidden = game.bust <= 0.02;
@@ -1334,6 +1346,7 @@ async function boot() {
     jobs.stop();
     clearUp();
     world.restore();
+    Object.assign(game, freshWanted());
     Object.assign(game, { over: 0, why: '', time: 0, loot: 0, run: 0, stars: 0, forced: 0, rammed: 0, wrecks: 0, nitro: 100, bust: 0, spawn: 5, block: 20, spike: 25, shake: 0, heist: null, progress: 0, seen: false, target: null, picked: null, route: null, routeIn: 0, hurt: 0, atHome: true, top: 0, on: 'car', heliHits: 0, heliGone: 0, job: null });
     game.cooldown.clear();
     Object.assign(game.known, { x: HIDEOUT.x, z: HIDEOUT.z, vx: 0, vz: 0, age: 99 });
@@ -1364,6 +1377,9 @@ async function boot() {
     sound.chime([69, 81], 0.1);
   }
   function startJob(id) {
+    // TEST: don't silently discard cash when changing to an unrelated mission.
+    if (game.loot && !game.over) { popup(t('ZUERST GELD SICHERN', 'BANK MONEY FIRST'), t('Zur Werkstatt', 'Return to garage')); return; }
+    Object.assign(game, freshWanted());
     if (!game.started || game.over) begin(); else { clearUp(); show(null); }
     Object.assign(game, { loot: 0, rammed: 0, forced: 0, stars: 0, on: 'car' });
     jobs.start(id, me());

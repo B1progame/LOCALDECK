@@ -1,5 +1,7 @@
 // The map of the island (small round one and big one) and the instruments.
 import { BOUNDS, COASTS, DISTRICTS, EDGES, PADS, HEISTS, HIDEOUT, heightAt } from './map.js';
+// TEST: Night Pursuit wanted level and navigation
+import { objectiveColor } from './wantedObjective.js';
 
 const W = BOUNDS.x1 - BOUNDS.x0, H = BOUNDS.z1 - BOUNDS.z0;
 
@@ -54,7 +56,7 @@ export function drawMini(g, size, island, state, zoom) {
   g.scale(zoom, zoom);
   g.translate(-X(state.x), -Y(state.z));
   g.drawImage(island.canvas, 0, 0);
-  if (state.route?.length > 1) { g.strokeStyle = '#ffbf2f'; g.lineWidth = 5 / zoom; g.lineCap = 'round'; g.lineJoin = 'round'; line(g, state.route, X, Y); }
+  if (state.route?.length > 1) { g.strokeStyle = objectiveColor(state.target); g.lineWidth = 5 / zoom; g.lineCap = 'round'; g.lineJoin = 'round'; line(g, state.route, X, Y); }
   const clampTo = (x, z) => {
     let px = X(x) - X(state.x), py = Y(z) - Y(state.z);
     const d = Math.hypot(px, py), max = (size / 2 - 9) / zoom;
@@ -77,7 +79,7 @@ export function drawBig(canvas, island, state, de) {
   const g = canvas.getContext('2d'), { X, Y } = island;
   canvas.width = W; canvas.height = H;
   g.drawImage(island.canvas, 0, 0);
-  if (state.route?.length > 1) { g.strokeStyle = '#ffbf2f'; g.lineWidth = 8; g.lineCap = 'round'; g.lineJoin = 'round'; line(g, state.route, X, Y); }
+  if (state.route?.length > 1) { g.strokeStyle = objectiveColor(state.target); g.lineWidth = 8; g.lineCap = 'round'; g.lineJoin = 'round'; line(g, state.route, X, Y); }
   g.textAlign = 'center';
   g.font = `italic 900 ${Math.round(30 * s)}px system-ui, sans-serif`; g.fillStyle = 'rgba(255,255,255,.4)';
   for (const d of DISTRICTS) g.fillText((de ? d.de : d.en).toUpperCase(), X(d.x), Y(d.z));
