@@ -34,15 +34,15 @@
 const de = (navigator.language || '').toLowerCase().startsWith('de');
 const t = (a, b) => (de ? a : b);
 const $ = id => document.getElementById(id), c = $('c'), g = c.getContext('2d');
-const [EMPTY, SAND, WATER, STONE, WOOD, FIRE, OIL, LAVA, PLANT, STEAM, ACID, POWDER, SMOKE] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const [EMPTY, SAND, WATER, STONE, WOOD, FIRE, OIL, LAVA, PLANT, STEAM, ACID, POWDER, SMOKE, ICE, GAS, SALT] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 const LIST = [
   [SAND, t('Sand', 'Sand'), '#e3bd6a'], [WATER, t('Wasser', 'Water'), '#3b8ee0'], [STONE, t('Stein', 'Stone'), '#807c86'], [WOOD, t('Holz', 'Wood'), '#8a5a34'],
   [FIRE, t('Feuer', 'Fire'), '#ff7a1f'], [OIL, t('Öl', 'Oil'), '#6b4a2f'], [LAVA, 'Lava', '#ff4d12'], [PLANT, t('Pflanze', 'Plant'), '#4cae4f'],
-  [ACID, t('Säure', 'Acid'), '#a4f03c'], [POWDER, t('Schießpulver', 'Gunpowder'), '#4a4a55'], [EMPTY, t('Radierer', 'Eraser'), '#22202a'],
+  [ACID, t('Säure', 'Acid'), '#a4f03c'], [POWDER, t('Schießpulver', 'Gunpowder'), '#4a4a55'], [ICE, t('Eis', 'Ice'), '#aee1f5'], [GAS, t('Gas', 'Gas'), '#96c878'], [SALT, t('Salz', 'Salt'), '#ebebf0'], [EMPTY, t('Radierer', 'Eraser'), '#22202a'],
 ];
-const BASE = [[19, 17, 23], [227, 189, 106], [59, 142, 224], [128, 124, 134], [138, 90, 52], [255, 130, 30], [107, 74, 47], [255, 77, 18], [76, 174, 79], [200, 214, 228], [164, 240, 60], [74, 74, 85], [90, 86, 94]];
-const DENSITY = [0, 9, 5, 99, 99, 0, 4, 8, 99, -2, 5.5, 8, -1];
-const FLAMMABLE = { [WOOD]: .02, [OIL]: .25, [PLANT]: .12, [POWDER]: .9 };
+const BASE = [[19, 17, 23], [227, 189, 106], [59, 142, 224], [128, 124, 134], [138, 90, 52], [255, 130, 30], [107, 74, 47], [255, 77, 18], [76, 174, 79], [200, 214, 228], [164, 240, 60], [74, 74, 85], [90, 86, 94], [170, 225, 245], [150, 200, 120], [235, 235, 240]];
+const DENSITY = [0, 9, 5, 99, 99, 0, 4, 8, 99, -2, 5.5, 8, -1, 99, -3, 8.5];
+const FLAMMABLE = { [WOOD]: .02, [OIL]: .25, [PLANT]: .12, [POWDER]: .9, [GAS]: .8 };
 let W = 0, H = 0, cell, life, shade, moved, image, tool = SAND, pointer = null, paused = false, tick = 0;
 
 function build(width, height) {
@@ -94,6 +94,16 @@ function step() {
       const near = [y > 0 ? i - W : -1, y < H - 1 ? i + W : -1, x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1];
       const pick = near[Math.floor(Math.random() * 4)];
       const down = y < H - 1, up = y > 0, inside = d => x + d >= 0 && x + d < W;
+      if (type === ICE) {
+        if (pick >= 0) { const o = cell[pick]; if (o === WATER && Math.random() < .02) set(pick, ICE); else if ((o === FIRE || o === LAVA) && Math.random() < .5) { set(i, WATER); if (o === FIRE) set(pick, STEAM); } }
+        continue;
+      }
+      if (type === GAS) {
+        if (up && Math.random() < .7 && go(i, i - W + (inside(side) ? side : 0), type)) continue;
+        if (inside(side)) go(i, i + side, type);
+        continue;
+      }
+      if (type === SALT && pick >= 0 && cell[pick] === WATER && Math.random() < .06) { set(i, EMPTY); continue; }
       if (type === FIRE) {
         if (pick >= 0) {
           const other = cell[pick];
@@ -167,7 +177,7 @@ function pour() {
     for (let dy = -size; dy <= size; dy++) for (let dx = -size; dx <= size; dx++) {
       const x = cx + dx, y = cy + dy;
       if (dx * dx + dy * dy > size * size || x < 0 || y < 0 || x >= W || y >= H) continue;
-      const i = y * W + x, solid = tool === STONE || tool === WOOD || tool === PLANT || tool === EMPTY;
+      const i = y * W + x, solid = tool === STONE || tool === WOOD || tool === PLANT || tool === EMPTY || tool === ICE;
       if (tool === EMPTY) set(i, EMPTY);
       else if (cell[i] === EMPTY && (solid || Math.random() < .22)) { set(i, tool); shade[i] = Math.random() * 255; }
       else if (tool === FIRE && FLAMMABLE[cell[i]]) set(i, FIRE);

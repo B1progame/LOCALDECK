@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Path Lab</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Path Lab","type":"simulation","subject":"Informatik","topic":"Pfadsuche","description":"Watch A*, Dijkstra, breadth first, depth first and greedy search find a route. Draw walls and weighted mud, drag start and goal, compare the cells each algorithm visits and race all of them at once.","tags":["demo","algorithms","informatik","pathfinding"],"controls":["mouse","touch"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: #0b1020; color: #e6ecff; font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; touch-action: none; }
+  .wrap { height: 100%; display: flex; flex-direction: column; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; padding: 8px; background: #111a33; border-bottom: 1px solid #ffffff14; }
+  button, select { padding: 7px 12px; border-radius: 99px; border: 1px solid #ffffff26; background: #1b2850; color: #e6ecff; font: 700 12px system-ui; cursor: pointer; } button:hover { background: #26397a; } button[aria-pressed=true] { background: #38bdf8; color: #04101c; border-color: #38bdf8; }
+  label { display: flex; align-items: center; gap: 6px; font-weight: 600; } input[type=range] { width: 90px; accent-color: #38bdf8; }
+  .stage { flex: 1; display: grid; gap: 6px; padding: 8px; min-height: 0; } .cell { position: relative; min-height: 0; border-radius: 12px; overflow: hidden; background: #0e152b; } .cell canvas { width: 100%; height: 100%; display: block; } .cell .t { position: absolute; left: 8px; top: 6px; font-weight: 800; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  .stats { padding: 6px 10px; text-align: center; color: #9db0d6; background: #111a33; border-top: 1px solid #ffffff14; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <select id="algo"><option value="astar">A*</option><option value="dijkstra">Dijkstra</option><option value="bfs">Breadth first</option><option value="dfs">Depth first</option><option value="greedy">Greedy best-first</option><option value="all">Race all five</option></select>
+    <button data-t="wall" aria-pressed="true">Wall</button><button data-t="mud" aria-pressed="false">Mud (cost 5)</button><button data-t="erase" aria-pressed="false">Erase</button>
+    <button id="diag" aria-pressed="false">Diagonals</button><button id="run">Run</button><button id="maze">Random maze</button><button id="clear">Clear</button>
+    <label>Speed<input type="range" id="speed" min="1" max="60" value="12"></label>
+  </div>
+  <div class="stage" id="stage"></div>
+  <div class="stats" id="stats">Draw walls with the mouse. Drag the green start and red goal. Press Run.</div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const C = 40, R = 22; let grid = new Uint8Array(C * R), start = [4, 11], goal = [C - 5, 11], tool = 'wall', diag = false, boards = [], drag = null, painting = null;
+  const ALGOS = { astar: 'A*', dijkstra: 'Dijkstra', bfs: 'Breadth first', dfs: 'Depth first', greedy: 'Greedy' };
+  const cost = i => grid[i] === 2 ? 5 : 1;
+  const nbrs = (x, y) => { const r = [[1, 0], [-1, 0], [0, 1], [0, -1]]; if (diag) r.push([1, 1], [1, -1], [-1, 1], [-1, -1]); return r.map(([dx, dy]) => [x + dx, y + dy, dx && dy ? 1.41 : 1]).filter(([a, b, c]) => a >= 0 && b >= 0 && a < C && b < R && grid[b * C + a] !== 1 && (!(c > 1) || (grid[y * C + a] !== 1 && grid[b * C + x] !== 1))); };
+  const h = (x, y) => { const dx = Math.abs(x - goal[0]), dy = Math.abs(y - goal[1]); return diag ? Math.max(dx, dy) + 0.41 * Math.min(dx, dy) : dx + dy; };
+  // returns a generator that yields after each expansion
+  function* search(kind) {
+    const s = start[1] * C + start[0], t = goal[1] * C + goal[0], dist = new Float64Array(C * R).fill(Infinity), prev = new Int32Array(C * R).fill(-1), seen = new Uint8Array(C * R); dist[s] = 0;
+    let open = [[kind === 'bfs' || kind === 'dfs' ? 0 : h(start[0], start[1]), s]]; if (kind === 'dijkstra') open = [[0, s]]; let visited = 0;
+    while (open.length) {
+      let bi = 0;
+      if (kind === 'dfs') bi = open.length - 1; else if (kind === 'bfs') bi = 0; else for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i;
+      const [, cur] = open.splice(bi, 1)[0]; if (seen[cur]) continue; seen[cur] = 1; visited++; const cx = cur % C, cy = cur / C | 0;
+      if (cur === t) { const p = []; for (let k = t; k >= 0; k = prev[k]) p.push(k); return { path: p.reverse(), seen, visited, len: dist[t] }; }
+      for (const [nx, ny, step] of nbrs(cx, cy)) { const ni = ny * C + nx; if (seen[ni] && kind !== 'dijkstra' && kind !== 'astar') continue; const nd = dist[cur] + step * cost(ni); if (kind === 'bfs' || kind === 'dfs') { if (dist[ni] === Infinity) { dist[ni] = nd; prev[ni] = cur; open.push([0, ni]); } continue; } if (nd < dist[ni]) { dist[ni] = nd; prev[ni] = cur; open.push([kind === 'dijkstra' ? nd : kind === 'greedy' ? h(nx, ny) : nd + h(nx, ny), ni]); } }
+      yield { seen, frontier: open.length, visited };
+    }
+    return { path: null, seen, visited, len: 0 };
+  }
+  function build() {
+    const stage = $('stage'); stage.innerHTML = ''; boards = []; const kinds = $('algo').value === 'all' ? Object.keys(ALGOS) : [$('algo').value];
+    const cols = kinds.length > 3 ? 3 : kinds.length, rows = Math.ceil(kinds.length / cols); stage.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; stage.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+    kinds.forEach(k => { const cell = document.createElement('div'); cell.className = 'cell'; cell.innerHTML = `<canvas></canvas><div class="t">${ALGOS[k]}</div>`; stage.append(cell); boards.push({ kind: k, cv: cell.firstChild, gen: null, state: null, result: null, anim: 0, done: false }); });
+    boards.forEach(b => { b.cv.addEventListener('pointerdown', e => down(e, b)); b.cv.addEventListener('pointermove', e => move(e, b)); b.cv.addEventListener('pointerup', up); b.cv.addEventListener('pointercancel', up); });
+    reset(); size();
+  }
+  const size = () => boards.forEach(b => { const r = b.cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); b.cv.width = r.width * d; b.cv.height = r.height * d; b.d = d; });
+  addEventListener('resize', size);
+  function reset() { boards.forEach(b => { b.gen = null; b.state = null; b.result = null; b.done = false; b.anim = 0; }); $('stats').textContent = 'Draw walls with the mouse. Drag the green start and red goal. Press Run.'; }
+  const cellOf = (e, b) => { const r = b.cv.getBoundingClientRect(), s = Math.min(r.width / C, r.height / R), ox = (r.width - s * C) / 2, oy = (r.height - s * R) / 2; return [Math.floor((e.clientX - r.left - ox) / s), Math.floor((e.clientY - r.top - oy) / s)]; };
+  function paint(x, y) { if (x < 0 || y < 0 || x >= C || y >= R) return; if ((x === start[0] && y === start[1]) || (x === goal[0] && y === goal[1])) return; grid[y * C + x] = painting; }
+  function down(e, b) { b.cv.setPointerCapture(e.pointerId); const [x, y] = cellOf(e, b); if (x === start[0] && y === start[1]) drag = 'start'; else if (x === goal[0] && y === goal[1]) drag = 'goal'; else { painting = tool === 'wall' ? 1 : tool === 'mud' ? 2 : 0; if (x >= 0 && x < C && y >= 0 && y < R && grid[y * C + x] === painting && painting) painting = 0; paint(x, y); } reset(); }
+  function move(e, b) { const [x, y] = cellOf(e, b); if (x < 0 || y < 0 || x >= C || y >= R) return; if (drag === 'start' && grid[y * C + x] !== 1) { start = [x, y]; reset(); } else if (drag === 'goal' && grid[y * C + x] !== 1) { goal = [x, y]; reset(); } else if (painting !== null) { paint(x, y); reset(); } }
+  function up() { drag = null; painting = null; }
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tool = b.dataset.t; document.querySelectorAll('[data-t]').forEach(o => o.setAttribute('aria-pressed', o === b)); });
+  $('algo').onchange = build; $('diag').onclick = e => { diag = !diag; e.target.setAttribute('aria-pressed', diag); reset(); };
+  $('clear').onclick = () => { grid.fill(0); reset(); };
+  $('run').onclick = () => { reset(); boards.forEach(b => { b.gen = search(b.kind); b.t0 = performance.now(); }); };
+  $('maze').onclick = () => { grid.fill(0); for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) if (Math.random() < 0.26) grid[y * C + x] = 1; else if (Math.random() < 0.07) grid[y * C + x] = 2; grid[start[1] * C + start[0]] = grid[goal[1] * C + goal[0]] = 0; reset(); };
+  function draw(b) {
+    const g = b.cv.getContext('2d'), w = b.cv.width, hh = b.cv.height, s = Math.min(w / C, hh / R), ox = (w - s * C) / 2, oy = (hh - s * R) / 2; g.fillStyle = '#0e152b'; g.fillRect(0, 0, w, hh);
+    const seen = b.state ? b.state.seen : b.result ? b.result.seen : null;
+    for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) { const i = y * C + x; let col = (x + y) % 2 ? '#131c38' : '#121a34'; if (grid[i] === 1) col = '#475569'; else if (grid[i] === 2) col = '#6b4a2b'; else if (seen && seen[i]) col = `hsl(${200 + Math.min(80, (b.order ? b.order[i] : 0))} 70% ${34}%)`; g.fillStyle = col; g.fillRect(ox + x * s + 0.5, oy + y * s + 0.5, s - 1, s - 1); if (grid[i] === 2 && seen && seen[i]) { g.fillStyle = '#38bdf855'; g.fillRect(ox + x * s + 0.5, oy + y * s + 0.5, s - 1, s - 1); } }
+    if (b.result && b.result.path) { const n = Math.min(b.result.path.length, Math.floor(b.anim)); g.strokeStyle = '#fde047'; g.lineWidth = s * 0.3; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); for (let k = 0; k < n; k++) { const i = b.result.path[k], x = ox + (i % C + .5) * s, y = oy + ((i / C | 0) + .5) * s; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+    g.fillStyle = '#22c55e'; g.beginPath(); g.arc(ox + (start[0] + .5) * s, oy + (start[1] + .5) * s, s * .38, 0, 6.28); g.fill(); g.fillStyle = '#ef4444'; g.beginPath(); g.arc(ox + (goal[0] + .5) * s, oy + (goal[1] + .5) * s, s * .38, 0, 6.28); g.fill();
+  }
+  function tick() {
+    const per = +$('speed').value; let running = false;
+    for (const b of boards) {
+      if (b.gen && !b.done) { running = true; for (let i = 0; i < per; i++) { const r = b.gen.next(); if (r.done) { b.result = r.value; b.state = null; b.done = true; break; } b.state = r.value; if (!b.order) b.order = new Float32Array(C * R); b.state.seen.forEach((v, k) => { if (v && !b.order[k]) b.order[k] = Math.min(80, b.state.visited / 8); }); } if (b.done) b.order = null; }
+      if (b.result && b.result.path && b.anim < b.result.path.length) { b.anim += 1.5; running = true; }
+      draw(b);
+    }
+    const finished = boards.filter(b => b.result);
+    if (finished.length) $('stats').textContent = boards.map(b => `${ALGOS[b.kind]}: ${b.result ? (b.result.path ? `${b.result.visited} cells visited, path cost ${b.result.len.toFixed(1)}, ${b.result.path.length} steps` : `${b.result.visited} visited — no path`) : 'searching…'}`).join('   ·   ');
+    requestAnimationFrame(tick);
+  }
+  build(); requestAnimationFrame(tick);
+  window.__path = { run: () => $('run').click(), get boards() { return boards; } };
+})();
+</script>
+</body>
+</html>

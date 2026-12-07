@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Type Storm</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Type Storm","type":"game","genre":"Learning","subject":"Informatik","description":"Learn to type fast: words fall from a stormy sky and lightning clears them as you type. Also a timed test with words per minute and accuracy, English and German word lists, combos and a keyboard heat map.","tags":["demo","typing","learning","keyboard"],"controls":["keyboard"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: #070b18; color: #e6ecff; font: 15px system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+  .ui { position: fixed; inset: 0; display: flex; flex-direction: column; pointer-events: none; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 10px; pointer-events: auto; }
+  .stat { padding: 5px 12px; border-radius: 10px; background: #ffffff12; font-weight: 700; font-variant-numeric: tabular-nums; }
+  button, select { padding: 8px 14px; border-radius: 99px; border: 1px solid #ffffff26; background: #1a2550; color: #e6ecff; font: 700 13px system-ui; cursor: pointer; } button:hover { background: #26357a; }
+  .center { flex: 1; display: grid; place-items: center; text-align: center; } .box { pointer-events: auto; padding: 22px 30px; border-radius: 20px; background: #0b1228ee; border: 1px solid #ffffff1c; max-width: 92vw; }
+  .box h1 { font-size: 34px; margin-bottom: 6px; background: linear-gradient(90deg, #67e8f9, #c084fc); -webkit-background-clip: text; background-clip: text; color: transparent; } .box p { color: #9db0d6; margin: 6px 0 14px; } .box.hide { display: none; }
+  .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 6px 0; }
+  #typed { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); font: 800 28px ui-monospace, Consolas, monospace; letter-spacing: .08em; padding: 6px 20px; border-radius: 14px; background: #0b1228cc; min-width: 120px; text-align: center; color: #67e8f9; }
+  .heat { display: grid; gap: 3px; margin-top: 10px; justify-content: center; } .heat div { display: flex; gap: 3px; justify-content: center; } .key { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; font: 700 12px system-ui; background: #1a2550; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ui">
+  <div class="bar"><div class="stat">Score <span id="score">0</span></div><div class="stat">Lives <span id="lives">♥♥♥</span></div><div class="stat">WPM <span id="wpm">0</span></div><div class="stat">Accuracy <span id="acc">100</span>%</div><div class="stat">Combo ×<span id="combo">1</span></div>
+    <select id="lang"><option value="en">English</option><option value="de">Deutsch</option><option value="code">Code</option></select><select id="mode"><option value="storm">Storm</option><option value="test">60 s test</option></select></div>
+  <div class="center"><div class="box" id="box"><h1>Type Storm</h1><p id="msg">Words fall from the storm. Type a word and press nothing else — lightning clears it. Do not let the words reach the ground.</p><div class="row"><button id="start">Start</button></div><div class="heat" id="heat"></div></div></div>
+</div>
+<div id="typed"></div>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id), cv = $('c'), g = cv.getContext('2d');
+  let W, H, DPR; const resize = () => { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }; addEventListener('resize', resize); resize();
+  const LISTS = {
+    en: 'time year people way day man thing woman life child world school state family student group country problem hand part place case week company system program question work government number night point home water room mother area money story fact month lot right study book eye job word business issue side kind head house service friend father power hour game line end member law car city community name president team minute idea kid body information back parent face others level office door health person art war history party result change morning reason research girl guy moment air teacher force education foot boy age policy music market sense nation plan college interest death experience effect use class control care field development role effort rate heart drug show leader light voice wife police mind price report decision son view relationship town road arm difference value building action model season society tax director position player record paper space ground form event official matter center couple site project activity star table need court oil situation cost industry figure street image phone data picture practice piece land product doctor wall patient worker news test movie north love support technology step baby computer type attention film tree source organization hair window culture chance brother energy period course summer plant opportunity term letter condition choice'.split(' '),
+    de: 'Haus Baum Wasser Schule Freund Straße Auto Zeit Mensch Land Stadt Kind Frau Mann Tag Nacht Jahr Hand Auge Kopf Herz Welt Leben Arbeit Wort Buch Geld Zahl Gruppe Frage Antwort Problem Beispiel Ding Seite Raum Platz Gespräch Familie Mutter Vater Bruder Schwester Sommer Winter Frühling Herbst Sonne Mond Stern Wolke Regen Schnee Wind Feuer Erde Berg Fluss Meer Wald Garten Blume Tier Hund Katze Vogel Fisch Brot Milch Apfel Kuchen Tisch Stuhl Fenster Tür Bett Lampe Uhr Geschichte Musik Spiel Sport Reise Zug Flugzeug Schiff Bahnhof Computer Telefon Bildschirm Tastatur Programm Maschine Energie Wissenschaft Gedanke Idee Ziel Weg Anfang Ende Mitte Farbe Licht Schatten Gefühl Freiheit Frieden Glück Zukunft Vergangenheit Gegenwart'.split(' '),
+    code: 'function const let return class import export async await while for if else switch case break continue try catch throw new this null true false undefined typeof void array object string number boolean map filter reduce push pop shift split join slice splice length index value key items list node tree graph queue stack heap hash cache fetch parse json html css div span input button event click scroll resize canvas render update draw loop timer state props hook effect reducer query mutation schema table select insert delete update'.split(' '),
+  };
+  let words, score, lives, typed, combo, running, mode, t0, correct, wrong, spawnT, speed, rain, flashes, bolts, over, lastWord, keystat, timeLeft, completed;
+  const heatRows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']; keystat = {};
+  rain = Array.from({ length: 160 }, () => ({ x: Math.random(), y: Math.random(), s: 0.5 + Math.random() })); flashes = []; bolts = []; words = []; running = false;
+  function renderHeat() {
+    const h = $('heat'); h.innerHTML = ''; const max = Math.max(1, ...Object.values(keystat).map(v => v.miss));
+    heatRows.forEach(r => { const row = document.createElement('div'); [...r].forEach(ch => { const k = document.createElement('div'); k.className = 'key'; k.textContent = ch; const v = keystat[ch]; if (v && v.miss) k.style.background = `rgba(248,113,113,${0.2 + 0.8 * v.miss / max})`; row.append(k); }); h.append(row); });
+  }
+  function start() {
+    mode = $('mode').value; words = []; score = 0; lives = 3; typed = ''; combo = 1; correct = wrong = 0; completed = 0; spawnT = 0; speed = 0.35; t0 = performance.now(); over = false; running = true; timeLeft = 60; lastWord = ''; $('box').classList.add('hide'); sync();
+  }
+  function sync() { $('score').textContent = score; $('lives').textContent = mode === 'test' ? Math.ceil(timeLeft) + ' s' : '♥'.repeat(Math.max(0, lives)); $('combo').textContent = combo; $('typed').textContent = typed; const mins = Math.max((performance.now() - t0) / 60000, 0.05); $('wpm').textContent = Math.round(correct / 5 / mins) || 0; $('acc').textContent = correct + wrong ? Math.round(correct / (correct + wrong) * 100) : 100; }
+  function spawn() {
+    const list = LISTS[$('lang').value]; let w; do { w = list[Math.random() * list.length | 0]; } while (w === lastWord); lastWord = w;
+    const wd = Math.max(60, w.length * 17); words.push({ w, x: Math.random() * (W - wd - 40) + 20 + wd / 2, y: -20, v: speed * (0.8 + Math.random() * 0.5), glow: 0 });
+  }
+  function bolt(x, y) { const pts = [[x + (Math.random() - 0.5) * 80, 0]]; let cy = 0; while (cy < y) { cy += 30 + Math.random() * 30; pts.push([x + (Math.random() - 0.5) * 50, Math.min(cy, y)]); } bolts.push({ pts, life: 10 }); flashes.push(6); }
+  function key(ch) {
+    const stat = keystat[ch] || (keystat[ch] = { hit: 0, miss: 0 }); const next = typed + ch;
+    const cand = words.filter(w => w.w.toLowerCase().startsWith(next.toLowerCase())).sort((a, b) => b.y - a.y);
+    if (cand.length) { typed = next; stat.hit++; correct++; const hit = cand.find(w => w.w.toLowerCase() === next.toLowerCase()); if (hit) { words.splice(words.indexOf(hit), 1); score += hit.w.length * 10 * combo; combo = Math.min(10, combo + 1); completed++; typed = ''; bolt(hit.x, hit.y); speed += 0.012; } else cand[0].glow = 1; }
+    else { stat.miss++; wrong++; combo = 1; typed = ''; }
+    sync();
+  }
+  addEventListener('keydown', e => { if (!running) { if (e.key === 'Enter') start(); return; } if (e.key === 'Escape') { typed = ''; sync(); return; } if (e.key === 'Backspace') { typed = typed.slice(0, -1); sync(); return; } if (e.key.length === 1 && /\S/.test(e.key)) { e.preventDefault(); key(e.key); } });
+  $('start').onclick = start;
+  function endGame() { running = false; over = true; const mins = Math.max((performance.now() - t0) / 60000, 0.05), wpm = Math.round(correct / 5 / mins); let best = 0; try { best = +localStorage.getItem('typestorm-best') || 0; if (score > best) localStorage.setItem('typestorm-best', best = score); } catch { }
+    $('box').classList.remove('hide'); $('msg').innerHTML = `<b>${mode === 'test' ? 'Time!' : 'The storm won.'}</b><br>Score ${score} · ${wpm} WPM · ${correct + wrong ? Math.round(correct / (correct + wrong) * 100) : 100}% accuracy · ${completed} words<br>Best score ${best}. The red keys below are the ones you missed most.`; $('start').textContent = 'Again'; renderHeat(); }
+  let last = performance.now();
+  function loop(tm) {
+    const dt = Math.min(2, (tm - last) / 16.7); last = tm;
+    if (running) {
+      spawnT -= dt; if (spawnT <= 0) { spawn(); spawnT = Math.max(30, 110 - speed * 40 - (mode === 'test' ? 40 : 0)); }
+      for (const w of words) { w.y += w.v * dt; w.glow *= 0.96; if (w.y > H - 70) { w.dead = true; combo = 1; lives--; typed = ''; flashes.push(8); if (lives <= 0 && mode === 'storm') endGame(); } } words = words.filter(w => !w.dead);
+      if (mode === 'test') { timeLeft = 60 - (performance.now() - t0) / 1000; if (timeLeft <= 0) endGame(); } sync();
+    }
+    g.setTransform(DPR, 0, 0, DPR, 0, 0); const fl = flashes.length ? Math.min(0.4, flashes[0] / 15) : 0; flashes = flashes.map(f => f - 1).filter(f => f > 0);
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, `rgb(${10 + fl * 160},${14 + fl * 170},${34 + fl * 160})`); gr.addColorStop(1, '#101a3a'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#8fb4ff55'; g.lineWidth = 1; g.beginPath(); for (const r of rain) { r.y += 0.03 * r.s * dt; r.x -= 0.004 * dt; if (r.y > 1) { r.y = 0; r.x = Math.random() * 1.2; } g.moveTo(r.x * W, r.y * H); g.lineTo(r.x * W - 4, r.y * H + 14 * r.s); } g.stroke();
+    for (const b of bolts) { g.strokeStyle = `rgba(200,225,255,${b.life / 10})`; g.lineWidth = 3; g.shadowColor = '#9cc4ff'; g.shadowBlur = 20; g.beginPath(); b.pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); b.life--; } bolts = bolts.filter(b => b.life > 0); g.shadowBlur = 0;
+    g.fillStyle = '#12204a'; g.fillRect(0, H - 60, W, 60); g.fillStyle = '#1e3a8a'; g.fillRect(0, H - 62, W, 3);
+    g.font = '800 24px ui-monospace, Consolas, monospace'; g.textAlign = 'center';
+    for (const w of words) { const match = typed && w.w.toLowerCase().startsWith(typed.toLowerCase()), tw = g.measureText(w.w).width; g.fillStyle = '#0b1228cc'; g.beginPath(); g.roundRect(w.x - tw / 2 - 10, w.y - 22, tw + 20, 34, 10); g.fill(); if (match) { g.strokeStyle = '#67e8f9'; g.lineWidth = 2; g.stroke(); const typedW = g.measureText(w.w.slice(0, typed.length)).width; g.textAlign = 'left'; g.fillStyle = '#4ade80'; g.fillText(w.w.slice(0, typed.length), w.x - tw / 2, w.y + 4); g.fillStyle = '#e6ecff'; g.fillText(w.w.slice(typed.length), w.x - tw / 2 + typedW, w.y + 4); g.textAlign = 'center'; } else { g.fillStyle = '#e6ecff'; g.fillText(w.w, w.x, w.y + 4); } }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop); renderHeat();
+  window.__type = { start, key, get words() { return words; }, get state() { return { score, lives, running, typed }; } };
+})();
+</script>
+</body>
+</html>

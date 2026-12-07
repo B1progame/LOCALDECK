@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Rocket Lander</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Rocket Lander","type":"game","genre":"Physics","description":"Land a rocket softly with real thrust, gravity and fuel on the Moon, Mars and a stormy Earth-like world. Ten generated landscapes, wind, a flight recorder graph, star ratings and keyboard or touch controls.","tags":["demo","physics","space","keyboard","touch"],"controls":["keyboard","touch"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: #02040c; color: #e5ecff; font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: none; user-select: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .hud { position: fixed; left: 12px; top: 12px; padding: 10px 14px; border-radius: 14px; background: #0a1226cc; border: 1px solid #ffffff1a; font-variant-numeric: tabular-nums; min-width: 190px; }
+  .hud b { color: #fff; } .ok { color: #4ade80; } .bad { color: #f87171; } .bar { height: 6px; border-radius: 4px; background: #ffffff1a; margin: 4px 0 6px; overflow: hidden; } .bar i { display: block; height: 100%; background: #fbbf24; }
+  .top { position: fixed; right: 12px; top: 12px; display: flex; gap: 6px; }
+  button, select { padding: 8px 14px; border-radius: 99px; border: 1px solid #ffffff26; background: #14214a; color: #e5ecff; font: 700 12px system-ui; cursor: pointer; }
+  button:hover { background: #1f3170; }
+  .ov { position: fixed; inset: 0; display: none; place-items: center; text-align: center; background: #02040ccc; backdrop-filter: blur(4px); } .ov.on { display: grid; } .ov h2 { font-size: 38px; margin-bottom: 6px; } .ov p { color: #9db0d6; margin-bottom: 14px; } .stars { font-size: 32px; color: #fbbf24; letter-spacing: 6px; margin-bottom: 8px; }
+  .pad { position: fixed; bottom: 18px; display: none; gap: 10px; } .pad.l { left: 14px; } .pad.r { right: 14px; }
+  .pad button { width: 74px; height: 74px; border-radius: 22px; font-size: 24px; } @media (pointer: coarse) { .pad { display: flex; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud" id="hud"></div>
+<div class="top"><select id="world"><option value="moon">Moon</option><option value="mars">Mars</option><option value="storm">Storm world</option></select><button id="lvl">Level 1</button><button id="restart">Restart</button></div>
+<div class="pad l"><button id="bl">⟲</button><button id="br">⟳</button></div><div class="pad r"><button id="bt">▲</button></div>
+<div class="ov" id="ov"><div><div class="stars" id="stars"></div><h2 id="t"></h2><p id="s"></p><button id="next">Next level</button></div></div>
+<script>
+(() => {
+  'use strict';
+  const cv = document.getElementById('c'), g = cv.getContext('2d'), $ = id => document.getElementById(id);
+  let W, H, DPR;
+  const resize = () => { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; };
+  addEventListener('resize', resize); resize();
+  const WORLDS = { moon: { g: 1.62, wind: 0, sky: ['#02040c', '#0a1226'], ground: '#9ca3af', dust: '#e5e7eb' }, mars: { g: 3.7, wind: 1.2, sky: ['#2a0e0a', '#a8502c'], ground: '#b45a3a', dust: '#fbbf9a' }, storm: { g: 6, wind: 3.5, sky: ['#0b1220', '#334155'], ground: '#475569', dust: '#cbd5e1' } };
+  let level = 1, ship, terr, pad, W0 = 1600, cam = 0, parts = [], state = 'fly', keys = {}, fuelMax = 100, rec = [], t = 0, seed = 1, stars = [];
+  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const store = { get(k) { try { return +localStorage.getItem(k) || 0; } catch { return 0; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
+  function build() {
+    seed = level * 977 + $('world').selectedIndex * 31; terr = []; const n = 160, padAt = 25 + Math.floor(rng() * 110), padW = Math.max(5, 12 - level);
+    let y = 520; for (let i = 0; i <= n; i++) { y += (rng() - 0.5) * (14 + level * 3); y = Math.max(380, Math.min(640, y)); terr.push(y); }
+    const flat = terr[padAt]; pad = { i: padAt, w: padW }; for (let i = padAt - 1; i <= padAt + padW; i++) terr[i] = flat;
+    ship = { x: 120 + rng() * 300, y: 90, vx: 0.6 + level * 0.1, vy: 0, a: 0, fuel: fuelMax, thrust: false }; W0 = n * 10; parts = []; rec = []; state = 'fly'; t = 0;
+    stars = Array.from({ length: 90 }, () => ({ x: rng(), y: rng() * 0.7, s: rng() * 1.6 + 0.3 }));
+    $('ov').classList.remove('on'); $('lvl').textContent = 'Level ' + level;
+  }
+  const groundAt = x => { const i = Math.max(0, Math.min(terr.length - 2, Math.floor(x / 10))), f = x / 10 - i; return terr[i] * (1 - f) + terr[i + 1] * f; };
+  const burst = (x, y, n, col, sp = 3, up = 0) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = Math.random() * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - up, life: 25 + Math.random() * 30, col }); } };
+  function step(dt) {
+    t += dt; const w = WORLDS[$('world').value];
+    if (state === 'fly') {
+      const rot = ((keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0)); ship.a += rot * 2.2 * dt;
+      ship.thrust = (keys.ArrowUp || keys.w || keys[' ']) && ship.fuel > 0;
+      const wind = w.wind * Math.sin(t * 0.7 + level) * 0.3;
+      if (ship.thrust) { const f = 7.2; ship.vx += Math.sin(ship.a) * f * dt; ship.vy -= Math.cos(ship.a) * f * dt; ship.fuel -= 9 * dt; burst(ship.x - Math.sin(ship.a) * 14, ship.y + Math.cos(ship.a) * 14, 2, '#fbbf24', 2, -2.5 * Math.cos(ship.a)); }
+      ship.vy += w.g * dt * 2.4 * 0.6; ship.vx += wind * dt * 2; ship.x += ship.vx * dt * 20; ship.y += ship.vy * dt * 20;
+      if (ship.x < 0 || ship.x > W0) { ship.vx *= -0.5; ship.x = Math.max(0, Math.min(W0, ship.x)); }
+      rec.push({ vy: ship.vy, vx: ship.vx, y: groundAt(ship.x) - ship.y });
+      const gy = groundAt(ship.x), alt = gy - ship.y - 14;
+      if (alt <= 0) {
+        const onPad = ship.x > pad.i * 10 + 6 && ship.x < (pad.i + pad.w) * 10 - 6, ang = Math.abs(((ship.a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI), spd = Math.hypot(ship.vx, ship.vy);
+        ship.y = gy - 14; state = onPad && spd < 1.5 && ang < 0.25 ? 'win' : 'crash';
+        if (state === 'win') { const stars = (spd < 0.5 ? 1 : 0) + (ang < 0.08 ? 1 : 0) + (ship.fuel > fuelMax * 0.4 ? 1 : 0) + 0; finish(true, Math.max(1, stars), spd, ang, onPad); } else { burst(ship.x, ship.y, 70, '#fb923c', 5, 2); finish(false, 0, spd, ang, onPad); }
+      }
+    }
+    for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += 0.06; p.life--; } parts = parts.filter(p => p.life > 0);
+    cam += (Math.max(0, Math.min(W0 - W / sc(), ship.x - W / sc() / 2)) - cam) * 0.1;
+  }
+  const sc = () => Math.min(1.4, Math.max(0.6, H / 640));
+  function finish(win, stars, spd, ang, onPad) {
+    $('ov').classList.add('on'); $('stars').textContent = win ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '';
+    $('t').textContent = win ? 'Touchdown!' : 'Crash'; $('next').textContent = win ? 'Next level' : 'Try again';
+    $('s').textContent = win ? `Speed ${spd.toFixed(2)} · tilt ${(ang * 57.3).toFixed(0)}° · fuel left ${ship.fuel.toFixed(0)}%` : !onPad ? 'You missed the landing pad.' : spd >= 1.5 ? `Too fast: ${spd.toFixed(2)} (limit 1.5).` : `Too tilted: ${(ang * 57.3).toFixed(0)}° (limit 14°).`;
+    if (win) { const k = `lander-${$('world').value}-${level}`; store.set(k, Math.max(store.get(k), stars)); }
+  }
+  $('next').onclick = () => { if (state === 'win') level++; build(); };
+  $('restart').onclick = build; $('lvl').onclick = () => { level = level % 10 + 1; build(); }; $('world').onchange = build;
+  addEventListener('keydown', e => { keys[e.key] = true; if (e.key === ' ') e.preventDefault(); if (e.key === 'r') build(); if (e.key === 'Enter' && state !== 'fly') $('next').click(); }); addEventListener('keyup', e => keys[e.key] = false);
+  const hold = (id, k) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; }); const off = () => keys[k] = false; b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); };
+  hold('bl', 'a'); hold('br', 'd'); hold('bt', 'w');
+  function draw() {
+    const w = WORLDS[$('world').value], s = sc() * DPR; g.setTransform(1, 0, 0, 1, 0, 0);
+    const grd = g.createLinearGradient(0, 0, 0, H * DPR); grd.addColorStop(0, w.sky[0]); grd.addColorStop(1, w.sky[1]); g.fillStyle = grd; g.fillRect(0, 0, W * DPR, H * DPR);
+    g.fillStyle = '#fff'; for (const st of stars) { g.globalAlpha = $('world').value === 'storm' ? 0.1 : 0.7; g.fillRect(st.x * W * DPR, st.y * H * DPR, st.s * DPR, st.s * DPR); } g.globalAlpha = 1;
+    g.setTransform(s, 0, 0, s, -cam * s, Math.max(0, (H / sc() - 700) / 2) * s);
+    g.fillStyle = w.ground; g.beginPath(); g.moveTo(0, 900); terr.forEach((y, i) => g.lineTo(i * 10, y)); g.lineTo(W0, 900); g.fill();
+    g.strokeStyle = '#ffffff30'; g.lineWidth = 2; g.beginPath(); terr.forEach((y, i) => i ? g.lineTo(i * 10, y) : g.moveTo(0, y)); g.stroke();
+    g.fillStyle = '#22c55e'; g.fillRect(pad.i * 10, terr[pad.i] - 3, pad.w * 10, 6); g.fillStyle = '#bbf7d0'; g.font = '700 12px system-ui'; g.textAlign = 'center'; g.fillText('LAND HERE', pad.i * 10 + pad.w * 5, terr[pad.i] + 22);
+    for (const p of parts) { g.globalAlpha = Math.min(1, p.life / 30); g.fillStyle = p.col; g.fillRect(p.x, p.y, 3, 3); } g.globalAlpha = 1;
+    if (state !== 'crash') { g.save(); g.translate(ship.x, ship.y); g.rotate(ship.a); g.fillStyle = '#e5e7eb'; g.beginPath(); g.moveTo(0, -18); g.lineTo(8, -4); g.lineTo(8, 10); g.lineTo(-8, 10); g.lineTo(-8, -4); g.closePath(); g.fill(); g.fillStyle = '#38bdf8'; g.beginPath(); g.arc(0, -4, 3.5, 0, 6.28); g.fill(); g.strokeStyle = '#e5e7eb'; g.lineWidth = 2; g.beginPath(); g.moveTo(-8, 8); g.lineTo(-14, 16); g.moveTo(8, 8); g.lineTo(14, 16); g.stroke(); if (ship.thrust) { g.fillStyle = '#fb923c'; g.beginPath(); g.moveTo(-5, 11); g.lineTo(0, 24 + Math.random() * 12); g.lineTo(5, 11); g.fill(); } g.restore(); }
+    // hud
+    const alt = Math.max(0, groundAt(ship.x) - ship.y - 14), spd = Math.hypot(ship.vx, ship.vy), ang = Math.abs(Math.atan2(Math.sin(ship.a), Math.cos(ship.a)));
+    $('hud').innerHTML = `<b>Fuel</b><div class="bar"><i style="width:${ship.fuel}%"></i></div>Altitude <b>${alt.toFixed(0)}</b> m<br>Vertical <b class="${ship.vy > 1.5 ? 'bad' : 'ok'}">${ship.vy.toFixed(2)}</b> · Horizontal <b>${ship.vx.toFixed(2)}</b><br>Tilt <b class="${ang > 0.25 ? 'bad' : 'ok'}">${(ang * 57.3).toFixed(0)}°</b> · g ${w.g}${w.wind ? `<br>Wind ${(w.wind * Math.sin(t * 0.7 + level) * 0.3).toFixed(2)}` : ''}`;
+    // flight recorder
+    if (state !== 'fly' && rec.length > 2) { g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = '#0008'; g.fillRect(W - 232, H - 112, 220, 100); g.strokeStyle = '#38bdf8'; g.beginPath(); rec.forEach((r, i) => { const x = W - 226 + i / rec.length * 208, y = H - 62 + r.vy * 14; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); g.fillStyle = '#9db0d6'; g.font = '10px system-ui'; g.textAlign = 'left'; g.fillText('vertical speed', W - 226, H - 98); }
+  }
+  let last = performance.now(); function loop(tm) { const dt = Math.min(0.033, (tm - last) / 1000); last = tm; step(dt); draw(); requestAnimationFrame(loop); }
+  build(); requestAnimationFrame(loop);
+  window.__lander = { get ship() { return ship; }, get state() { return state; }, build, keys };
+})();
+</script>
+</body>
+</html>

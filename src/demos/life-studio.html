@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Life Studio</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Life Studio","type":"simulation","subject":"Informatik","topic":"Zellulare Automaten","description":"Conway's Game of Life and other cellular automata on a zoomable board: a pattern library with gliders and guns, custom rules, age colours, draw and erase, random fill and a population graph.","tags":["demo","simulation","automata","creative"],"controls":["mouse","touch","keyboard"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: #0a0d12; color: #dfe7f3; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; touch-action: none; }
+  canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  .bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: calc(100vw - 16px); padding: 8px; border-radius: 18px; background: #101722e6; border: 1px solid #ffffff1a; backdrop-filter: blur(10px); }
+  button, select { padding: 7px 12px; border-radius: 99px; border: 1px solid #ffffff26; background: #1a2536; color: #dfe7f3; font: 650 12px system-ui; cursor: pointer; }
+  button:hover { background: #26364f; } button[aria-pressed=true] { background: #34d399; color: #04130c; border-color: #34d399; }
+  label { display: flex; align-items: center; gap: 6px; font-weight: 650; }
+  input[type=range] { width: 90px; accent-color: #34d399; }
+  .top { position: fixed; left: 12px; top: 12px; padding: 10px 14px; border-radius: 14px; background: #101722e6; border: 1px solid #ffffff1a; min-width: 190px; font-variant-numeric: tabular-nums; }
+  .top b { font-size: 16px; display: block; margin-bottom: 2px; }
+  #graph { display: block; margin-top: 6px; width: 100%; height: 44px; background: #0a0d12; border-radius: 8px; }
+  .lib { position: fixed; right: 12px; top: 12px; max-height: calc(100vh - 100px); overflow: auto; width: 168px; padding: 8px; border-radius: 14px; background: #101722e6; border: 1px solid #ffffff1a; }
+  .lib button { display: block; width: 100%; margin: 3px 0; text-align: left; border-radius: 10px; }
+  .lib h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #7e90ab; margin: 6px 4px 2px; }
+  @media (max-width: 700px) { .lib { width: 128px; top: auto; bottom: 120px; max-height: 30vh; } .top { min-width: 150px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="top"><b>Life Studio</b><span id="info"></span><canvas id="graph" width="180" height="44" style="position:static;height:44px;cursor:default"></canvas></div>
+<div class="lib" id="lib"></div>
+<div class="bar">
+  <button id="play">Pause</button><button id="step">Step</button>
+  <label>Speed<input type="range" id="speed" min="1" max="60" value="14"></label>
+  <select id="rule"></select>
+  <select id="color"><option value="age">Age colours</option><option value="mono">Mono</option><option value="heat">Heat</option><option value="neon">Neon</option></select>
+  <button id="random">Random</button><button id="clear">Clear</button>
+  <button id="wrap" aria-pressed="true">Wrap</button><button id="grid" aria-pressed="true">Grid</button><button id="erase">Draw</button>
+</div>
+<script>
+(() => {
+  'use strict';
+  const cv = document.getElementById('c'), g = cv.getContext('2d'), gr = document.getElementById('graph'), gg = gr.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+  const N = 200; // board is N x N, wraps
+  let cur = new Uint8Array(N * N), nxt = new Uint8Array(N * N), age = new Uint16Array(N * N);
+  let cam = { x: N / 2, y: N / 2, z: 8 }, gen = 0, playing = true, speed = 14, wrap = true, showGrid = true, erase = false, pop = [], colorMode = 'age';
+  const RULES = { 'Conway B3/S23': [[3], [2, 3]], 'HighLife B36/S23': [[3, 6], [2, 3]], 'Day & Night B3678/S34678': [[3, 6, 7, 8], [3, 4, 6, 7, 8]], 'Seeds B2/S': [[2], []], 'Maze B3/S12345': [[3], [1, 2, 3, 4, 5]], 'Replicator B1357/S1357': [[1, 3, 5, 7], [1, 3, 5, 7]], 'Diamoeba B35678/S5678': [[3, 5, 6, 7, 8], [5, 6, 7, 8]], '2x2 B36/S125': [[3, 6], [1, 2, 5]] };
+  let born = new Uint8Array(9), keep = new Uint8Array(9);
+  const ruleSel = document.getElementById('rule');
+  Object.keys(RULES).forEach(k => ruleSel.add(new Option(k, k)));
+  const setRule = k => { born.fill(0); keep.fill(0); RULES[k][0].forEach(n => born[n] = 1); RULES[k][1].forEach(n => keep[n] = 1); };
+  setRule(ruleSel.value); ruleSel.onchange = () => setRule(ruleSel.value);
+  const PATTERNS = {
+    Basics: { Glider: '.O.\n..O\nOOO', 'Light spaceship': '.O..O\nO....\nO...O\nOOOO.', Blinker: 'OOO', Toad: '.OOO\nOOO.', Beacon: 'OO..\nOO..\n..OO\n..OO', Pulsar: '..OOO...OOO..\n.............\nO....O.O....O\nO....O.O....O\nO....O.O....O\n..OOO...OOO..\n.............\n..OOO...OOO..\nO....O.O....O\nO....O.O....O\nO....O.O....O\n.............\n..OOO...OOO..' },
+    Methuselahs: { 'R-pentomino': '.OO\nOO.\n.O.', Acorn: '.O.....\n...O...\nOO..OOO', Diehard: '......O.\nOO......\n.O...OOO', Pi: 'OOO\nO.O\nO.O' },
+    Guns: { 'Gosper glider gun': '........................O...........\n......................O.O...........\n............OO......OO............OO\n...........O...O....OO............OO\nOO........O.....O...OO..............\nOO........O...O.OO....O.O...........\n..........O.....O.......O...........\n...........O...O....................\n............OO......................' },
+    Ships: { 'Heavy spaceship': '...OO..\nO....O.\n......O\nO.....O\n.OOOOO.', Puffer: '.OOO\nO..O\n...O\n...O\nO.O.' },
+    Fun: { 'Smiley': '..OOOO..\n.O....O.\nO.O..O.O\nO......O\nO.O..O.O\nO..OO..O\n.O....O.\n..OOOO..', 'Long line': 'OOOOOOOO.OOOOO...OOO......OOOOOOO.OOOOO' },
+  };
+  const lib = document.getElementById('lib'); let held = null;
+  const pick = (name, text, btn) => { held = { name, cells: text.split('\n').map(r => [...r].map(c => c === 'O')) }; [...lib.querySelectorAll('button')].forEach(b => b.setAttribute('aria-pressed', b === btn)); };
+  for (const [group, items] of Object.entries(PATTERNS)) { const h = document.createElement('h3'); h.textContent = group; lib.append(h); for (const [n, t] of Object.entries(items)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => pick(n, t, b); lib.append(b); } }
+  const resize = () => { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; };
+  addEventListener('resize', resize); resize();
+  const idx = (x, y) => ((y + N) % N) * N + ((x + N) % N);
+  function next() {
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue; let xx = x + dx, yy = y + dy;
+        if (!wrap && (xx < 0 || yy < 0 || xx >= N || yy >= N)) continue;
+        n += cur[idx(xx, yy)];
+      }
+      const i = y * N + x, alive = cur[i] ? keep[n] : born[n];
+      nxt[i] = alive; age[i] = alive ? (cur[i] ? Math.min(65535, age[i] + 1) : 1) : 0;
+    }
+    [cur, nxt] = [nxt, cur]; gen++;
+    let c = 0; for (let i = 0; i < cur.length; i++) c += cur[i]; pop.push(c); if (pop.length > 180) pop.shift();
+  }
+  const toWorld = (px, py) => ({ x: (px - W / 2) / cam.z + cam.x, y: (py - H / 2) / cam.z + cam.y });
+  function paint(color, x, y) {
+    const xs = Math.floor(x), ys = Math.floor(y); if (xs < 0 || ys < 0 || xs >= N || ys >= N) return;
+    cur[ys * N + xs] = color; age[ys * N + xs] = color;
+  }
+  let drag = null, pan = null, pinch = null; const pts = new Map();
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) { pan = null; drag = null; const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: cam.z }; return; }
+    if (e.button === 2 || e.shiftKey) { pan = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y }; return; }
+    const w = toWorld(e.clientX, e.clientY);
+    if (held) { held.cells.forEach((row, j) => row.forEach((on, i) => { if (on) paint(1, w.x + i - row.length / 2, w.y + j - held.cells.length / 2); })); return; }
+    drag = erase ? 0 : 1; paint(drag, w.x, w.y);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pts.size === 2) { const [a, b] = [...pts.values()]; cam.z = Math.max(2, Math.min(40, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d)); return; }
+    if (pan) { cam.x = pan.cx - (e.clientX - pan.x) / cam.z; cam.y = pan.cy - (e.clientY - pan.y) / cam.z; }
+    else if (drag !== null) { const w = toWorld(e.clientX, e.clientY); paint(drag, w.x, w.y); }
+  });
+  const end = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; drag = null; pan = null; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('wheel', e => { e.preventDefault(); const before = toWorld(e.clientX, e.clientY); cam.z = Math.max(2, Math.min(40, cam.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); const after = toWorld(e.clientX, e.clientY); cam.x += before.x - after.x; cam.y += before.y - after.y; }, { passive: false });
+  const $ = id => document.getElementById(id);
+  $('play').onclick = () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; };
+  $('step').onclick = () => { playing = false; $('play').textContent = 'Play'; next(); };
+  $('speed').oninput = e => speed = +e.target.value;
+  $('color').onchange = e => colorMode = e.target.value;
+  $('random').onclick = () => { for (let i = 0; i < cur.length; i++) { cur[i] = Math.random() < 0.25 ? 1 : 0; age[i] = cur[i]; } gen = 0; pop = []; };
+  $('clear').onclick = () => { cur.fill(0); age.fill(0); gen = 0; pop = []; held = null; [...lib.querySelectorAll('button')].forEach(b => b.setAttribute('aria-pressed', false)); };
+  $('wrap').onclick = e => { wrap = !wrap; e.target.setAttribute('aria-pressed', wrap); };
+  $('grid').onclick = e => { showGrid = !showGrid; e.target.setAttribute('aria-pressed', showGrid); };
+  $('erase').onclick = e => { erase = !erase; e.target.textContent = erase ? 'Erase' : 'Draw'; held = null; [...lib.querySelectorAll('button')].forEach(b => b.setAttribute('aria-pressed', false)); };
+  addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); $('play').click(); } else if (e.key === 'ArrowRight') $('step').click(); else if (e.key === 'Escape') { held = null; [...lib.querySelectorAll('button')].forEach(b => b.setAttribute('aria-pressed', false)); } });
+  const color = a => {
+    if (colorMode === 'mono') return '#d9f6e6';
+    if (colorMode === 'heat') return `hsl(${Math.max(0, 55 - a * 3)} 95% ${55 - Math.min(20, a)}%)`;
+    if (colorMode === 'neon') return `hsl(${(a * 14) % 360} 100% 62%)`;
+    return `hsl(${150 + Math.min(a, 40) * 5} 80% ${70 - Math.min(a, 30)}%)`;
+  };
+  function draw() {
+    g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = '#0a0d12'; g.fillRect(0, 0, W, H);
+    const z = cam.z, ox = W / 2 - cam.x * z, oy = H / 2 - cam.y * z;
+    g.fillStyle = '#0f151e'; g.fillRect(ox, oy, N * z, N * z);
+    const x0 = Math.max(0, Math.floor(-ox / z)), x1 = Math.min(N, Math.ceil((W - ox) / z)), y0 = Math.max(0, Math.floor(-oy / z)), y1 = Math.min(N, Math.ceil((H - oy) / z));
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * N + x; if (!cur[i]) continue; g.fillStyle = color(age[i]); g.fillRect(ox + x * z, oy + y * z, z - (z > 5 ? 1 : 0), z - (z > 5 ? 1 : 0)); }
+    if (showGrid && z >= 8) { g.strokeStyle = '#ffffff0d'; g.beginPath(); for (let x = x0; x <= x1; x++) { g.moveTo(ox + x * z, oy + y0 * z); g.lineTo(ox + x * z, oy + y1 * z); } for (let y = y0; y <= y1; y++) { g.moveTo(ox + x0 * z, oy + y * z); g.lineTo(ox + x1 * z, oy + y * z); } g.stroke(); }
+    if (held && lastMouse) { const w = toWorld(lastMouse.x, lastMouse.y); g.fillStyle = '#34d39988'; held.cells.forEach((row, j) => row.forEach((on, i) => { if (on) g.fillRect(ox + Math.floor(w.x + i - row.length / 2) * z, oy + Math.floor(w.y + j - held.cells.length / 2) * z, z, z); })); }
+    gg.clearRect(0, 0, 180, 44); const m = Math.max(10, ...pop); gg.strokeStyle = '#34d399'; gg.beginPath(); pop.forEach((p, i) => { const x = i / 180 * 180, y = 42 - p / m * 38; i ? gg.lineTo(x, y) : gg.moveTo(x, y); }); gg.stroke();
+  }
+  let lastMouse = null; cv.addEventListener('pointermove', e => lastMouse = { x: e.clientX, y: e.clientY });
+  let acc = 0, last = performance.now();
+  function loop(t) {
+    const dt = Math.min(0.1, (t - last) / 1000); last = t;
+    if (playing) { acc += dt * speed; let n = 0; while (acc >= 1 && n++ < 6) { next(); acc--; } }
+    draw(); $('info').textContent = `Gen ${gen} · alive ${pop.length ? pop[pop.length - 1] : cur.reduce((a, b) => a + b, 0)}`;
+    requestAnimationFrame(loop);
+  }
+  // start with a gun and some gliders
+  const place = (t, ox, oy) => t.split('\n').forEach((r, j) => [...r].forEach((c, i) => { if (c === 'O') { cur[(oy + j) * N + ox + i] = 1; age[(oy + j) * N + ox + i] = 1; } }));
+  place(PATTERNS.Guns['Gosper glider gun'], 60, 60); place(PATTERNS.Methuselahs['R-pentomino'], 120, 110);
+  requestAnimationFrame(loop);
+  window.__life = { step: next, count: () => cur.reduce((a, b) => a + b, 0), cam };
+})();
+</script>
+</body>
+</html>

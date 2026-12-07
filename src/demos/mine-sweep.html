@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Mine Sweep</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Mine Sweep","type":"game","genre":"Puzzle","description":"Classic minesweeper with a safe first click, flags, chording, three difficulties and a custom board, a solver that gives hints, per-level best times and a flag mode for touch.","tags":["demo","puzzle","logic","touch"],"controls":["mouse","touch"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: #0d1522; color: #e6eefc; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; overflow: hidden; }
+  .wrap { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 8px; }
+  .head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  .lcd { min-width: 64px; padding: 6px 10px; border-radius: 10px; background: #060a12; color: #ff5a5a; font: 800 22px ui-monospace, Consolas, monospace; text-align: center; letter-spacing: .1em; }
+  button, select { padding: 8px 14px; border-radius: 99px; border: 1px solid #ffffff26; background: #1b2a42; color: #e6eefc; font: 700 13px system-ui; cursor: pointer; }
+  button:hover { background: #26395a; } button[aria-pressed=true] { background: #fbbf24; color: #1b1203; border-color: #fbbf24; }
+  .face { font-size: 22px; padding: 4px 12px; }
+  .scroll { max-width: 100vw; max-height: calc(100vh - 150px); overflow: auto; border-radius: 14px; padding: 8px; background: #121e30; box-shadow: 0 20px 50px #0008; }
+  #board { display: grid; gap: 2px; }
+  .c { width: var(--s); height: var(--s); display: grid; place-items: center; border-radius: 5px; font: 800 calc(var(--s) * .56) system-ui; background: #2b3f5e; cursor: pointer; transition: background .1s; }
+  .c:hover { background: #3a5480; } .c.open { background: #0b1220; cursor: default; } .c.mine { background: #7f1d1d; } .c.boom { background: #ef4444; } .c.wrong { background: #78350f; }
+  .n1 { color: #60a5fa } .n2 { color: #4ade80 } .n3 { color: #f87171 } .n4 { color: #a78bfa } .n5 { color: #fb923c } .n6 { color: #2dd4bf } .n7 { color: #e5e7eb } .n8 { color: #94a3b8 }
+  .hintc { outline: 3px solid #34d399; } .guess { outline: 3px dashed #fbbf24; }
+  .msg { min-height: 20px; color: #9bb0d1; } .best { color: #7e93b6; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <select id="level"><option value="9,9,10">Beginner 9×9</option><option value="16,16,40" selected>Intermediate 16×16</option><option value="24,16,70">Expert 24×16</option><option value="12,12,30">Custom 12×12</option></select>
+    <div class="lcd" id="mines">010</div><button class="face" id="face">🙂</button><div class="lcd" id="time">000</div>
+    <button id="flagmode" aria-pressed="false">⚑ Flag mode</button><button id="hint">Hint</button>
+  </div>
+  <div class="scroll"><div id="board"></div></div>
+  <div class="msg" id="msg">Left click: open · Right click or flag mode: flag · Click a number to chord</div>
+  <div class="best" id="best"></div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  let W, H, M, cells, started, dead, won, flags, opened, timer, secs, flagMode = false;
+  const store = { get(k) { try { return +localStorage.getItem(k) || 0; } catch { return 0; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
+  const around = (x, y) => { const r = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if ((dx || dy) && x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H) r.push(cells[(y + dy) * W + x + dx]); } return r; };
+  function reset() {
+    [W, H, M] = $('level').value.split(',').map(Number); clearInterval(timer); secs = 0; started = dead = won = false; flags = opened = 0;
+    cells = Array.from({ length: W * H }, (_, i) => ({ x: i % W, y: i / W | 0, mine: false, open: false, flag: false, n: 0, el: null }));
+    const b = $('board'); b.innerHTML = ''; const s = Math.max(22, Math.min(38, Math.floor(Math.min(innerWidth - 40, 900) / W) - 2, Math.floor((innerHeight - 190) / H) - 2));
+    b.style.gridTemplateColumns = `repeat(${W}, var(--s))`; b.style.setProperty('--s', s + 'px');
+    for (const c of cells) { const el = document.createElement('div'); el.className = 'c'; c.el = el; b.append(el); }
+    $('face').textContent = '🙂'; $('msg').textContent = 'Left click: open · Right click or flag mode: flag · Click a number to chord'; update(); showBest();
+  }
+  const showBest = () => { const b = store.get('minesweep-' + $('level').value); $('best').textContent = b ? `Best time: ${b} s` : 'No best time yet'; };
+  function plant(sx, sy) { const safe = new Set([sy * W + sx, ...around(sx, sy).map(c => c.y * W + c.x)]); let n = 0; while (n < M) { const i = Math.random() * W * H | 0; if (safe.has(i) || cells[i].mine) continue; cells[i].mine = true; n++; } for (const c of cells) c.n = around(c.x, c.y).filter(o => o.mine).length; }
+  function update() { for (const c of cells) { c.el.className = 'c' + (c.open ? ' open' : '') + (c.open && c.n && !c.mine ? ' n' + c.n : ''); c.el.textContent = c.open ? (c.mine ? '💣' : c.n || '') : c.flag ? '🚩' : ''; } $('mines').textContent = String(Math.max(-99, M - flags)).padStart(3, '0'); $('time').textContent = String(Math.min(999, secs)).padStart(3, '0'); }
+  function open(c) {
+    if (c.open || c.flag || dead) return;
+    if (!started) { started = true; plant(c.x, c.y); timer = setInterval(() => { secs++; $('time').textContent = String(Math.min(999, secs)).padStart(3, '0'); }, 1000); }
+    const stack = [c];
+    while (stack.length) { const k = stack.pop(); if (k.open || k.flag) continue; k.open = true; opened++; if (k.mine) return lose(k); if (!k.n) stack.push(...around(k.x, k.y).filter(o => !o.open)); }
+    if (opened === W * H - M) win();
+  }
+  function lose(hit) { dead = true; clearInterval(timer); $('face').textContent = '😵'; for (const c of cells) { if (c.mine && !c.flag) c.open = true; else if (c.flag && !c.mine) c.wrong = true; } update(); hit.el.classList.add('boom'); cells.filter(c => c.wrong).forEach(c => { c.el.classList.add('wrong'); c.el.textContent = '❌'; }); $('msg').textContent = 'Boom. Try again with the face button.'; }
+  function win() { won = dead = true; clearInterval(timer); $('face').textContent = '😎'; flags = M; cells.forEach(c => { if (c.mine) c.flag = true; }); const k = 'minesweep-' + $('level').value, b = store.get(k); if (!b || secs < b) { store.set(k, secs); $('msg').textContent = `Cleared in ${secs} s — new best!`; } else $('msg').textContent = `Cleared in ${secs} s.`; update(); showBest(); }
+  function toggle(c) { if (c.open || dead) return; c.flag = !c.flag; flags += c.flag ? 1 : -1; update(); }
+  function chord(c) { if (!c.open || !c.n) return; const nb = around(c.x, c.y); if (nb.filter(o => o.flag).length === c.n) { nb.forEach(open); update(); } }
+  $('board').addEventListener('click', e => { const i = [...$('board').children].indexOf(e.target.closest('.c')); if (i < 0) return; const c = cells[i]; clearHints(); if (flagMode) toggle(c); else if (c.open) chord(c); else { open(c); update(); if (dead && !won) cells.find(k => k.el.classList.contains('boom')); } });
+  $('board').addEventListener('contextmenu', e => { e.preventDefault(); const i = [...$('board').children].indexOf(e.target.closest('.c')); if (i >= 0) { clearHints(); toggle(cells[i]); } });
+  let press; $('board').addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { const i = [...$('board').children].indexOf(e.target.closest('.c')); press = setTimeout(() => { press = 0; if (i >= 0) { toggle(cells[i]); navigator.vibrate?.(20); } }, 420); } });
+  const cancel = () => { if (press) clearTimeout(press); press = null; }; $('board').addEventListener('pointerup', cancel); $('board').addEventListener('pointermove', cancel);
+  $('face').onclick = reset; $('level').onchange = reset;
+  $('flagmode').onclick = e => { flagMode = !flagMode; e.target.setAttribute('aria-pressed', flagMode); };
+  function clearHints() { cells.forEach(c => c.el.classList.remove('hintc', 'guess')); }
+  // solver: single-cell rules, then subset rule; falls back to the safest guess
+  function hint() {
+    if (dead) return; clearHints();
+    if (!started) { cells[(H / 2 | 0) * W + (W / 2 | 0)].el.classList.add('hintc'); return $('msg').textContent = 'Start anywhere — the first click is always safe.'; }
+    const info = c => { const nb = around(c.x, c.y), hid = nb.filter(o => !o.open && !o.flag); return { hid, need: c.n - nb.filter(o => o.flag).length }; };
+    const frontier = cells.filter(c => c.open && c.n && info(c).hid.length);
+    for (const c of frontier) { const { hid, need } = info(c); if (need === 0) { hid[0].el.classList.add('hintc'); return $('msg').textContent = 'These cells are safe: their number is already flagged.'; } if (need === hid.length) { hid[0].el.classList.add('hintc'); return $('msg').textContent = 'A mine hides here: all hidden neighbours must be mines.'; } }
+    for (const a of frontier) for (const b of frontier) { if (a === b) continue; const A = info(a), B = info(b), sa = new Set(A.hid); if (!A.hid.every(o => B.hid.includes(o)) || A.hid.length >= B.hid.length) continue; const diff = B.hid.filter(o => !sa.has(o)); if (B.need - A.need === 0) { diff[0].el.classList.add('hintc'); return $('msg').textContent = 'Two numbers overlap: this cell is safe.'; } if (B.need - A.need === diff.length) { diff[0].el.classList.add('hintc'); return $('msg').textContent = 'Two numbers overlap: this cell is a mine.'; } }
+    let bestC = null, bp = 2; for (const c of frontier) { const { hid, need } = info(c); for (const o of hid) { const p = need / hid.length; if (p < bp) { bp = p; bestC = o; } } }
+    if (bestC) { bestC.el.classList.add('guess'); $('msg').textContent = `No sure move. Safest guess: about ${Math.round(bp * 100)}% risk.`; }
+  }
+  $('hint').onclick = hint;
+  reset();
+  window.__mines = { get cells() { return cells; }, open, hint, reset };
+})();
+</script>
+</body>
+</html>

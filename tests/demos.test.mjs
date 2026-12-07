@@ -7,7 +7,7 @@ const dir = new URL('../src/demos/', import.meta.url);
 
 test('every demo project imports with its manifest and works offline', async () => {
   const files = (await readdir(dir)).filter(name => name.endsWith('.html'));
-  assert.equal(files.length, 22);
+  assert.equal(files.length, 33);
   const covers = await readdir(new URL('covers/', dir));
   for (const name of files) assert.ok(covers.includes(name.replace('.html', '.svg')), `${name} has a cover picture`);
   for (const name of files) {

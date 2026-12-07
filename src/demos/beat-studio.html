@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Beat Studio</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Beat Studio","type":"app","genre":"Music","description":"A drum machine and synth in one grid: tap in beats and melodies, change tempo and sound, start from a ready groove. Your loop is saved.","tags":["demo","music","creative","synth"],"controls":["mouse","touch","keyboard"]}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Beat Studio","type":"app","genre":"Music","description":"A drum machine and synth in one grid: 13 tracks, five scales and a key, reverb, humanize, eight ready grooves and WAV export. Tap in beats and melodies, change tempo and sound. Your loop is saved.","tags":["demo","music","creative","synth"],"controls":["mouse","touch","keyboard"]}</script>
 <style>
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
   body { min-height: 100vh; min-height: 100dvh; display: grid; align-content: center; gap: 14px; padding: 16px; background: radial-gradient(110% 90% at 20% 0%, #3b1d4f, #12101c 55%, #0a0a10); color: #f6f1ff; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
@@ -20,7 +20,7 @@
   .row { display: grid; grid-template-columns: 74px repeat(16, minmax(0, 1fr)); gap: 4px; }
   .row b { display: flex; align-items: center; font-size: 12px; color: var(--c); cursor: pointer; overflow: hidden; white-space: nowrap; }
   .row.muted { opacity: .35; }
-  .cell { min-height: 0; height: clamp(20px, 4.4vh, 34px); padding: 0; border: 0; border-radius: 6px; background: #ffffff0d; transition: transform .08s; }
+  .cell { min-height: 0; height: clamp(14px, 3.6vh, 30px); padding: 0; border: 0; border-radius: 6px; background: #ffffff0d; transition: transform .08s; }
   .cell:nth-child(4n+2) { box-shadow: inset 2px 0 0 #ffffff1f; }
   .cell.on { background: var(--c); box-shadow: 0 0 14px -2px var(--c); }
   .cell.now { outline: 2px solid #fff8; } .cell.on.now { transform: scale(1.12); }
@@ -41,20 +41,26 @@
 <div class="controls">
   <select id="preset" aria-label="Groove"></select>
   <label><span id="soundName"></span><select id="wave"><option value="triangle">Soft</option><option value="sawtooth">Synth</option><option value="square">8-Bit</option><option value="sine">Pure</option></select></label>
-  <button id="dice"></button>
+  <label><span>Scale</span><select id="scale"></select></label><label><span>Key</span><select id="key"></select></label>
+  <label><span>Reverb</span><input id="verb" type="range" min="0" max="0.8" step="0.02" value="0.15"></label><label><span>Humanize</span><input id="human" type="range" min="0" max="1" step="0.05" value="0.2"></label>
+  <button id="dice"></button><button id="wav">Save WAV</button>
   <button id="clear"></button>
 </div>
 <script>
 const de = (navigator.language || '').toLowerCase().startsWith('de');
 const t = (a, b) => (de ? a : b);
 const $ = id => document.getElementById(id);
-const NOTES = [81, 79, 76, 74, 72, 69, 67];   // A minor pentatonic, high to low
-const NAMES = { 81: 'A5', 79: 'G5', 76: 'E5', 74: 'D5', 72: 'C5', 69: 'A4', 67: 'G4' };
+const SCALES = { 'Minor pentatonic': [19, 15, 12, 10, 7, 3, 0], 'Major pentatonic': [21, 19, 16, 14, 12, 9, 7], Dorian: [19, 17, 15, 14, 12, 10, 7], Blues: [19, 18, 17, 15, 12, 10, 7], Phrygian: [20, 17, 15, 13, 12, 10, 8] };
+const KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const state = { scale: 'Minor pentatonic', key: 9 };
+const noteOf = deg => 48 + state.key + SCALES[state.scale][deg];
+const nameOf = n => KEYS[n % 12] + (Math.floor(n / 12) - 1);
 const ROWS = [
-  ...NOTES.map((n, i) => ({ id: `n${n}`, name: NAMES[n], color: `hsl(${250 + i * 16} 90% 72%)`, note: n })),
-  { id: 'bass2', name: 'Bass E', color: '#22d3ee', bass: 40 }, { id: 'bass1', name: 'Bass A', color: '#2dd4bf', bass: 33 },
-  { id: 'clap', name: 'Clap', color: '#f472b6' }, { id: 'hat', name: 'Hi-Hat', color: '#fde047' }, { id: 'snare', name: 'Snare', color: '#fb923c' }, { id: 'kick', name: 'Kick', color: '#f87171' },
+  ...Array.from({ length: 7 }, (_, i) => ({ id: `n${i}`, deg: i, color: `hsl(${250 + i * 16} 90% 72%)` })),
+  { id: 'bass2', name: 'Bass 5th', color: '#22d3ee', bass: 7 }, { id: 'bass1', name: 'Bass root', color: '#2dd4bf', bass: 0 },
+  { id: 'clap', name: 'Clap', color: '#f472b6' }, { id: 'ohat', name: 'Open hat', color: '#fef08a' }, { id: 'hat', name: 'Hi-Hat', color: '#fde047' }, { id: 'rim', name: 'Rim', color: '#fdba74' }, { id: 'snare', name: 'Snare', color: '#fb923c' }, { id: 'tom', name: 'Tom', color: '#fb7185' }, { id: 'kick', name: 'Kick', color: '#f87171' },
 ];
+const LEGACY = { n81: 'n0', n79: 'n1', n76: 'n2', n74: 'n3', n72: 'n4', n69: 'n5', n67: 'n6' };
 const P = text => Array.from({ length: 16 }, (_, i) => text[i] === 'x');
 const PRESETS = {
   'Lo-Fi': { tempo: 84, swing: .35, kick: 'x......x..x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.xx', bass1: 'x.........x.....', bass2: '......x.......x.', n76: 'x.....x.........', n74: '..........x.....', n72: '...x............', n69: '............x...' },
@@ -62,16 +68,22 @@ const PRESETS = {
   Trap: { tempo: 140, swing: 0, kick: 'x......x..x.....', snare: '........x.......', hat: 'x.x.x.xxx.x.xxxx', bass1: 'x......x..x.....', n79: '....x...........', n74: '............x...', n72: 'x.........x.....' },
   Chiptune: { tempo: 150, swing: 0, kick: 'x.......x.......', snare: '....x.......x...', hat: 'xxxxxxxxxxxxxxxx', bass1: 'x.x.x.x.........', bass2: '........x.x.x.x.', n81: '......x.......x.', n76: '....x.......x...', n72: '..x.......x.....', n69: 'x.......x.......' },
 };
+PRESETS.Techno = { tempo: 132, swing: 0, kick: 'x...x...x...x...', ohat: '..x...x...x...x.', hat: 'x.xxx.xxx.xxx.xx', clap: '....x.......x...', bass1: 'xx.xx.xx.xx.xx.x', n3: '..x.....x.......', n5: '......x.......x.' };
+PRESETS.Synthwave = { tempo: 108, swing: 0, kick: 'x...x...x...x...', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', bass1: 'x.xxx.xxx.xxx.xx', bass2: '................', n0: 'x.......x.......', n2: '..x.......x.....', n4: '....x.......x...', n5: '.......x.......x' };
+PRESETS['Drum & Bass'] = { tempo: 172, swing: 0, kick: 'x.........x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.', ohat: '...x...x...x...x', bass1: 'x.....x...x.....', bass2: '..x...........x.', n1: '........x.......' };
+PRESETS.Reggaeton = { tempo: 96, swing: 0.05, kick: 'x..x..x.x..x..x.', snare: '...x..x....x..x.', hat: 'x.x.x.x.x.x.x.x.', rim: '..x...x...x...x.', bass1: 'x..x..x.x..x..x.', n4: 'x.......x.......', n2: '....x.......x...' };
 let pattern = {}, muted = new Set(), playing = false, step = 0, next = 0, ac = null, out, analyser, echo, noise, queue = [];
 function use(preset) {
-  pattern = Object.fromEntries(ROWS.map(r => [r.id, P(preset[r.id] ?? '')]));
+  const get = r => preset[r.id] ?? preset[Object.keys(LEGACY).find(k => LEGACY[k] === r.id)] ?? '';
+  pattern = Object.fromEntries(ROWS.map(r => [r.id, P(get(r))]));
   $('tempo').value = preset.tempo; $('swing').value = preset.swing; $('bpm').textContent = preset.tempo;
   paint();
 }
-function save() { try { localStorage.setItem('beat', JSON.stringify({ pattern, tempo: $('tempo').value, swing: $('swing').value, wave: $('wave').value })); } catch {} }
+function save() { try { localStorage.setItem('beat', JSON.stringify({ pattern, tempo: $('tempo').value, swing: $('swing').value, wave: $('wave').value, scale: state.scale, key: state.key, verb: $('verb').value, human: $('human').value })); } catch {} }
 
-$('grid').innerHTML = ROWS.map((r, i) => `${i === 7 || i === 9 ? '<div class="gap"></div>' : ''}<div class="row" data-r="${r.id}" style="--c:${r.color}"><b title="${t('Stumm schalten', 'Mute')}">${r.name}</b>${'<button class="cell"></button>'.repeat(16)}</div>`).join('');
+$('grid').innerHTML = ROWS.map((r, i) => `${i === 7 || i === 9 ? '<div class="gap"></div>' : ''}<div class="row" data-r="${r.id}" style="--c:${r.color}"><b title="${t('Stumm schalten', 'Mute')}" data-name="${r.id}">${r.name || ''}</b>${'<button class="cell"></button>'.repeat(16)}</div>`).join('');
 const rows = [...document.querySelectorAll('.row')];
+const labels = () => { for (const r of ROWS) if (r.deg !== undefined) document.querySelector(`[data-name="${r.id}"]`).textContent = nameOf(noteOf(r.deg)); };
 for (const row of rows) [...row.querySelectorAll('.cell')].forEach((cell, i) => cell.setAttribute('aria-label', `${row.dataset.r} ${i + 1}`));
 function paint() { for (const row of rows) [...row.querySelectorAll('.cell')].forEach((cell, i) => cell.classList.toggle('on', pattern[row.dataset.r][i])); }
 
@@ -99,10 +111,18 @@ function audio() {
     out.connect(glue); glue.connect(analyser); analyser.connect(ac.destination);
     echo = ac.createDelay(1); echo.delayTime.value = .33;
     const back = ac.createGain(); back.gain.value = .3; echo.connect(back); back.connect(echo); echo.connect(out);
+    wire(ac);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
   ac.resume();
+}
+let verb = null, verbSend = null;
+/** a small generated room: decaying noise */
+function wire(ctx) {
+  const len = ctx.sampleRate * 1.8, buf = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+  verb = ctx.createConvolver(); verb.buffer = buf; verbSend = ctx.createGain(); verbSend.gain.value = +$('verb').value; out.connect(verbSend); verbSend.connect(verb); verb.connect(out);
 }
 function osc(type, from, to, at, length, gain, cut, send) {
   const o = ac.createOscillator(), v = ac.createGain();
@@ -122,8 +142,11 @@ function hiss(at, type, freq, length, gain) {
 }
 const hz = n => 440 * Math.pow(2, (n - 69) / 12);
 function sound(row, at) {
-  if (row.note) { const wave = $('wave').value; osc(wave, hz(row.note), hz(row.note), at, .38, wave === 'square' || wave === 'sawtooth' ? .07 : .16, wave === 'sine' ? 0 : 4000, .35); }
-  else if (row.bass) osc('sawtooth', hz(row.bass), hz(row.bass), at, .32, .22, 900);
+  if (row.deg !== undefined) { const n = noteOf(row.deg), wave = $('wave').value; osc(wave, hz(n), hz(n), at, .38, wave === 'square' || wave === 'sawtooth' ? .07 : .16, wave === 'sine' ? 0 : 4000, .35); }
+  else if (row.bass !== undefined) { const n = 33 + state.key + row.bass; osc('sawtooth', hz(n), hz(n), at, .32, .22, 900); osc('sine', hz(n), hz(n), at, .32, .2); }
+  else if (row.id === 'ohat') hiss(at, 'highpass', 7500, .28, .16);
+  else if (row.id === 'rim') { osc('square', 880, 700, at, .04, .12); hiss(at, 'bandpass', 3200, .03, .2); }
+  else if (row.id === 'tom') osc('sine', 190, 90, at, .3, .55);
   else if (row.id === 'kick') { osc('sine', 150, 42, at, .34, .8); hiss(at, 'lowpass', 900, .03, .15); }
   else if (row.id === 'snare') { hiss(at, 'bandpass', 1900, .18, .45); osc('triangle', 210, 140, at, .12, .25); }
   else if (row.id === 'hat') hiss(at, 'highpass', 8500, .05, .2);
@@ -135,7 +158,8 @@ function schedule() {
   const sixteenth = 60 / +$('tempo').value / 4;
   while (next < ac.currentTime + .12) {
     const at = next + (step % 2 ? sixteenth * +$('swing').value : 0);
-    for (const row of ROWS) if (pattern[row.id][step] && !muted.has(row.id)) sound(row, at);
+    const human = +$('human').value;
+    for (const row of ROWS) if (pattern[row.id][step] && !muted.has(row.id)) sound(row, at + (human ? Math.random() * human * 0.02 : 0));
     queue.push({ step, at });
     next += sixteenth; step = (step + 1) % 16;
   }
@@ -150,6 +174,22 @@ function setPlaying(on) {
 $('play').onclick = () => setPlaying(!playing);
 addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.classList.contains('cell') && e.target.tagName !== 'BUTTON') { e.preventDefault(); setPlaying(!playing); } });
 $('tempo').oninput = () => { $('bpm').textContent = $('tempo').value; save(); };
+$('scale').innerHTML = Object.keys(SCALES).map(n => `<option>${n}</option>`).join(''); $('key').innerHTML = KEYS.map((n, i) => `<option value="${i}">${n}</option>`).join(''); $('key').value = state.key;
+$('scale').onchange = () => { state.scale = $('scale').value; labels(); save(); }; $('key').onchange = () => { state.key = +$('key').value; labels(); save(); };
+$('verb').oninput = () => { if (verbSend) verbSend.gain.value = +$('verb').value; save(); }; $('human').oninput = save;
+/** renders two bars of the loop into a WAV file */
+$('wav').onclick = async () => {
+  const bpm = +$('tempo').value, sixteenth = 60 / bpm / 4, bars = 2, secs = 16 * bars * sixteenth + 2, rate = 44100, off = new OfflineAudioContext(2, rate * secs, rate), keep = { ac, out, echo, noise, verb, verbSend };
+  ac = off; out = off.createGain(); out.gain.value = .8; const glue = off.createDynamicsCompressor(); out.connect(glue); glue.connect(off.destination);
+  echo = off.createDelay(1); echo.delayTime.value = .33; const back = off.createGain(); back.gain.value = .3; echo.connect(back); back.connect(echo); echo.connect(out);
+  noise = off.createBuffer(1, rate, rate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; wire(off);
+  for (let b = 0; b < bars * 16; b++) { const st = b % 16, at = .05 + b * sixteenth + (st % 2 ? sixteenth * +$('swing').value : 0); for (const row of ROWS) if (pattern[row.id][st] && !muted.has(row.id)) sound(row, at); }
+  const buf = await off.startRendering(); ({ ac, out, echo, noise, verb, verbSend } = keep);
+  const L = buf.getChannelData(0), R = buf.getChannelData(1), n = L.length, view = new DataView(new ArrayBuffer(44 + n * 4)), w = (o, str) => [...str].forEach((c, i) => view.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); view.setUint32(4, 36 + n * 4, true); w(8, 'WAVEfmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 2, true); view.setUint32(24, rate, true); view.setUint32(28, rate * 4, true); view.setUint16(32, 4, true); view.setUint16(34, 16, true); w(36, 'data'); view.setUint32(40, n * 4, true);
+  for (let i = 0; i < n; i++) { view.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true); view.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([view], { type: 'audio/wav' })); a.download = 'beat.wav'; a.click();
+};
 $('swing').oninput = save; $('wave').onchange = save;
 $('swingName').textContent = 'Swing';
 $('soundName').textContent = t('Klang', 'Sound');
@@ -185,8 +225,9 @@ function frame() {
 use(PRESETS['Lo-Fi']);
 try {
   const stored = JSON.parse(localStorage.getItem('beat'));
-  if (stored) { pattern = { ...pattern, ...stored.pattern }; $('tempo').value = stored.tempo; $('swing').value = stored.swing; $('wave').value = stored.wave; $('bpm').textContent = stored.tempo; paint(); }
+  if (stored) { const old = stored.pattern || {}; for (const k of Object.keys(LEGACY)) if (old[k]) { old[LEGACY[k]] = old[k]; delete old[k]; } pattern = { ...pattern, ...old }; if (stored.scale && SCALES[stored.scale]) { state.scale = stored.scale; $('scale').value = stored.scale; } if (stored.key !== undefined) { state.key = +stored.key; $('key').value = state.key; } if (stored.verb) $('verb').value = stored.verb; if (stored.human) $('human').value = stored.human; $('tempo').value = stored.tempo; $('swing').value = stored.swing; $('wave').value = stored.wave; $('bpm').textContent = stored.tempo; paint(); }
 } catch {}
+labels();
 setPlaying(false);
 requestAnimationFrame(frame);
 </script>

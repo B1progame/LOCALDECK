@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Boids Flock</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Boids Flock","type":"simulation","subject":"Informatik","topic":"Schwarmverhalten","description":"Hundreds of birds or fish follow three simple rules and form living flocks. Add predators, food and obstacles, tune the rules and watch the swarm react.","tags":["demo","simulation","emergence","creative"],"controls":["mouse","touch"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: #050b14; color: #dbe9ff; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: none; user-select: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .panel { position: fixed; left: 12px; top: 12px; width: 232px; max-height: calc(100vh - 24px); overflow: auto; padding: 12px; border-radius: 16px; background: #0a1626d9; border: 1px solid #ffffff1c; backdrop-filter: blur(10px); }
+  .panel h1 { font-size: 16px; margin-bottom: 8px; letter-spacing: .02em; }
+  .row { display: grid; grid-template-columns: 1fr 70px; align-items: center; gap: 6px; margin: 5px 0; font-weight: 600; }
+  input[type=range] { width: 100%; accent-color: #38bdf8; }
+  .tools, .modes { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+  button { padding: 7px 11px; border-radius: 99px; border: 1px solid #ffffff26; background: #12243b; color: #dbe9ff; font: 650 12px system-ui; cursor: pointer; }
+  button:hover { background: #1b3556; } button[aria-pressed=true] { background: #38bdf8; color: #04101c; border-color: #38bdf8; }
+  .stat { margin-top: 8px; color: #8fb0d8; font-variant-numeric: tabular-nums; }
+  .toggle { display: none; position: fixed; right: 12px; top: 12px; }
+  @media (max-width: 640px) { .panel { width: calc(100vw - 24px); max-height: 46vh; top: auto; bottom: 12px; } .panel.hide { display: none; } .toggle { display: block; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button class="toggle" id="tg">Menu</button>
+<div class="panel" id="panel">
+  <h1>Boids Flock</h1>
+  <div class="modes" id="species"></div>
+  <div id="sliders"></div>
+  <div class="tools" id="tools"></div>
+  <div class="tools">
+    <button id="reset">Reset</button><button id="pause">Pause</button><button id="trail" aria-pressed="true">Trails</button><button id="debug">Vision</button>
+  </div>
+  <div class="stat" id="stat"></div>
+  <div class="stat">Tap = use the tool. Drag to paint. The flock avoids red predators and walls and flies to food.</div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const cv = document.getElementById('c'), g = cv.getContext('2d');
+  let W = 0, H = 0, DPR = 1;
+  const resize = () => { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = '#050b14'; g.fillRect(0, 0, W, H); };
+  addEventListener('resize', resize); resize();
+  const P = { sep: 1.5, ali: 1, coh: 0.9, vision: 62, speed: 2.6, count: 380, fear: 3 };
+  const SL = [['sep', 'Separation', 0, 4, .1], ['ali', 'Alignment', 0, 4, .1], ['coh', 'Cohesion', 0, 4, .1], ['vision', 'Vision', 20, 140, 1], ['speed', 'Speed', 1, 6, .1], ['count', 'Birds', 40, 900, 10]];
+  const sliders = document.getElementById('sliders');
+  SL.forEach(([k, label, min, max, step]) => {
+    const row = document.createElement('div'); row.className = 'row';
+    row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${P[k]}">`;
+    row.querySelector('input').oninput = e => { P[k] = +e.target.value; if (k === 'count') fit(); };
+    sliders.append(row);
+  });
+  const SPECIES = { Birds: { hue: 195, size: 5, shape: 'tri' }, Fish: { hue: 22, size: 6, shape: 'fish' }, Fireflies: { hue: 62, size: 2.6, shape: 'dot' }, Rainbow: { hue: -1, size: 5, shape: 'tri' } };
+  let species = 'Birds';
+  const sp = document.getElementById('species');
+  Object.keys(SPECIES).forEach(n => { const b = document.createElement('button'); b.textContent = n; b.setAttribute('aria-pressed', n === species); b.onclick = () => { species = n; [...sp.children].forEach(c => c.setAttribute('aria-pressed', c.textContent === n)); }; sp.append(b); });
+  let tool = 'food';
+  const tools = document.getElementById('tools');
+  [['food', 'Food'], ['predator', 'Predator'], ['wall', 'Wall'], ['attract', 'Attract'], ['repel', 'Repel'], ['clear', 'Clear']].forEach(([id, label]) => {
+    const b = document.createElement('button'); b.textContent = label; b.dataset.t = id; b.setAttribute('aria-pressed', id === tool);
+    b.onclick = () => { if (id === 'clear') { foods.length = preds.length = walls.length = 0; return; } tool = id; [...tools.children].forEach(c => c.setAttribute('aria-pressed', c.dataset.t === id)); };
+    tools.append(b);
+  });
+  let boids = [], foods = [], preds = [], walls = [], paused = false, trails = true, debug = false, mouse = null, eaten = 0;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function spawn() { const a = rnd(0, 6.283); return { x: rnd(0, W), y: rnd(0, H), vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, h: rnd(0, 360) }; }
+  function fit() { while (boids.length < P.count) boids.push(spawn()); boids.length = Math.min(boids.length, P.count); }
+  fit();
+  document.getElementById('reset').onclick = () => { boids = []; foods.length = preds.length = walls.length = 0; fit(); };
+  document.getElementById('pause').onclick = e => { paused = !paused; e.target.setAttribute('aria-pressed', paused); };
+  document.getElementById('trail').onclick = e => { trails = !trails; e.target.setAttribute('aria-pressed', trails); };
+  document.getElementById('debug').onclick = e => { debug = !debug; e.target.setAttribute('aria-pressed', debug); };
+  document.getElementById('tg').onclick = () => document.getElementById('panel').classList.toggle('hide');
+  function apply(x, y, first) {
+    if (tool === 'food') foods.push({ x, y, life: 1 });
+    else if (tool === 'predator' && first) preds.push({ x, y, vx: rnd(-1, 1), vy: rnd(-1, 1) });
+    else if (tool === 'wall') { const l = walls[walls.length - 1]; if (!l || Math.hypot(l.x - x, l.y - y) > 14) walls.push({ x, y }); }
+  }
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); mouse = { x: e.clientX, y: e.clientY }; apply(e.clientX, e.clientY, true); });
+  cv.addEventListener('pointermove', e => { if (!mouse) return; mouse = { x: e.clientX, y: e.clientY }; if (tool === 'food' || tool === 'wall') apply(e.clientX, e.clientY, false); });
+  const up = () => { mouse = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  // spatial hash for neighbour search
+  const CELL = 70;
+  function step() {
+    const cols = Math.ceil(W / CELL) + 1, rows = Math.ceil(H / CELL) + 1, grid = new Array(cols * rows);
+    for (const b of boids) { const i = Math.max(0, Math.min(cols - 1, b.x / CELL | 0)) + Math.max(0, Math.min(rows - 1, b.y / CELL | 0)) * cols; (grid[i] || (grid[i] = [])).push(b); }
+    const v2 = P.vision * P.vision, reach = Math.ceil(P.vision / CELL);
+    for (const b of boids) {
+      let sx = 0, sy = 0, ax = 0, ay = 0, cx = 0, cy = 0, n = 0;
+      const gx = b.x / CELL | 0, gy = b.y / CELL | 0;
+      for (let j = Math.max(0, gy - reach); j <= Math.min(rows - 1, gy + reach); j++) for (let i = Math.max(0, gx - reach); i <= Math.min(cols - 1, gx + reach); i++) {
+        const cell = grid[i + j * cols]; if (!cell) continue;
+        for (const o of cell) {
+          if (o === b) continue; const dx = o.x - b.x, dy = o.y - b.y, d2 = dx * dx + dy * dy;
+          if (d2 > v2 || d2 === 0) continue;
+          n++; ax += o.vx; ay += o.vy; cx += o.x; cy += o.y;
+          if (d2 < v2 * 0.14) { sx -= dx / d2 * 40; sy -= dy / d2 * 40; }
+        }
+      }
+      let fx = 0, fy = 0;
+      if (n) { fx += (ax / n - b.vx) * 0.05 * P.ali + (cx / n - b.x) * 0.0015 * P.coh + sx * 0.05 * P.sep; fy += (ay / n - b.vy) * 0.05 * P.ali + (cy / n - b.y) * 0.0015 * P.coh + sy * 0.05 * P.sep; }
+      // food and tools
+      for (const f of foods) { const dx = f.x - b.x, dy = f.y - b.y, d = Math.hypot(dx, dy); if (d < 220) { fx += dx / (d + 1) * 0.07; fy += dy / (d + 1) * 0.07; } if (d < 9) f.life = 0; }
+      for (const p of preds) { const dx = b.x - p.x, dy = b.y - p.y, d = Math.hypot(dx, dy); if (d < 140) { fx += dx / (d + 1) * 0.35 * P.fear; fy += dy / (d + 1) * 0.35 * P.fear; } }
+      for (const w of walls) { const dx = b.x - w.x, dy = b.y - w.y, d = Math.hypot(dx, dy); if (d < 30) { fx += dx / (d + 1) * 0.7; fy += dy / (d + 1) * 0.7; } }
+      if (mouse && (tool === 'attract' || tool === 'repel')) { const dx = mouse.x - b.x, dy = mouse.y - b.y, d = Math.hypot(dx, dy) + 1, s = tool === 'attract' ? 1 : -1.6; if (d < 320) { fx += dx / d * 0.18 * s; fy += dy / d * 0.18 * s; } }
+      // soft edges
+      const m = 50; if (b.x < m) fx += 0.12; if (b.x > W - m) fx -= 0.12; if (b.y < m) fy += 0.12; if (b.y > H - m) fy -= 0.12;
+      b.vx += fx; b.vy += fy;
+      const s = Math.hypot(b.vx, b.vy), max = P.speed, min = max * 0.5;
+      if (s > max) { b.vx *= max / s; b.vy *= max / s; } else if (s < min) { b.vx *= min / (s + 0.001); b.vy *= min / (s + 0.001); }
+      b.x += b.vx; b.y += b.vy;
+      if (b.x < -20) b.x = W + 20; if (b.x > W + 20) b.x = -20; if (b.y < -20) b.y = H + 20; if (b.y > H + 20) b.y = -20;
+    }
+    for (let i = foods.length - 1; i >= 0; i--) { if (foods[i].life <= 0) { foods.splice(i, 1); eaten++; } }
+    for (const p of preds) {
+      let tx = 0, ty = 0, best = 1e9;
+      for (let i = 0; i < boids.length; i += 4) { const b = boids[i], d = (b.x - p.x) ** 2 + (b.y - p.y) ** 2; if (d < best) { best = d; tx = b.x; ty = b.y; } }
+      const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy) + 1;
+      p.vx += dx / d * 0.07; p.vy += dy / d * 0.07; const s = Math.hypot(p.vx, p.vy), mx = P.speed * 0.9; if (s > mx) { p.vx *= mx / s; p.vy *= mx / s; }
+      p.x = (p.x + p.vx + W) % W; p.y = (p.y + p.vy + H) % H;
+    }
+  }
+  function draw() {
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = trails ? 'rgba(5,11,20,.2)' : '#050b14'; g.fillRect(0, 0, W, H);
+    const S = SPECIES[species];
+    g.globalCompositeOperation = species === 'Fireflies' ? 'lighter' : 'source-over';
+    for (const b of boids) {
+      const a = Math.atan2(b.vy, b.vx), hue = S.hue < 0 ? (a * 57.3 + 360) % 360 : S.hue + (b.h - 180) * 0.08;
+      g.fillStyle = `hsl(${hue} 90% ${species === 'Fireflies' ? 65 : 62}%)`;
+      if (S.shape === 'dot') { g.globalAlpha = 0.5 + 0.5 * Math.sin(performance.now() / 400 + b.h); g.beginPath(); g.arc(b.x, b.y, S.size * 1.6, 0, 6.283); g.fill(); g.globalAlpha = 1; continue; }
+      g.save(); g.translate(b.x, b.y); g.rotate(a); g.beginPath();
+      if (S.shape === 'fish') { const w = Math.sin(performance.now() / 90 + b.h) * 2; g.moveTo(S.size * 1.4, 0); g.quadraticCurveTo(0, -S.size * 0.9, -S.size, w); g.quadraticCurveTo(0, S.size * 0.9, S.size * 1.4, 0); g.moveTo(-S.size, w); g.lineTo(-S.size * 1.8, w - 3); g.lineTo(-S.size * 1.8, w + 3); }
+      else { g.moveTo(S.size * 1.5, 0); g.lineTo(-S.size, S.size * 0.7); g.lineTo(-S.size * 0.5, 0); g.lineTo(-S.size, -S.size * 0.7); }
+      g.closePath(); g.fill(); g.restore();
+    }
+    g.globalCompositeOperation = 'source-over';
+    for (const f of foods) { g.fillStyle = '#a3e635'; g.beginPath(); g.arc(f.x, f.y, 4, 0, 6.283); g.fill(); }
+    for (const w of walls) { g.fillStyle = '#64748b'; g.beginPath(); g.arc(w.x, w.y, 8, 0, 6.283); g.fill(); }
+    for (const p of preds) { const a = Math.atan2(p.vy, p.vx); g.save(); g.translate(p.x, p.y); g.rotate(a); g.fillStyle = '#ef4444'; g.shadowColor = '#ef4444'; g.shadowBlur = 18; g.beginPath(); g.moveTo(16, 0); g.lineTo(-10, 8); g.lineTo(-5, 0); g.lineTo(-10, -8); g.closePath(); g.fill(); g.restore(); }
+    g.shadowBlur = 0;
+    if (mouse && (tool === 'attract' || tool === 'repel')) { g.strokeStyle = tool === 'attract' ? '#38bdf8' : '#f472b6'; g.lineWidth = 2; g.beginPath(); g.arc(mouse.x, mouse.y, 30 + Math.sin(performance.now() / 120) * 4, 0, 6.283); g.stroke(); }
+    if (debug && boids[0]) { g.strokeStyle = '#ffffff40'; g.beginPath(); g.arc(boids[0].x, boids[0].y, P.vision, 0, 6.283); g.stroke(); }
+  }
+  const stat = document.getElementById('stat'); let last = performance.now(), fps = 60, frame = 0;
+  function loop(t) {
+    fps += (1000 / Math.max(1, t - last) - fps) * 0.05; last = t;
+    if (!paused) step();
+    draw();
+    if (++frame % 20 === 0) stat.textContent = `${boids.length} boids · ${preds.length} predators · ${eaten} food eaten · ${fps.toFixed(0)} fps`;
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+  window.__boids = { boids, P };
+})();
+</script>
+</body>
+</html>

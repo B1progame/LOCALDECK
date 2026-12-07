@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>Tile Merge</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Tile Merge","type":"game","genre":"Puzzle","description":"Slide and merge numbered tiles to reach 2048 and beyond. Board sizes from 3x3 to 6x6, undo, an auto-play hint AI, smooth animations, best scores and swipe or arrow key control.","tags":["demo","puzzle","keyboard","touch"],"controls":["keyboard","touch"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: radial-gradient(circle at 50% 0, #2a2150, #0e0a1f 70%); color: #f3efff; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; touch-action: none; overflow: hidden; }
+  .wrap { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px; }
+  header { display: flex; align-items: center; justify-content: space-between; width: min(92vw, 520px, 72vh); }
+  h1 { font-size: 30px; letter-spacing: -.02em; background: linear-gradient(90deg, #fbbf24, #f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .scores { display: flex; gap: 8px; } .score { padding: 6px 14px; border-radius: 12px; background: #ffffff14; text-align: center; min-width: 78px; }
+  .score small { display: block; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: #b9aee0; } .score b { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .board { position: relative; width: min(92vw, 520px, 72vh); aspect-ratio: 1; padding: 2.2%; border-radius: 18px; background: #1a1433; box-shadow: 0 20px 60px #0008, inset 0 0 0 1px #ffffff12; }
+  .cells, .tiles { position: absolute; inset: 2.2%; }
+  .cell { position: absolute; border-radius: 10px; background: #ffffff0d; }
+  .tile { position: absolute; border-radius: 10px; display: grid; place-items: center; font-weight: 800; transition: left .13s ease-out, top .13s ease-out; will-change: left, top; box-shadow: 0 4px 14px #0005; }
+  .tile.new { animation: pop .2s ease-out; } .tile.merge { animation: bump .22s ease-out; }
+  @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } } @keyframes bump { 40% { transform: scale(1.18); } }
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  button, select { padding: 9px 16px; border-radius: 99px; border: 1px solid #ffffff2a; background: #2a2150; color: #f3efff; font: 700 13px system-ui; cursor: pointer; }
+  button:hover { background: #3b2f6e; } button:disabled { opacity: .4; }
+  .over { position: absolute; inset: 0; border-radius: 18px; display: none; place-items: center; text-align: center; background: #0e0a1fcc; backdrop-filter: blur(3px); }
+  .over.on { display: grid; } .over h2 { font-size: 34px; margin-bottom: 10px; }
+  .hint { color: #b9aee0; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Tile Merge</h1><div class="scores"><div class="score"><small>Score</small><b id="score">0</b></div><div class="score"><small>Best</small><b id="best">0</b></div></div></header>
+  <div class="board" id="board"><div class="cells" id="cells"></div><div class="tiles" id="tiles"></div><div class="over" id="over"><div><h2 id="overT">Game over</h2><button id="again">Play again</button></div></div></div>
+  <div class="tools">
+    <select id="size"><option value="3">3 × 3</option><option value="4" selected>4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option></select>
+    <button id="undo">Undo</button><button id="hint">Hint</button><button id="auto">Auto-play</button><button id="new">New game</button>
+  </div>
+  <div class="hint">Arrow keys / WASD or swipe. Merge equal tiles.</div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const COL = { 2: ['#eee4da', '#5b4f3d'], 4: ['#ede0c8', '#5b4f3d'], 8: ['#f2b179', '#fff'], 16: ['#f59563', '#fff'], 32: ['#f67c5f', '#fff'], 64: ['#f65e3b', '#fff'], 128: ['#edcf72', '#fff'], 256: ['#edcc61', '#fff'], 512: ['#edc850', '#fff'], 1024: ['#edc53f', '#fff'], 2048: ['#edc22e', '#fff'], 4096: ['#a78bfa', '#fff'], 8192: ['#8b5cf6', '#fff'] };
+  let N = 4, grid, score = 0, hist = [], tiles = new Map(), uid = 0, won = false, auto = null, over = false;
+  const bestKey = n => 'tilemerge-best-' + n, store = { get(k) { try { return +localStorage.getItem(k) || 0; } catch { return 0; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
+  function init() {
+    N = +$('size').value; grid = Array.from({ length: N }, () => Array(N).fill(null)); score = 0; hist = []; won = false; over = false; tiles.forEach(t => t.el.remove()); tiles.clear();
+    $('over').classList.remove('on'); $('cells').innerHTML = '';
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const c = document.createElement('div'); c.className = 'cell'; place(c, x, y); $('cells').append(c); }
+    spawn(); spawn(); render(); stopAuto();
+  }
+  const gap = () => 1.6, cellSize = () => (100 - gap() * (N - 1)) / N;
+  function place(el, x, y) { const s = cellSize(); el.style.width = el.style.height = s + '%'; el.style.left = x * (s + gap()) + '%'; el.style.top = y * (s + gap()) + '%'; }
+  function spawn() { const free = []; grid.forEach((r, y) => r.forEach((v, x) => { if (!v) free.push([x, y]); })); if (!free.length) return; const [x, y] = free[Math.random() * free.length | 0]; grid[y][x] = { v: Math.random() < 0.9 ? 2 : 4, id: ++uid, fresh: true }; }
+  function render() {
+    const alive = new Set();
+    grid.forEach((row, y) => row.forEach((t, x) => {
+      if (!t) return; alive.add(t.id); let r = tiles.get(t.id);
+      if (!r) { const el = document.createElement('div'); el.className = 'tile'; $('tiles').append(el); r = { el, v: 0 }; tiles.set(t.id, r); if (t.fresh) { el.classList.add('new'); } }
+      if (r.v !== t.v) { r.v = t.v; r.el.textContent = t.v; const [bg, fg] = COL[t.v] || ['#7c3aed', '#fff']; r.el.style.background = bg; r.el.style.color = fg; r.el.style.fontSize = (cellSize() * (t.v > 999 ? 0.19 : t.v > 99 ? 0.26 : 0.34)) * 5.2 / N * 0.9 + 'vmin'; if (t.merged) { r.el.classList.remove('merge'); void r.el.offsetWidth; r.el.classList.add('merge'); } }
+      place(r.el, x, y); t.fresh = t.merged = false;
+    }));
+    for (const [id, r] of tiles) if (!alive.has(id)) { tiles.delete(id); setTimeout(() => r.el.remove(), 140); }
+    $('score').textContent = score; const best = Math.max(store.get(bestKey(N)), score); store.set(bestKey(N), best); $('best').textContent = best; $('undo').disabled = !hist.length;
+  }
+  const clone = () => ({ g: grid.map(r => r.map(t => t && { ...t })), s: score });
+  function slide(line) { // returns [newLine, gained, moved]
+    const items = line.filter(Boolean), out = []; let gained = 0;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i + 1] && items[i].v === items[i + 1].v) { const m = { v: items[i].v * 2, id: items[i].id, merged: true }; out.push(m); gained += m.v; i++; } else out.push(items[i]);
+    }
+    while (out.length < N) out.push(null);
+    return [out, gained, out.some((t, i) => (t && t.id) !== (line[i] && line[i].id) || (t && line[i] && t.v !== line[i].v))];
+  }
+  function move(dir, dry) { // dir 0 left,1 up,2 right,3 down
+    let moved = false, gained = 0; const ng = grid.map(r => r.slice());
+    for (let k = 0; k < N; k++) {
+      const coords = Array.from({ length: N }, (_, i) => dir === 0 ? [i, k] : dir === 2 ? [N - 1 - i, k] : dir === 1 ? [k, i] : [k, N - 1 - i]);
+      const [out, g2, m] = slide(coords.map(([x, y]) => grid[y][x])); gained += g2; moved = moved || m;
+      coords.forEach(([x, y], i) => ng[y][x] = out[i]);
+    }
+    if (dry) return { moved, gained, grid: ng };
+    if (!moved) return false;
+    hist.push(clone()); if (hist.length > 60) hist.shift();
+    grid = ng; score += gained; spawn(); render();
+    if (!won && grid.some(r => r.some(t => t && t.v >= 2048))) { won = true; $('overT').textContent = 'You made 2048!'; $('over').classList.add('on'); $('again').textContent = 'Keep going'; stopAuto(); }
+    if (!canMove()) { over = true; $('overT').textContent = 'Game over'; $('again').textContent = 'Play again'; $('over').classList.add('on'); stopAuto(); }
+    return true;
+  }
+  const canMove = () => grid.some(r => r.some(t => !t)) || [0, 1].some(d => move(d, true).moved) || [2, 3].some(d => move(d, true).moved);
+  // hint AI: expectimax-lite using a heuristic over two plies
+  function heur(g) {
+    let empty = 0, smooth = 0, mono = 0, max = 0;
+    const v = (x, y) => g[y][x] ? Math.log2(g[y][x].v) : 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = v(x, y); if (!a) empty++; max = Math.max(max, a); if (x < N - 1) smooth -= Math.abs(a - v(x + 1, y)); if (y < N - 1) smooth -= Math.abs(a - v(x, y + 1)); }
+    for (let k = 0; k < N; k++) { let l = 0, r = 0, u = 0, d = 0; for (let i = 0; i < N - 1; i++) { const a = v(i, k), b = v(i + 1, k), c = v(k, i), e = v(k, i + 1); if (a > b) l += b - a; else r += a - b; if (c > e) u += e - c; else d += c - e; } mono += Math.max(l, r) + Math.max(u, d); }
+    const corner = [v(0, 0), v(N - 1, 0), v(0, N - 1), v(N - 1, N - 1)].includes(max) ? max * 2 : 0;
+    return empty * 2.7 + smooth * 0.5 + mono * 1.0 + corner;
+  }
+  function best() {
+    let bd = -1, bs = -1e9;
+    for (let d = 0; d < 4; d++) {
+      const r = move(d, true); if (!r.moved) continue;
+      let s = heur(r.grid) + r.gained * 0.05;
+      const save = grid; grid = r.grid; let worst = 1e9, tried = 0;
+      for (let y = 0; y < N && tried < 8; y++) for (let x = 0; x < N && tried < 8; x++) if (!grid[y][x]) { tried++; grid[y][x] = { v: 2, id: -1 }; let m2 = -1e9; for (let d2 = 0; d2 < 4; d2++) { const r2 = move(d2, true); if (r2.moved) m2 = Math.max(m2, heur(r2.grid)); } grid[y][x] = null; worst = Math.min(worst, m2 === -1e9 ? -1e4 : m2); }
+      grid = save; if (worst < 1e9) s = s * 0.3 + worst * 0.7;
+      if (s > bs) { bs = s; bd = d; }
+    }
+    return bd;
+  }
+  const ARROWS = ['←', '↑', '→', '↓'];
+  function stopAuto() { if (auto) { clearInterval(auto); auto = null; } $('auto').textContent = 'Auto-play'; }
+  $('auto').onclick = () => { if (auto) return stopAuto(); $('auto').textContent = 'Stop'; auto = setInterval(() => { const d = best(); if (d < 0 || over) return stopAuto(); move(d); }, 110); };
+  $('hint').onclick = () => { const d = best(); if (d >= 0) { $('hint').textContent = 'Try ' + ARROWS[d]; setTimeout(() => $('hint').textContent = 'Hint', 1200); } };
+  $('undo').onclick = () => { const h = hist.pop(); if (!h) return; grid = h.g; score = h.s; over = false; $('over').classList.remove('on'); render(); };
+  $('new').onclick = init; $('size').onchange = init;
+  $('again').onclick = () => { if (over || !won) init(); else $('over').classList.remove('on'); };
+  addEventListener('keydown', e => { const d = { ArrowLeft: 0, a: 0, ArrowUp: 1, w: 1, ArrowRight: 2, d: 2, ArrowDown: 3, s: 3 }[e.key]; if (d !== undefined) { e.preventDefault(); stopAuto(); move(d); } else if (e.key === 'z') $('undo').click(); });
+  let t0 = null;
+  addEventListener('pointerdown', e => { if (e.target.closest('button,select')) return; t0 = { x: e.clientX, y: e.clientY }; });
+  addEventListener('pointerup', e => { if (!t0) return; const dx = e.clientX - t0.x, dy = e.clientY - t0.y; t0 = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; stopAuto(); move(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 0 : 2) : (dy < 0 ? 1 : 3)); });
+  init();
+  window.__tiles = { move, get grid() { return grid; }, best, get score() { return score; } };
+})();
+</script>
+</body>
+</html>
