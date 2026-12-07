@@ -1099,6 +1099,36 @@ async function boot() {
     const p = me();
     return { x: p.x, z: p.z, yaw: p.yaw, route: game.route, target: game.target, heists: openHeists(), marks: marks(), cops: game.stars ? cops.filter(c => !c.dead) : [], helis: helis.filter(h => h.state.active).map(h => h.state), time: now };
   };
+  // glowing chevrons on the road show the way to the goal (and out of town when the police are after you)
+  const guideMesh = (() => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 1.3, 1.1, 0, -0.8, 0, 0, -0.25, 0, 0, 1.3, 0, 0, -0.25, -1.1, 0, -0.8], 3));
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffbf2f, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, toneMapped: false });
+    const mesh = new THREE.InstancedMesh(geo, mat, 56);
+    mesh.frustumCulled = false; mesh.count = 0; mesh.renderOrder = 4; scene.add(mesh);
+    return mesh;
+  })();
+  const guideM = new THREE.Matrix4(), guideQ = new THREE.Quaternion(), guideV = new THREE.Vector3(), guideS = new THREE.Vector3(), guideUp = new THREE.Vector3(0, 1, 0);
+  function placeGuide() {
+    const route = game.route, p = me();
+    if (!route || route.length < 2 || game.on === 'air' || game.over) { guideMesh.count = 0; return; }
+    guideMesh.material.color.set(game.stars > 0 ? 0xff4d4d : 0xffbf2f);
+    guideMesh.material.opacity = 0.55 + 0.3 * Math.sin(now * 5);
+    let n = 0, carry = (now * 6) % 5, x = route[0][0], z = route[0][1];
+    for (let i = 1; i < route.length && n < 56; i++) {
+      const tx = route[i][0], tz = route[i][1], dx = tx - x, dz = tz - z, len = Math.hypot(dx, dz);
+      if (len < 0.01) continue;
+      const yaw = Math.atan2(dx, dz);
+      let at = carry;
+      while (at < len && n < 56) {
+        const px = x + dx / len * at, pz = z + dz / len * at, d = Math.hypot(px - p.x, pz - p.z);
+        if (d > 6) { const k = Math.max(0.35, 1 - d / 260); guideQ.setFromAxisAngle(guideUp, yaw); guideM.compose(guideV.set(px, heightAt(px, pz) + 0.14, pz), guideQ, guideS.set(k, 1, k)); guideMesh.setMatrixAt(n++, guideM); }
+        at += 5;
+      }
+      carry = at - len; x = tx; z = tz;
+    }
+    guideMesh.count = n; guideMesh.instanceMatrix.needsUpdate = true;
+  }
   function navigate(dt) {
     const p = me();
     if (game.picked && !jobs.active && Math.hypot(game.picked.x - p.x, game.picked.z - p.z) < 8) game.picked = null;
@@ -1112,9 +1142,10 @@ async function boot() {
     }
     game.target = target;
     game.routeIn -= dt;
-    if (game.routeIn > 0) return;
+    if (game.routeIn > 0) { placeGuide(); return; }
     game.routeIn = 0.6;
     game.route = !target ? null : game.on === 'car' || game.on === 'foot' ? [[p.x, p.z], ...route(p.x, p.z, target.x, target.z)] : [[p.x, p.z], [target.x, target.z]];
+    placeGuide();
   }
   const shown = {};
   const text = (id, value) => { if (shown[id] !== value) { shown[id] = value; $(id).innerHTML = value; } };
