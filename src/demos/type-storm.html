@@ -9,7 +9,7 @@
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; overflow: hidden; background: #070b18; color: #e6ecff; font: 15px system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
-  .ui { position: fixed; inset: 0; display: flex; flex-direction: column; pointer-events: none; }
+  .ui { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: flex; flex-direction: column; pointer-events: none; }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; padding: 10px; pointer-events: auto; }
   .stat { padding: 5px 12px; border-radius: 10px; background: #ffffff12; font-weight: 700; font-variant-numeric: tabular-nums; }
   button, select { padding: 8px 14px; border-radius: 99px; border: 1px solid #ffffff26; background: #1a2550; color: #e6ecff; font: 700 13px system-ui; cursor: pointer; } button:hover { background: #26357a; }
@@ -24,7 +24,7 @@
 <canvas id="c"></canvas>
 <div class="ui">
   <div class="bar"><div class="stat">Score <span id="score">0</span></div><div class="stat">Lives <span id="lives">♥♥♥</span></div><div class="stat">WPM <span id="wpm">0</span></div><div class="stat">Accuracy <span id="acc">100</span>%</div><div class="stat">Combo ×<span id="combo">1</span></div>
-    <select id="lang"><option value="en">English</option><option value="de">Deutsch</option><option value="code">Code</option></select><select id="mode"><option value="storm">Storm</option><option value="test">60 s test</option></select></div>
+    <select id="lang"><option value="en">English</option><option value="de">Deutsch</option><option value="code">Code</option></select><select id="mode"><option value="storm">Storm</option><option value="turbo">Turbo</option><option value="test">60 s test</option></select><button id="aib">AI typist: off</button><label class="stat" style="display:flex;gap:6px;align-items:center">AI WPM <input id="aiw" type="range" min="20" max="220" value="70" style="width:90px"><b id="aiv">70</b></label></div>
   <div class="center"><div class="box" id="box"><h1>Type Storm</h1><p id="msg">Words fall from the storm. Type a word and press nothing else — lightning clears it. Do not let the words reach the ground.</p><div class="row"><button id="start">Start</button></div><div class="heat" id="heat"></div></div></div>
 </div>
 <div id="typed"></div>
@@ -46,7 +46,7 @@
     heatRows.forEach(r => { const row = document.createElement('div'); [...r].forEach(ch => { const k = document.createElement('div'); k.className = 'key'; k.textContent = ch; const v = keystat[ch]; if (v && v.miss) k.style.background = `rgba(248,113,113,${0.2 + 0.8 * v.miss / max})`; row.append(k); }); h.append(row); });
   }
   function start() {
-    mode = $('mode').value; words = []; score = 0; lives = 3; typed = ''; combo = 1; correct = wrong = 0; completed = 0; spawnT = 0; speed = 0.35; t0 = performance.now(); over = false; running = true; timeLeft = 60; lastWord = ''; $('box').classList.add('hide'); sync();
+    mode = $('mode').value; words = []; score = 0; lives = 3; typed = ''; combo = 1; correct = wrong = 0; completed = 0; spawnT = 0; speed = mode === 'turbo' ? 0.8 : 0.35; t0 = performance.now(); over = false; running = true; timeLeft = 60; lastWord = ''; $('box').classList.add('hide'); sync();
   }
   function sync() { $('score').textContent = score; $('lives').textContent = mode === 'test' ? Math.ceil(timeLeft) + ' s' : '♥'.repeat(Math.max(0, lives)); $('combo').textContent = combo; $('typed').textContent = typed; const mins = Math.max((performance.now() - t0) / 60000, 0.05); $('wpm').textContent = Math.round(correct / 5 / mins) || 0; $('acc').textContent = correct + wrong ? Math.round(correct / (correct + wrong) * 100) : 100; }
   function spawn() {
@@ -69,8 +69,8 @@
   function loop(tm) {
     const dt = Math.min(2, (tm - last) / 16.7); last = tm;
     if (running) {
-      spawnT -= dt; if (spawnT <= 0) { spawn(); spawnT = Math.max(30, 110 - speed * 40 - (mode === 'test' ? 40 : 0)); }
-      for (const w of words) { w.y += w.v * dt; w.glow *= 0.96; if (w.y > H - 70) { w.dead = true; combo = 1; lives--; typed = ''; flashes.push(8); if (lives <= 0 && mode === 'storm') endGame(); } } words = words.filter(w => !w.dead);
+      spawnT -= dt; if (spawnT <= 0) { spawn(); spawnT = Math.max(mode === 'turbo' ? 18 : 30, 110 - speed * 40 - (mode === 'test' ? 40 : 0) - (mode === 'turbo' ? 35 : 0)); }
+      for (const w of words) { w.y += w.v * dt; w.glow *= 0.96; if (w.y > H - 70) { w.dead = true; combo = 1; lives--; typed = ''; flashes.push(8); if (lives <= 0 && mode !== 'test') endGame(); } } words = words.filter(w => !w.dead);
       if (mode === 'test') { timeLeft = 60 - (performance.now() - t0) / 1000; if (timeLeft <= 0) endGame(); } sync();
     }
     g.setTransform(DPR, 0, 0, DPR, 0, 0); const fl = flashes.length ? Math.min(0.4, flashes[0] / 15) : 0; flashes = flashes.map(f => f - 1).filter(f => f > 0);
@@ -82,8 +82,21 @@
     for (const w of words) { const match = typed && w.w.toLowerCase().startsWith(typed.toLowerCase()), tw = g.measureText(w.w).width; g.fillStyle = '#0b1228cc'; g.beginPath(); g.roundRect(w.x - tw / 2 - 10, w.y - 22, tw + 20, 34, 10); g.fill(); if (match) { g.strokeStyle = '#67e8f9'; g.lineWidth = 2; g.stroke(); const typedW = g.measureText(w.w.slice(0, typed.length)).width; g.textAlign = 'left'; g.fillStyle = '#4ade80'; g.fillText(w.w.slice(0, typed.length), w.x - tw / 2, w.y + 4); g.fillStyle = '#e6ecff'; g.fillText(w.w.slice(typed.length), w.x - tw / 2 + typedW, w.y + 4); g.textAlign = 'center'; } else { g.fillStyle = '#e6ecff'; g.fillText(w.w, w.x, w.y + 4); } }
     requestAnimationFrame(loop);
   }
+  // ---- AI typist: reads the lowest word and types it letter by letter at a chosen speed, with a few typos ----
+  let aiOn = false, aiTimer = 0;
+  function aiTick() {
+    if (!aiOn) return; if (!running) { start(); return; }
+    let target = typed ? words.filter(w => w.w.toLowerCase().startsWith(typed.toLowerCase())).sort((a, b) => b.y - a.y)[0] : null;
+    if (!target) { if (typed) typed = ''; target = [...words].sort((a, b) => b.y - a.y)[0]; }
+    if (!target) return;
+    const next = target.w[typed.length]; if (!next) return;
+    key(Math.random() < 0.04 ? 'abcdefghijklmnopqrstuvwxyz'[Math.random() * 26 | 0] : next);
+  }
+  const aiSet = () => { clearInterval(aiTimer); if (aiOn) aiTimer = setInterval(aiTick, 60000 / (+$('aiw').value * 5)); };
+  $('aib').onclick = () => { aiOn = !aiOn; $('aib').textContent = 'AI typist: ' + (aiOn ? 'on' : 'off'); aiSet(); };
+  $('aiw').oninput = () => { $('aiv').textContent = $('aiw').value; aiSet(); };
   requestAnimationFrame(loop); renderHeat();
-  window.__type = { start, key, get words() { return words; }, get state() { return { score, lives, running, typed }; } };
+  window.__type = { setAI(v) { if (aiOn !== v) $('aib').click(); }, start, key, get words() { return words; }, get state() { return { score, lives, running, typed }; } };
 })();
 </script>
 </body>

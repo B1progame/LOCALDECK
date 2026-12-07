@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Handwriting Studio</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Handwriting Studio","type":"tool","genre":"Design","description":"Write the alphabet once with mouse, finger or pen, then paste any text and get it back in your own handwriting on lined or plain paper. Several variants per letter, ink colours, slant and wobble, copy as image or save as PNG. Your letters stay in this browser.","tags":["demo","handwriting","creative","tool"],"controls":["mouse","touch","keyboard"]}</script>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: #14110f; color: #f3ece2; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .app { display: grid; grid-template-columns: 340px 1fr; height: 100%; }
+  .side { overflow: auto; padding: 14px; background: #1c1814; border-right: 1px solid #ffffff14; }
+  .main { overflow: auto; padding: 14px; }
+  h1 { font-size: 20px; margin-bottom: 10px; color: #f5c26b; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; } .tabs button { flex: 1; }
+  button, select { padding: 8px 12px; border-radius: 10px; border: 1px solid #ffffff26; background: #2b251f; color: #f3ece2; font: 650 13px system-ui; cursor: pointer; } button:hover { background: #3a3128; }
+  button.on, button.primary { background: #f5c26b; color: #231703; border-color: #f5c26b; }
+  .pad { position: relative; width: 100%; aspect-ratio: 1; border-radius: 14px; background: #fffdf6; touch-action: none; cursor: crosshair; display: block; }
+  .prompt { display: flex; align-items: center; gap: 10px; margin: 10px 0; } .prompt b { font-size: 34px; color: #f5c26b; min-width: 44px; text-align: center; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 5px; margin-top: 10px; }
+  .cell { position: relative; aspect-ratio: 1; padding: 0; border-radius: 8px; background: #fffdf6; color: #7a6f5f; font: 700 14px system-ui; overflow: hidden; } .cell canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .cell span { position: absolute; left: 3px; top: 1px; font-size: 10px; color: #a79c8a; } .cell.cur { outline: 3px solid #f5c26b; } .cell.miss { opacity: .55; background: #3a3128; color: #f3ece2; }
+  .stat { color: #b3a692; font-size: 12px; }
+  label { display: block; margin: 8px 0 2px; color: #b3a692; font-weight: 600; font-size: 12px; } input[type=range] { width: 100%; accent-color: #f5c26b; }
+  textarea { width: 100%; height: 150px; padding: 10px; border-radius: 12px; border: 1px solid #ffffff26; background: #0f0d0b; color: #f3ece2; font: 15px/1.5 system-ui; resize: vertical; }
+  #out { display: block; max-width: 100%; border-radius: 10px; box-shadow: 0 10px 40px #0008; background: #fff; }
+  .msg { min-height: 20px; color: #f5c26b; margin-top: 6px; }
+  .hide { display: none !important; }
+  @media (max-width: 800px) { .app { grid-template-columns: 1fr; height: auto; } .side { border-right: 0; border-bottom: 1px solid #ffffff14; } html, body { height: auto; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="side">
+    <h1>Handwriting Studio</h1>
+    <div class="tabs"><button id="tWrite" class="on">1 · Write letters</button><button id="tType">2 · Use text</button></div>
+    <div id="write">
+      <div class="prompt"><b id="cur">a</b><div><div>Write this character in the box. Use the guide lines.</div><div class="stat" id="count"></div></div></div>
+      <canvas class="pad" id="pad" width="520" height="520"></canvas>
+      <div class="row"><button id="undo">Undo stroke</button><button id="clear">Clear</button><button id="save" class="primary">Save & next ▸</button><button id="prev">◂ Back</button></div>
+      <div class="row"><label style="margin:0;display:flex;gap:6px;align-items:center"><input type="checkbox" id="more"> Add as another variant (more natural)</label></div>
+      <div class="stat">Tip: capitals and lowercase are separate. Missing letters are drawn with a handwriting-style font.</div>
+      <div class="grid" id="grid"></div>
+      <div class="row"><button id="wipe">Delete all letters</button></div>
+    </div>
+    <div id="type" class="hide">
+      <label>Paper</label><select id="paper" style="width:100%"><option value="lined">Lined notebook</option><option value="plain">Plain white</option><option value="grid">Squared</option><option value="old">Old paper</option><option value="clear">Transparent</option></select>
+      <label>Ink</label><select id="ink" style="width:100%"><option value="#1b3a8a">Blue pen</option><option value="#111111">Black</option><option value="#6b1f1f">Dark red</option><option value="#1f5a2e">Green</option><option value="#3d2b1f">Sepia</option></select>
+      <label>Letter size <span id="vSize">44</span></label><input type="range" id="size" min="24" max="90" value="44">
+      <label>Pen thickness <span id="vThick">1.0</span></label><input type="range" id="thick" min="0.4" max="2.2" step="0.1" value="1">
+      <label>Slant <span id="vSlant">0</span>°</label><input type="range" id="slant" min="-20" max="30" value="0">
+      <label>Wobble (natural look) <span id="vWob">30</span>%</label><input type="range" id="wob" min="0" max="100" value="30">
+      <label>Letter spacing <span id="vSp">0</span></label><input type="range" id="sp" min="-10" max="20" value="0">
+      <label>Line spacing <span id="vLh">1.5</span></label><input type="range" id="lh" min="1.1" max="2.4" step="0.05" value="1.5">
+      <label>Page width</label><select id="pw" style="width:100%"><option value="800">Narrow (800 px)</option><option value="1100" selected>Normal (1100 px)</option><option value="1500">Wide (1500 px)</option></select>
+    </div>
+  </div>
+  <div class="main">
+    <div id="typeMain" class="hide">
+      <textarea id="text" placeholder="Paste or type your text here…">Dear friend,
+
+this text is written in my own handwriting. I wrote every letter once, and the studio puts them together again, a little different each time.
+
+See you soon!</textarea>
+      <div class="row"><button id="copy" class="primary">Copy as image</button><button id="dl">Save PNG</button><button id="rnd">Rewrite (new variation)</button><span class="stat" id="info"></span></div>
+      <div class="msg" id="msg"></div>
+      <canvas id="out"></canvas>
+    </div>
+    <div id="writeMain"><p class="stat" style="max-width:520px;margin-top:6px">Step 1: write each letter once (or more). Step 2: switch to “Use text”, paste your text and copy the result as an image.<br><br>Everything stays on your device. Letters are saved in this browser.</p></div>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?\'-:;()'.split('');
+  const store = { get() { try { return JSON.parse(localStorage.getItem('handwriting-glyphs')) || {}; } catch { return {}; } }, set(v) { try { localStorage.setItem('handwriting-glyphs', JSON.stringify(v)); } catch { } } };
+  let glyphs = store.get(); // char -> array of variants; variant = array of strokes; stroke = flat [x,y,x,y...] in 0..1
+  let idx = 0, strokes = [], drawing = null;
+  const pad = $('pad'), pg = pad.getContext('2d');
+  const BASE = 0.7, XH = 0.45; // baseline and x-height guide in the writing box
+  function guide(c, w, h) {
+    c.fillStyle = '#fffdf6'; c.fillRect(0, 0, w, h); c.lineWidth = 1; c.strokeStyle = '#d8cdb8'; c.setLineDash([]);
+    for (const y of [0.25, XH, BASE]) { c.strokeStyle = y === BASE ? '#9aa8d4' : '#e2d9c6'; c.beginPath(); c.moveTo(0, y * h); c.lineTo(w, y * h); c.stroke(); }
+  }
+  function strokePath(c, pts, w, h, off = 0, scale = 1) {
+    c.beginPath(); if (pts.length === 2) { c.moveTo(pts[0] * w, pts[1] * h); c.lineTo(pts[0] * w + 0.01, pts[1] * h); return; }
+    c.moveTo(pts[0] * w, pts[1] * h);
+    for (let i = 2; i < pts.length - 2; i += 2) { const mx = (pts[i] + pts[i + 2]) / 2, my = (pts[i + 1] + pts[i + 3]) / 2; c.quadraticCurveTo(pts[i] * w, pts[i + 1] * h, mx * w, my * h); }
+    c.lineTo(pts[pts.length - 2] * w, pts[pts.length - 1] * h);
+  }
+  function redraw() {
+    guide(pg, pad.width, pad.height); pg.strokeStyle = '#1c1c28'; pg.lineWidth = 9; pg.lineCap = pg.lineJoin = 'round';
+    for (const s of strokes) { strokePath(pg, s, pad.width, pad.height); pg.stroke(); }
+    pg.fillStyle = '#00000012'; pg.font = '700 280px system-ui'; pg.textAlign = 'center'; pg.textBaseline = 'alphabetic'; pg.fillText(CHARS[idx], pad.width / 2, pad.height * BASE);
+  }
+  const pt = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  pad.addEventListener('pointerdown', e => { e.preventDefault(); pad.setPointerCapture(e.pointerId); drawing = [...pt(e)]; strokes.push(drawing); redraw(); });
+  pad.addEventListener('pointermove', e => { if (!drawing) return; const [x, y] = pt(e), n = drawing.length; if (Math.hypot(x - drawing[n - 2], y - drawing[n - 1]) > 0.006) { drawing.push(x, y); redraw(); } });
+  const up = () => { drawing = null; }; pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+  $('undo').onclick = () => { strokes.pop(); redraw(); };
+  $('clear').onclick = () => { strokes = []; redraw(); };
+  function cellThumb(cv, ch) {
+    const c = cv.getContext('2d'), w = cv.width = 80, h = cv.height = 80; c.fillStyle = '#fffdf6'; c.fillRect(0, 0, w, h);
+    const v = (glyphs[ch] || [])[0]; if (!v) return; c.strokeStyle = '#1c1c28'; c.lineWidth = 3; c.lineCap = c.lineJoin = 'round'; for (const s of v) { strokePath(c, s, w, h); c.stroke(); }
+  }
+  function renderGrid() {
+    const g = $('grid'); g.innerHTML = ''; let have = 0;
+    CHARS.forEach((ch, i) => { const b = document.createElement('button'); b.className = 'cell' + (glyphs[ch] ? '' : ' miss') + (i === idx ? ' cur' : ''); b.innerHTML = `<canvas></canvas><span>${ch}</span>`; if (glyphs[ch]) { have++; cellThumb(b.firstChild, ch); } else { b.firstChild.remove(); b.insertAdjacentHTML('afterbegin', `<div style="display:grid;place-items:center;height:100%">${ch}</div>`); } b.onclick = () => go(i); g.append(b); });
+    $('count').textContent = `${have} of ${CHARS.length} characters written` + (glyphs[CHARS[idx]] ? ` · ${glyphs[CHARS[idx]].length} variant(s) of “${CHARS[idx]}”` : '');
+  }
+  function go(i) { idx = (i + CHARS.length) % CHARS.length; strokes = []; $('cur').textContent = CHARS[idx]; redraw(); renderGrid(); }
+  $('save').onclick = () => { if (!strokes.length) return go(idx + 1); const ch = CHARS[idx]; if (!glyphs[ch] || !$('more').checked) glyphs[ch] = [strokes]; else if (glyphs[ch].length < 4) glyphs[ch].push(strokes); store.set(glyphs); go(idx + 1); };
+  $('prev').onclick = () => go(idx - 1);
+  $('wipe').onclick = () => { if (confirm('Delete all letters?')) { glyphs = {}; store.set(glyphs); go(0); } };
+  addEventListener('keydown', e => { if (!$('write').classList.contains('hide') && e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); $('save').click(); } });
+  // ---- tabs ----
+  function tab(t) { const w = t === 'write'; $('write').classList.toggle('hide', !w); $('writeMain').classList.toggle('hide', !w); $('type').classList.toggle('hide', w); $('typeMain').classList.toggle('hide', w); $('tWrite').classList.toggle('on', w); $('tType').classList.toggle('on', !w); if (!w) render(); }
+  $('tWrite').onclick = () => tab('write'); $('tType').onclick = () => tab('type');
+  // ---- rendering text in the handwriting ----
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const bounds = v => { let a = 1, b = 0; for (const s of v) for (let i = 0; i < s.length; i += 2) { a = Math.min(a, s[i]); b = Math.max(b, s[i]); } return b >= a ? [a, b] : [0.3, 0.6]; };
+  function render() {
+    const out = $('out'), W = +$('pw').value, size = +$('size').value, lh = size * +$('lh').value, thick = +$('thick').value, wob = +$('wob').value / 100, slant = +$('slant').value * Math.PI / 180, sp = +$('sp').value, ink = $('ink').value, paper = $('paper').value;
+    for (const [id, v] of [['vSize', size], ['vThick', thick.toFixed(1)], ['vSlant', $('slant').value], ['vWob', $('wob').value], ['vSp', sp], ['vLh', (+$('lh').value).toFixed(2)]]) $(id).textContent = v;
+    seed = 7; const S = size * 1.5, margin = Math.max(40, size), maxX = W - margin;
+    // layout words into lines
+    const lines = []; const paras = $('text').value.replace(/\r/g, '').split('\n');
+    const adv = ch => { if (ch === ' ') return size * 0.38; const vs = glyphs[ch]; if (!vs) return size * 0.55 + sp; const [a, b] = bounds(vs[0]); return (b - a) * S + size * 0.1 + sp; };
+    for (const para of paras) { if (!para.trim()) { lines.push(''); continue; } let line = ''; let w = 0; for (const word of para.split(/(\s+)/)) { let ww = 0; for (const ch of word) ww += adv(ch === '\t' ? ' ' : ch); if (w + ww > maxX - margin && line.trim()) { lines.push(line.trimEnd()); line = ''; w = 0; if (!word.trim()) continue; } line += word; w += ww; } lines.push(line); }
+    const H = Math.max(margin * 2 + lh * 3, margin * 1.4 + lines.length * lh + margin * 0.6), d = Math.min(2, devicePixelRatio || 1);
+    out.width = W * d; out.height = H * d; out.style.width = '100%'; out.style.maxWidth = W + 'px';
+    const c = out.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0);
+    if (paper !== 'clear') { c.fillStyle = paper === 'old' ? '#efe0bd' : '#fffefa'; c.fillRect(0, 0, W, H); }
+    if (paper === 'old') { const g = c.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75); g.addColorStop(0, '#0000'); g.addColorStop(1, '#8a5a2a55'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    if (paper === 'lined' || paper === 'old') { c.strokeStyle = paper === 'old' ? '#a9894f66' : '#9db7e4'; c.lineWidth = 1; for (let y = margin * 1.4 + lh; y < H; y += lh) { c.beginPath(); c.moveTo(0, y + size * 0.2); c.lineTo(W, y + size * 0.2); c.stroke(); } if (paper === 'lined') { c.strokeStyle = '#f3a5a5'; c.beginPath(); c.moveTo(margin * 0.8, 0); c.lineTo(margin * 0.8, H); c.stroke(); } }
+    if (paper === 'grid') { c.strokeStyle = '#b6c8e6'; c.lineWidth = 0.7; const g = size * 0.6; for (let x = 0; x < W; x += g) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); } for (let y = 0; y < H; y += g) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); } }
+    c.strokeStyle = ink; c.fillStyle = ink; c.lineCap = c.lineJoin = 'round';
+    let missing = new Set(), drawn = 0;
+    lines.forEach((line, li) => {
+      const base = margin * 1.4 + (li + 1) * lh; let x = margin + (paper === 'lined' ? margin * 0.3 : 0), rowDrift = (rnd() - 0.5) * wob * 5;
+      for (const ch of line) {
+        if (ch === ' ' || ch === '\t') { x += size * 0.38; continue; }
+        const vs = glyphs[ch];
+        if (!vs) { missing.add(ch); c.font = `${size * 1.05}px "Segoe Print","Bradley Hand","Comic Sans MS",cursive`; c.fillText(ch, x, base + rowDrift); x += size * 0.55 + sp; continue; }
+        const v = vs[Math.floor(rnd() * vs.length)], [a, b] = bounds(v), jitter = (rnd() - 0.5) * wob * 6, rot = (rnd() - 0.5) * wob * 0.14, sc = 1 + (rnd() - 0.5) * wob * 0.16;
+        c.save(); c.translate(x, base + rowDrift + jitter); c.transform(1, 0, -Math.tan(slant), 1, 0, 0); c.rotate(rot); c.scale(sc, sc);
+        c.lineWidth = Math.max(1, size / 17 * thick); const w = S;
+        for (const s of v) { c.beginPath(); const n = s.length; const px = i => (s[i] - a) * w, py = i => (s[i + 1] - BASE) * w; if (n === 2) { c.moveTo(px(0), py(0)); c.lineTo(px(0) + 0.01, py(0)); } else { c.moveTo(px(0), py(0)); for (let i = 2; i < n - 2; i += 2) c.quadraticCurveTo(px(i), py(i), (px(i) + px(i + 2)) / 2, (py(i) + py(i + 2)) / 2); c.lineTo(px(n - 2), py(n - 2)); } c.stroke(); }
+        c.restore(); x += (b - a) * S + size * 0.1 + sp + (rnd() - 0.5) * wob * 3; drawn++;
+      }
+    });
+    $('info').textContent = `${drawn} letters in your handwriting` + (missing.size ? ` · not written yet: ${[...missing].join(' ')}` : '');
+  }
+  ['paper', 'ink', 'size', 'thick', 'slant', 'wob', 'sp', 'lh', 'pw'].forEach(id => $(id).addEventListener('input', render)); $('text').addEventListener('input', render);
+  $('rnd').onclick = () => { render(); };
+  const blob = () => new Promise(r => $('out').toBlob(r, 'image/png'));
+  $('copy').onclick = async () => {
+    const b = await blob();
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); $('msg').textContent = 'Copied. Paste it into a document or chat.'; }
+    catch { $('msg').textContent = 'Copying is blocked here, so the image was saved instead.'; $('dl').click(); }
+  };
+  $('dl').onclick = async () => { const a = document.createElement('a'); a.href = URL.createObjectURL(await blob()); a.download = 'handwriting.png'; a.click(); };
+  go(0);
+  window.__hand = { glyphs: () => glyphs, set(g) { glyphs = g; store.set(g); renderGrid(); }, render, tab };
+})();
+</script>
+</body>
+</html>

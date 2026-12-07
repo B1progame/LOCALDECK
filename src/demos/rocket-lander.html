@@ -25,7 +25,7 @@
 <body>
 <canvas id="c"></canvas>
 <div class="hud" id="hud"></div>
-<div class="top"><select id="world"><option value="moon">Moon</option><option value="mars">Mars</option><option value="storm">Storm world</option></select><button id="ai">AI pilot: off</button><button id="lvl">Level 1</button><button id="restart">Restart</button></div>
+<div class="top"><select id="world"><option value="moon">Moon</option><option value="mars">Mars</option><option value="storm">Storm world</option></select><button id="ai">AI pilot: off</button><button id="spd">Time ×1</button><button id="lvl">Level 1</button><button id="restart">Restart</button></div>
 <div class="lab" id="lab"><div class="lh"><b>Learning AI</b><button id="labtoggle">–</button></div><div class="lb"><canvas id="chart" width="260" height="70"></canvas><div id="labtxt"></div><div class="lr"><button id="train">Train</button><button id="forget">Forget</button></div></div></div>
 <div class="pad l"><button id="bl">⟲</button><button id="br">⟳</button></div><div class="pad r"><button id="bt">▲</button></div>
 <div class="ov" id="ov"><div><div class="stars" id="stars"></div><h2 id="t"></h2><p id="s"></p><button id="next">Next level</button></div></div>
@@ -37,19 +37,19 @@
   const resize = () => { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; };
   addEventListener('resize', resize); resize();
   const WORLDS = { moon: { g: 1.62, wind: 0, sky: ['#02040c', '#0a1226'], ground: '#9ca3af', dust: '#e5e7eb' }, mars: { g: 3.7, wind: 1.2, sky: ['#2a0e0a', '#a8502c'], ground: '#b45a3a', dust: '#fbbf9a' }, storm: { g: 6, wind: 3.5, sky: ['#0b1220', '#334155'], ground: '#475569', dust: '#cbd5e1' } };
-  let level = 1, ship, terr, pad, W0 = 1600, cam = 0, parts = [], state = 'fly', keys = {}, fuelMax = 100, rec = [], t = 0, seed = 1, stars = [];
+  let windMul = 1, simSpeed = 1, level = 1, ship, terr, pad, W0 = 1600, cam = 0, parts = [], state = 'fly', keys = {}, fuelMax = 100, rec = [], t = 0, seed = 1, stars = [];
   const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const store = { get(k) { try { return +localStorage.getItem(k) || 0; } catch { return 0; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
   /** The same level every time for a number and world, so a trained brain can practise on it. */
   function makeLevel(lv, wi) {
-    seed = lv * 977 + wi * 31; const terr = [], n = 160, padAt = 25 + Math.floor(rng() * 110), padW = Math.max(5, 12 - lv);
-    let y = 520; for (let i = 0; i <= n; i++) { y += (rng() - 0.5) * (14 + lv * 3); y = Math.max(380, Math.min(640, y)); terr.push(y); }
+    seed = lv * 977 + wi * 31; const terr = [], n = 160, padAt = 25 + Math.floor(rng() * 110), padW = lv > 20 ? 4 : Math.max(5, 12 - lv), rough = 14 + Math.min(lv, 16) * 3;
+    let y = 520; for (let i = 0; i <= n; i++) { y += (rng() - 0.5) * rough; y = Math.max(380, Math.min(640, y)); terr.push(y); }
     const flat = terr[padAt]; for (let i = padAt - 1; i <= padAt + padW; i++) terr[i] = flat;
-    return { terr, pad: { i: padAt, w: padW }, x: 120 + rng() * 300, vx: 0.6 + lv * 0.1, W0: n * 10 };
+    return { terr, pad: { i: padAt, w: padW }, x: 120 + rng() * 300, vx: Math.min(2.4, 0.6 + lv * 0.1), W0: n * 10, fuel: lv > 10 ? Math.max(55, 100 - (lv - 10) * 2.2) : 100, windMul: lv > 10 ? 1 + (lv - 10) * 0.06 : 1 };
   }
   function build() {
     const L = makeLevel(level, $('world').selectedIndex); terr = L.terr; pad = L.pad;
-    ship = { x: L.x, y: 90, vx: L.vx, vy: 0, a: 0, fuel: fuelMax, thrust: false }; W0 = L.W0; parts = []; rec = []; state = 'fly'; t = 0;
+    ship = { x: L.x, y: 90, vx: L.vx, vy: 0, a: 0, fuel: L.fuel, thrust: false }; windMul = L.windMul; W0 = L.W0; parts = []; rec = []; state = 'fly'; t = 0;
     stars = Array.from({ length: 90 }, () => ({ x: rng(), y: rng() * 0.7, s: rng() * 1.6 + 0.3 }));
     $('ov').classList.remove('on'); $('lvl').textContent = 'Level ' + level;
   }
@@ -63,7 +63,7 @@
       else if (aiMode === 2) { const c = brainAct(brain.champ || brain.best, ship, terr, pad, w, W0); rot = c.rot; burn = c.burn; }
       ship.a += rot * 2.2 * dt;
       ship.thrust = burn && ship.fuel > 0;
-      const wind = w.wind * Math.sin(t * 0.7 + level) * 0.3;
+      const wind = w.wind * windMul * Math.sin(t * 0.7 + level) * 0.3;
       if (ship.thrust) { const f = 6 + w.g * 1.44 * 1.1; ship.vx += Math.sin(ship.a) * f * dt; ship.vy -= Math.cos(ship.a) * f * dt; ship.fuel -= 9 * dt; burst(ship.x - Math.sin(ship.a) * 14, ship.y + Math.cos(ship.a) * 14, 2, '#fbbf24', 2, -2.5 * Math.cos(ship.a)); }
       ship.vy += w.g * dt * 2.4 * 0.6; ship.vx += wind * dt * 2; ship.x += ship.vx * dt * 20; ship.y += ship.vy * dt * 20;
       if (ship.x < 0 || ship.x > W0) { ship.vx *= -0.5; ship.x = Math.max(0, Math.min(W0, ship.x)); }
@@ -72,7 +72,7 @@
       if (alt <= 0) {
         const onPad = ship.x > pad.i * 10 + 6 && ship.x < (pad.i + pad.w) * 10 - 6, ang = Math.abs(((ship.a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI), spd = Math.hypot(ship.vx, ship.vy);
         ship.y = gy - 14; state = onPad && spd < 1.5 && ang < 0.25 ? 'win' : 'crash';
-        if (state === 'win') { const stars = (spd < 0.5 ? 1 : 0) + (ang < 0.08 ? 1 : 0) + (ship.fuel > fuelMax * 0.4 ? 1 : 0) + 0; finish(true, Math.max(1, stars), spd, ang, onPad); } else { burst(ship.x, ship.y, 70, '#fb923c', 5, 2); finish(false, 0, spd, ang, onPad); }
+        if (state === 'win') { const stars = (spd < 0.5 ? 1 : 0) + (ang < 0.08 ? 1 : 0) + (ship.fuel > 40 ? 1 : 0) + 0; finish(true, Math.max(1, stars), spd, ang, onPad); } else { burst(ship.x, ship.y, 70, '#fb923c', 5, 2); finish(false, 0, spd, ang, onPad); }
       }
     }
     for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += 0.06; p.life--; } parts = parts.filter(p => p.life > 0);
@@ -97,12 +97,12 @@
   }
   /** Flies one level without drawing. Higher fitness means a better landing. */
   function flight(net, lv, wi) {
-    const L = makeLevel(lv, wi), terr = L.terr, pad = L.pad, w = WORLDS[WN[wi]], s = { x: L.x, y: 90, vx: L.vx, vy: 0, a: 0, fuel: 100 }, dt = 1 / 60, F = 6 + w.g * 1.44 * 1.1, padX = (pad.i + pad.w / 2) * 10;
+    const L = makeLevel(lv, wi), terr = L.terr, pad = L.pad, w = WORLDS[WN[wi]], s = { x: L.x, y: 90, vx: L.vx, vy: 0, a: 0, fuel: L.fuel }, dt = 1 / 60, F = 6 + w.g * 1.44 * 1.1, padX = (pad.i + pad.w / 2) * 10;
     for (let n = 0; n < 2700; n++) {
       const c = brainAct(net, s, terr, pad, w, L.W0), tm = n * dt;
       s.a += c.rot * 2.2 * dt;
       if (c.burn && s.fuel > 0) { s.vx += Math.sin(s.a) * F * dt; s.vy -= Math.cos(s.a) * F * dt; s.fuel -= 9 * dt; }
-      s.vy += w.g * dt * 2.4 * 0.6; s.vx += w.wind * Math.sin(tm * 0.7 + lv) * 0.3 * dt * 2; s.x += s.vx * dt * 20; s.y += s.vy * dt * 20;
+      s.vy += w.g * dt * 2.4 * 0.6; s.vx += w.wind * L.windMul * Math.sin(tm * 0.7 + lv) * 0.3 * dt * 2; s.x += s.vx * dt * 20; s.y += s.vy * dt * 20;
       if (s.x < 0 || s.x > L.W0) { s.vx *= -0.5; s.x = Math.max(0, Math.min(L.W0, s.x)); }
       const i = Math.max(0, Math.min(terr.length - 2, Math.floor(s.x / 10))), f = s.x / 10 - i, gy = terr[i] * (1 - f) + terr[i + 1] * f;
       if (gy - s.y - 14 <= 0) {
@@ -117,7 +117,7 @@
   function evalRate(net) { let w = 0; for (const [lv, wi] of ALL) if (flight(net, lv, wi).win) w++; return w / ALL.length; }
   function trainGen() {
     if (!brain.pop.length) brain.pop = Array.from({ length: 36 }, randomNet);
-    const maxLv = Math.min(10, 2 + Math.floor(brain.gen / 12)), tasks = Array.from({ length: 6 }, () => [1 + Math.floor(Math.random() * maxLv), Math.floor(Math.random() * 3)]);
+    const maxLv = Math.min(16, 2 + Math.floor(brain.gen / 12)), tasks = Array.from({ length: 6 }, () => [1 + Math.floor(Math.random() * maxLv), Math.floor(Math.random() * 3)]);
     const scored = brain.pop.map(net => { let sum = 0; for (const [lv, wi] of tasks) sum += flight(net, lv, wi).fit; return { net, fit: sum / tasks.length }; }).sort((a, b) => b.fit - a.fit);
     brain.fit = scored[0].fit; brain.best = scored[0].net; brain.gen++;
     const sigma = Math.max(0.05, 0.3 * Math.pow(0.985, brain.gen)), elite = scored.slice(0, 6).map(e => e.net), next = [...elite];
@@ -159,6 +159,7 @@
   }
   const AI_NAMES = ['off', 'autopilot', 'learned AI'];
   const setMode = m => { aiMode = m; $('ai').textContent = 'AI pilot: ' + AI_NAMES[m]; aiWait = 0; if (m && state !== 'fly') build(); };
+  $('spd').onclick = () => { simSpeed = simSpeed === 1 ? 2 : simSpeed === 2 ? 4 : 1; $('spd').textContent = 'Time ×' + simSpeed; };
   $('ai').onclick = () => setMode((aiMode + 1) % 3);
   addEventListener('keydown', e => { if (e.key === 'p') $('ai').click(); });
   const sc = () => Math.min(1.4, Math.max(0.6, H / 640));
@@ -168,8 +169,8 @@
     $('s').textContent = win ? `Speed ${spd.toFixed(2)} · tilt ${(ang * 57.3).toFixed(0)}° · fuel left ${ship.fuel.toFixed(0)}%` : !onPad ? 'You missed the landing pad.' : spd >= 1.5 ? `Too fast: ${spd.toFixed(2)} (limit 1.5).` : `Too tilted: ${(ang * 57.3).toFixed(0)}° (limit 14°).`;
     if (win) { const k = `lander-${$('world').value}-${level}`; store.set(k, Math.max(store.get(k), stars)); }
   }
-  $('next').onclick = () => { if (state === 'win') level++; build(); };
-  $('restart').onclick = build; $('lvl').onclick = () => { level = level % 10 + 1; build(); }; $('world').onchange = build;
+  $('next').onclick = () => { if (state === 'win') level = Math.min(30, level + 1); build(); };
+  $('restart').onclick = build; $('lvl').onclick = () => { level = level % 30 + 1; build(); }; $('world').onchange = build;
   addEventListener('keydown', e => { keys[e.key] = true; if (e.key === ' ') e.preventDefault(); if (e.key === 'r') build(); if (e.key === 'Enter' && state !== 'fly') $('next').click(); }); addEventListener('keyup', e => keys[e.key] = false);
   const hold = (id, k) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); keys[k] = true; }); const off = () => keys[k] = false; b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); };
   hold('bl', 'a'); hold('br', 'd'); hold('bt', 'w');
@@ -185,11 +186,11 @@
     if (state !== 'crash') { g.save(); g.translate(ship.x, ship.y); g.rotate(ship.a); g.fillStyle = '#e5e7eb'; g.beginPath(); g.moveTo(0, -18); g.lineTo(8, -4); g.lineTo(8, 10); g.lineTo(-8, 10); g.lineTo(-8, -4); g.closePath(); g.fill(); g.fillStyle = '#38bdf8'; g.beginPath(); g.arc(0, -4, 3.5, 0, 6.28); g.fill(); g.strokeStyle = '#e5e7eb'; g.lineWidth = 2; g.beginPath(); g.moveTo(-8, 8); g.lineTo(-14, 16); g.moveTo(8, 8); g.lineTo(14, 16); g.stroke(); if (ship.thrust) { g.fillStyle = '#fb923c'; g.beginPath(); g.moveTo(-5, 11); g.lineTo(0, 24 + Math.random() * 12); g.lineTo(5, 11); g.fill(); } g.restore(); }
     // hud
     const alt = Math.max(0, groundAt(ship.x) - ship.y - 14), spd = Math.hypot(ship.vx, ship.vy), ang = Math.abs(Math.atan2(Math.sin(ship.a), Math.cos(ship.a)));
-    $('hud').innerHTML = `<b>Fuel</b><div class="bar"><i style="width:${ship.fuel}%"></i></div>Altitude <b>${alt.toFixed(0)}</b> m<br>Vertical <b class="${ship.vy > 1.5 ? 'bad' : 'ok'}">${ship.vy.toFixed(2)}</b> · Horizontal <b>${ship.vx.toFixed(2)}</b><br>Tilt <b class="${ang > 0.25 ? 'bad' : 'ok'}">${(ang * 57.3).toFixed(0)}°</b> · g ${w.g}${w.wind ? `<br>Wind ${(w.wind * Math.sin(t * 0.7 + level) * 0.3).toFixed(2)}` : ''}`;
+    $('hud').innerHTML = `<b>Fuel</b><div class="bar"><i style="width:${ship.fuel}%"></i></div>Altitude <b>${alt.toFixed(0)}</b> m<br>Vertical <b class="${ship.vy > 1.5 ? 'bad' : 'ok'}">${ship.vy.toFixed(2)}</b> · Horizontal <b>${ship.vx.toFixed(2)}</b><br>Tilt <b class="${ang > 0.25 ? 'bad' : 'ok'}">${(ang * 57.3).toFixed(0)}°</b> · g ${w.g}${w.wind ? `<br>Wind ${(w.wind * windMul * Math.sin(t * 0.7 + level) * 0.3).toFixed(2)}` : ''}`;
     // flight recorder
     if (state !== 'fly' && rec.length > 2) { g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = '#0008'; g.fillRect(W - 232, H - 112, 220, 100); g.strokeStyle = '#38bdf8'; g.beginPath(); rec.forEach((r, i) => { const x = W - 226 + i / rec.length * 208, y = H - 62 + r.vy * 14; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); g.fillStyle = '#9db0d6'; g.font = '10px system-ui'; g.textAlign = 'left'; g.fillText('vertical speed', W - 226, H - 98); }
   }
-  let last = performance.now(); function loop(tm) { const dt = Math.min(0.033, (tm - last) / 1000); last = tm; step(dt); draw(); requestAnimationFrame(loop); }
+  let last = performance.now(); function loop(tm) { const dt = Math.min(0.033, (tm - last) / 1000); last = tm; for (let i = 0; i < simSpeed; i++) step(dt); draw(); requestAnimationFrame(loop); }
   build(); labDraw(); requestAnimationFrame(loop);
   window.__lander = { get ship() { return ship; }, get state() { return state; }, build, keys, step, setLevel: n => { level = n; build(); }, ai: v => setMode(v === true ? 1 : v === false ? 0 : v), brain, train: n => { for (let i = 0; i < n; i++) trainGen(); return { gen: brain.gen, win: brain.rate }; }, evalRate, get level() { return level; } };
 })();
