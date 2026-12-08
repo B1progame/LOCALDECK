@@ -22859,7 +22859,7 @@ void main() {
 			let r = J.rawcolliderset_coContactCollider(this.__wbg_ptr, e, t, n);
 			return r === 0 ? void 0 : ng.__wrap(r);
 		}
-		coContactForceEventThreshold(e2) {
+		coContactForceEventThreshold(e) {
 			return J.rawcolliderset_coContactForceEventThreshold(this.__wbg_ptr, e);
 		}
 		coContactShape(e, t, n, r, i) {
@@ -31304,7 +31304,7 @@ void main() {
 				} catch {}
 				return t && t.gain.setTargetAtTime(i ? 0 : .5 * a, e.currentTime, .03), r && (i ? r.pause() : r.play().catch(() => {})), i;
 			},
-			hold(e) {
+			hold(e2) {
 				t && t.gain.setTargetAtTime(e2 || i ? 0 : .5 * a, ctxRef(), .03);
 			},
 			set volume(e) {
@@ -33347,7 +33347,7 @@ void main() {
 				[n / 2, 0]
 			]) {
 				let n = Bb(e + i, t + a);
-				if (n.distance < (n.edge?.width ?? 0) / 2 + 4.5) return !1;
+				if (n.distance < (n.edge?.width ?? 0) / 2 + 4.5 || qb(e + i, t + a) < 1.3) return !1;
 			}
 			return Ab(e, t) < Math.max(n, r) / 2 + 12 ? !1 : !c.some((a) => Math.abs(a[0] - e) < (a[2] + n) / 2 + i && Math.abs(a[1] - t) < (a[3] + r) / 2 + i);
 		}, u = (e, n, r, i, a, o, s = 0, u = 0) => {
@@ -43705,7 +43705,7 @@ void main() {
 				`bigmap`,
 				`panel`
 			]) $(t).hidden = t !== e;
-			$(`hud`).hidden = !!e, N.mode = e === null ? `play` : e, document.body.classList.toggle(`playing`, e === null), h.hold(e === `pause` || e === `bigmap`), e === `bigmap` && FC($(`big`), o, Qt(), RC), e === `menu` && ($(`menuCash`).textContent = BC(de.save.cash), $(`menuCar`).textContent = de.current().name, $(`menuBest`).textContent = de.save.best ? `${Q(`Beste Runde`, `Best run`)} ${BC(de.save.best)}` : ``);
+			$(`hud`).hidden = !!e, N.mode = e === null ? `play` : e, document.body.classList.toggle(`playing`, e === null), h.hold(e === `pause` || e === `bigmap`), e === `bigmap` && (window.npMapReset?.(), FC($(`big`), o, Qt(), RC)), e === `menu` && ($(`menuCash`).textContent = BC(de.save.cash), $(`menuCar`).textContent = de.current().name, $(`menuBest`).textContent = de.save.best ? `${Q(`Beste Runde`, `Best run`)} ${BC(de.save.best)}` : ``);
 		}
 		let hn = (e) => `${Math.floor(e / 60)}:${String(Math.floor(e % 60)).padStart(2, `0`)}`, gn = {
 			jobs: Q(`Missionen`, `Missions`),
@@ -44225,6 +44225,39 @@ void main() {
 				name: Q(`Dein Ziel`, `Your waypoint`)
 			}, N.routeIn = 0, cn(0), FC($(`big`), o, Qt(), RC);
 		};
+		{
+			const big = $(`big`), host = $(`bigmap`), mv = { z: 1, x: 0, y: 0, moved: 0 }, pts = new Map(), clampMv = () => {
+				const w = host.clientWidth, h = host.clientHeight, lim = (mv.z - 1);
+				mv.x = Math.max(-w * lim, Math.min(w * lim * .1, mv.x)), mv.y = Math.max(-h * lim, Math.min(h * lim * .1, mv.y));
+				big.style.transformOrigin = `0 0`, big.style.transform = mv.z === 1 ? `` : `translate(${mv.x}px,${mv.y}px) scale(${mv.z})`;
+			}, zoomAt = (cx, cy, k) => {
+				const r = host.getBoundingClientRect(), px = cx - r.left, py = cy - r.top, nz = Math.max(1, Math.min(8, mv.z * k)), q = nz / mv.z;
+				mv.x = px - (px - mv.x) * q, mv.y = py - (py - mv.y) * q, mv.z = nz, nz === 1 && (mv.x = mv.y = 0), clampMv();
+			};
+			window.npMapReset = () => { mv.z = 1, mv.x = mv.y = 0, clampMv(); };
+			host.addEventListener(`wheel`, (e) => { e.preventDefault(), zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.25 : .8); }, { passive: !1 });
+			big.addEventListener(`pointerdown`, (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]), mv.moved = 0, big.setPointerCapture?.(e.pointerId); });
+			big.addEventListener(`pointermove`, (e) => {
+				const p = pts.get(e.pointerId); if (!p) return;
+				if (pts.size === 2) {
+					const o = [...pts.entries()].find(([k]) => k !== e.pointerId)[1], d0 = Math.hypot(p[0] - o[0], p[1] - o[1]);
+					pts.set(e.pointerId, [e.clientX, e.clientY]);
+					const d1 = Math.hypot(e.clientX - o[0], e.clientY - o[1]);
+					d0 > 8 && zoomAt((e.clientX + o[0]) / 2, (e.clientY + o[1]) / 2, d1 / d0), mv.moved = 99; return;
+				}
+				const dx = e.clientX - p[0], dy = e.clientY - p[1];
+				mv.moved += Math.abs(dx) + Math.abs(dy), pts.set(e.pointerId, [e.clientX, e.clientY]);
+				mv.z > 1 && mv.moved > 6 && (mv.x += dx, mv.y += dy, clampMv());
+			});
+			for (const t of [`pointerup`, `pointercancel`]) big.addEventListener(t, (e) => pts.delete(e.pointerId));
+			const oc = big.onclick; big.onclick = (e) => { if (mv.moved > 6) return mv.moved = 0, void 0; oc(e); };
+			const bar = document.createElement(`div`); bar.style.cssText = `position:absolute;right:14px;bottom:56px;display:flex;flex-direction:column;gap:6px;z-index:7`;
+			for (const [t, k] of [[`+`, 1.5], [`\u2212`, 1 / 1.5]]) {
+				const b = document.createElement(`button`); b.textContent = t, b.style.cssText = `width:44px;height:44px;border-radius:10px;border:1px solid #ffab66;background:#a84216;color:#fff;font:800 22px system-ui;pointer-events:auto`;
+				b.onclick = (e) => { e.stopPropagation(); const r = host.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, k); }, bar.appendChild(b);
+			}
+			host.appendChild(bar);
+		}
 		let jn = () => {
 			$(`soundButton`).innerHTML = `${tx(h.muted ? `muted` : `sound`)}<span>${h.muted ? Q(`Ton aus`, `Muted`) : Q(`Ton an`, `Sound on`)}</span>`;
 		};
