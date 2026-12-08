@@ -42278,8 +42278,8 @@ void main() {
 				let e = i.clone().negate(), t = 1 / Math.max(Math.abs(e.x) / .95, Math.abs(e.z) / 2.28, Math.abs(e.y - .05) / .55, .001);
 				a = e.multiplyScalar(t);
 			}
-			let o = Qy((r - 1.2) * .052, .015, .4);
-			for (let t of e.model.dent(a, i, o, .75 + Math.min(.7, r * .05))) ze(e, t);
+			let o = Qy((r - 1.2) * .075, .02, .55);
+			for (let t of e.model.dent(a, i, o, .9 + Math.min(.9, r * .06))) ze(e, t);
 			let s = Math.abs(a.z) > 1.25 ? a.z > 0 ? `front` : `rear` : a.x > 0 ? `left` : `right`;
 			e.zones[s] = Math.min(1, e.zones[s] + o * 1.4), r > 4.5 && Math.random() < r / 16 && e.model.crack(), r > 8 && jS.forEach(([t, n], i) => {
 				!e.vehicle.state.flat[i] && Math.hypot(a.x - t, a.z - n) < .75 && Math.random() < (r - 7) / 10 && Ke(e, i);
