@@ -60,3 +60,12 @@ test('Night Pursuit TEST: helper is wired into the engine and both maps', () => 
   assert.match(main,/safeRenderer/);
   assert.equal((radar.match(/objectiveColor\(state\.target\)/g)||[]).length,2);
 });
+
+test('the star countdown only runs while no patrol can see you', () => {
+  const g = state(); pickup(g);
+  const heat = g.wantedHeat;
+  for (let i = 0; i < 60 * STAR_SECONDS * 2; i++) g.stars = advanceWanted(g, 1 / 60, false, true);
+  assert.equal(g.wantedHeat, heat, 'stars stay while you are watched');
+  for (let i = 0; i < 60 * STAR_SECONDS + 5; i++) g.stars = advanceWanted(g, 1 / 60, false, false);
+  assert.equal(g.wantedHeat, heat - 1, 'one star falls after STAR_SECONDS out of sight');
+});

@@ -1,6 +1,6 @@
 // TEST: Night Pursuit wanted level and navigation
 // Arcade mission timer; not derived from the cash balance or real-world routing.
-export const STAR_SECONDS = 12;
+export const STAR_SECONDS = 20;
 export const BLUE = '#38bdf8';
 const THRESHOLDS = [0, 0, 5000, 25000, 70000, 150000];
 export const freshWanted = () => ({ wantedHeat: 0, wantedTime: 0, wantedRams: 0, wantedCheckpoint: null });
@@ -24,7 +24,8 @@ export function collectLoot(game, amount, x, z) {
   game.wantedCheckpoint = checkpointFor(x, z);
   game.routeIn = 0;
 }
-export function advanceWanted(game, dt, jobActive = false) {
+/** watched: a patrol or helicopter can see you right now. The countdown only runs while you are out of sight; being seen pushes it back. */
+export function advanceWanted(game, dt, jobActive = false, watched = false) {
   const rams = Math.floor(game.rammed / 3);
   // Preserve the original separate mission/collision behavior when carrying no loot.
   if (jobActive || !game.loot) return clampStars(Math.max(game.forced, rams));
@@ -36,7 +37,9 @@ export function advanceWanted(game, dt, jobActive = false) {
   }
   // This is a deterministic in-game countdown, driven by the existing unpaused simulation clock.
   // Carrying cash alone never re-raises a star. New collection/collision events can.
-  if (game.wantedHeat > 0) {
+  if (game.wantedHeat > 0 && watched) {
+    game.wantedTime = Math.max(0, game.wantedTime - dt * 1.5);
+  } else if (game.wantedHeat > 0) {
     game.wantedTime += Math.max(0, dt);
     while (game.wantedTime + 1e-8 >= STAR_SECONDS && game.wantedHeat > 0) {
       game.wantedTime = Math.max(0, game.wantedTime - STAR_SECONDS);

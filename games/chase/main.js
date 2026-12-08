@@ -414,7 +414,7 @@ async function boot() {
 
   // ---------- police ----------
   // TEST: use event-based heat rather than recalculating it from cash every frame.
-  const stars = dt => advanceWanted(game, dt, Boolean(jobs.active));
+  const stars = dt => advanceWanted(game, dt, Boolean(jobs.active), Boolean(game.seen) || cops.some(c => !c.dead && !c.brain.parked && Math.hypot(c.x - player.x, c.z - player.z) < 40));
   const free = spot => [me(), player, ...cops, ...traffic].every(c => Math.hypot(c.x - spot.x, c.z - spot.z) > 14);
   function addCop(spot, parked = false) {
     // mostly the newest kind of unit, now and then an older one
@@ -1243,7 +1243,7 @@ async function boot() {
     text('stars', Array.from({ length: 5 }, (_, i) => icon('star', 22).replace('class="ic"', `class="ic${i < game.stars ? ' on' : ''}"`)).join(''));
     $('stars').classList.toggle('seen', game.seen && game.stars > 0);
     text('objective', game.target ? `${game.target.name ?? ''} <b>${Math.round(Math.hypot(game.target.x - p.x, game.target.z - p.z))} m</b>` : '');
-    text('hint', game.loot && !jobs.active ? (game.stars > 0 || game.wantedHeat > 0 ? t('Nächster Stern: ', 'Next star: ') + Math.ceil(Math.max(0, STAR_SECONDS - game.wantedTime)) + ' s' : t('Werkstatt bereit', 'Garage available')) : game.stars && !game.seen && game.known.age < 60 && cops.length ? t('Außer Sicht', 'Out of sight') : '');
+    text('hint', game.loot && !jobs.active ? (game.stars > 0 || game.wantedHeat > 0 ? (game.seen ? t('Sichtkontakt: Countdown pausiert! ', 'Spotted: countdown held! ') : '') + t('Nächster Stern: ', 'Next star: ') + Math.ceil(Math.max(0, STAR_SECONDS - game.wantedTime)) + ' s' : t('Werkstatt bereit', 'Garage available')) : game.stars && !game.seen && game.known.age < 60 && cops.length ? t('Außer Sicht', 'Out of sight') : '');
     $('job').hidden = !game.job;
     if (game.job) text('job', `<strong>${game.job.title}</strong>${game.job.text}<b>${game.job.value}</b>`);
     $('bust').hidden = game.bust <= 0.02;
