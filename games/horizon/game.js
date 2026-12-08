@@ -33062,7 +33062,16 @@ void main() {
 	function Mb(e, t) {
 		let n = Ab(e, t) + ab(e * .03, t * .03) * 7, r = n < 0 ? Math.max(-9, n * .22) - .5 : -.5 + eb(0, 34, n) * 3.7, i = eb(10, 60, n);
 		for (let [n, a, o, s] of pb) r += eb(1, 0, Math.hypot(e - n, t - a) / o) * s * i;
-		return r += (ab(e * .018 + 7, t * .018) * 1.4 + ab(e * .06, t * .06) * .35) * eb(40, 90, n), r;
+		r += (ab(e * .018 + 7, t * .018) * 1.4 + ab(e * .06, t * .06) * .35) * eb(40, 90, n);
+		{
+			// Horizon Island: rolling hills, a mountain range in the north, flat ground under the downtown, two lakes
+			const hz = eb(1900, 2400, e) * eb(40, 260, n), calm = eb(520, 1050, Math.hypot(e - 4570, t * 1.15));
+			const hill = Math.max(0, ab(e * .0035 + 3, t * .0035) * 1.5 + .35), ridge = Math.max(0, ab(e * .0022 + 9, t * .0022 - 4) * 1.4 + .2);
+			r += hz * (hill * hill * 26 * calm + (ab(e * .011, t * .011 + 5) * 5.5 + ab(e * .045, t * .045) * 1.3) * calm);
+			r += hz * eb(-700, -1500, t) * (ridge * 150 + ab(e * .02, t * .02) * 12) * (.4 + .6 * eb(2300, 3000, e));
+			for (const [lx, lz] of [[3330, -260], [6430, 780]]) r = $y(r, -4, eb(250, 150, Math.hypot(e - lx, t - lz)));
+		}
+		return r;
 	}
 	function Nb(e) {
 		let t = e;
@@ -33092,7 +33101,7 @@ void main() {
 		if (ix) Sb.push([
 			`hz${ix - 1}_${iz}`,
 			id,
-			18
+			iz === 3 ? 34 : 18
 		]);
 		if (iz) Sb.push([
 			`hz${ix}_${iz - 1}`,
@@ -33399,7 +33408,7 @@ void main() {
 		}
 		for (let t of Pb) {
 			if (t.dirt) continue;
-			let n = /^[gsnt]/.test(t.a.name) && /^[gsnt]/.test(t.b.name), a = t.a.name.startsWith(`h`) && !t.a.name.startsWith(`hz`) && t.b.name !== `r11`, s = 1;
+			let n = /^[gsnt]/.test(t.a.name) && /^[gsnt]/.test(t.b.name), a = t.a.name.startsWith(`h`) && (!t.a.name.startsWith(`hz`) || t.width > 30) && t.b.name !== `r11`, s = 1;
 			for (let a = 4; a < t.points.length - 3; a += t.a.name.startsWith(`hz`) || t.b.name.startsWith(`hz`) ? 32 : n ? 5 : 8) {
 				let [o, c] = t.points[a], [l, u] = t.points[a + 1], d = Math.atan2(l - o, u - c);
 				s = -s;
@@ -33507,23 +33516,44 @@ void main() {
 				kind: e() < .06 ? `net` : `umbrella`
 			});
 		}
+		// Horizon Island: a real downtown, suburbs along the roads and dense forest
+		const hzCx = 4570, hzCz = 0, hzDist = (x, z) => Math.hypot(x - hzCx, (z - hzCz) * 1.15);
 		for (let ix = 0; ix < 8; ix++) for (let iz = 0; iz < 7; iz++) {
-			const q = mb[`hz${ix}_${iz}`];
-			for (let j = 0; j < 4; j++) {
+			const q = mb[`hz${ix}_${iz}`], dc = hzDist(q.x, q.z);
+			if (dc < 1300) {
+				const core = dc < 700;
+				for (let gx = -280; gx <= 280; gx += core ? 56 : 70) for (let gz = -250; gz <= 250; gz += core ? 56 : 70) {
+					const x = q.x + gx + (e() - .5) * 8, z = q.z + gz + (e() - .5) * 8, d = hzDist(x, z);
+					if (d > 1450) continue;
+					const w = 22 + e() * 10, dp = 22 + e() * 10;
+					if (d < 520) u(e() < .35 ? `neon` : `tower`, x, z, w, dp, 46 + e() * e() * 150 * (1 - d / 620), 0, Math.floor(e() * 6));
+					else if (d < 900) u(e() < .4 ? `tower` : `block`, x, z, w, dp, 18 + e() * 40 * (1 - (d - 520) / 520), 0, Math.floor(e() * 4));
+					else u(e() < .5 ? `block` : `house`, x, z, 14 + e() * 8, 14 + e() * 7, 7 + e() * 12, 0, Math.floor(e() * 4));
+				}
+			} else for (let j = 0; j < 4; j++) {
 				const x = q.x + 44 + j % 2 * 42, z = q.z + 44 + Math.floor(j / 2) * 45;
-				u(`house`, x, z, 22, 24, 7 + e() * 17, 0, Math.floor(e() * 4));
+				u(`house`, x, z, 22, 24, 7 + e() * 10, 0, Math.floor(e() * 4));
 			}
-			for (let j = 0; j < 5; j++) {
-				let x = q.x + 100 + e() * 310, z = q.z + 80 + e() * 250;
-				if (Ab(x, z) > 15 && Bb(x, z).distance > 22) n.push({
-					kind: j % 3 ? `pine` : `leaf`,
-					x,
-					z,
-					y: qb(x, z),
-					size: .8 + e() * .65,
-					turn: e() * 6
-				});
+		}
+		for (let t of Pb) if (t.a.name.startsWith(`hz`) && t.b.name.startsWith(`hz`)) for (let k = 3; k < t.points.length - 3; k += 5) {
+			const [x0, z0] = t.points[k], [x1, z1] = t.points[k + 1], ang = Math.atan2(x1 - x0, z1 - z0);
+			if (hzDist(x0, z0) < 750) continue;
+			for (const side of [-1, 1]) {
+				if (e() < .35) continue;
+				const off = t.width / 2 + 13 + e() * 5;
+				u(`house`, x0 + Math.cos(ang) * off * side, z0 - Math.sin(ang) * off * side, 10 + e() * 3, 9 + e() * 3, 5 + e() * 3, ang, Math.floor(e() * 4));
 			}
+		}
+		for (let k = 0; k < 9e4 && n.length < 3200; k++) {
+			const x = 1990 + e() * 5350, z = -2060 + e() * 4120;
+			if (Ab(x, z) < 26 || hzDist(x, z) < 760) continue;
+			const dens = ab(x * .0042 + 11, z * .0042) * .5 + ab(x * .017, z * .017 + 3) * .5;
+			if (dens < -.12 && e() < .93) continue;
+			if (Bb(x, z).distance < 22 || !l(x, z, 3, 3, 1)) continue;
+			const y = qb(x, z);
+			if (y < 1) continue;
+			c.push([x, z, 1.2, 1.2]);
+			n.push({ kind: y > 40 || e() < .45 ? `pine` : `leaf`, x, z, y, size: .8 + e() * .75, turn: e() * 6 });
 		}
 		return {
 			buildings: t,
@@ -38372,6 +38402,10 @@ void main() {
 			return r.repeat.set(t, n), r.needsUpdate = !0, r;
 		}, p = new R().setFromSphericalCoords(1, Qt.degToRad(80.5), Qt.degToRad(-72)), m = new mx();
 		m.scale.setScalar(9e3);
+		// the sky box is 9 km wide: it has to travel with the camera or the far islands drive out of it (black hole in the sky)
+		m.frustumCulled = false, m.onBeforeRender = (renderer, scene, cam) => {
+			m.position.copy(cam.position), m.updateMatrixWorld();
+		};
 		let h = m.material.uniforms;
 		h.turbidity.value = 3.2, h.rayleigh.value = 1.8, h.mieCoefficient.value = .0022, h.mieDirectionalG.value = .72, h.sunPosition.value.copy(p), h.showSunDisc && (h.showSunDisc.value = 0), h.cloudCoverage && (h.cloudCoverage.value = .38, h.cloudDensity.value = .5, h.cloudElevation.value = .55), e.add(m);
 		{
