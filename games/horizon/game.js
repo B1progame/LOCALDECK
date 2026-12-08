@@ -34824,19 +34824,56 @@ void main() {
 		};
 	}
 	function Lx() {
-		let e = Ix(), t = new Uc({
-			color: 14181404,
-			metalness: .45,
-			roughness: .32,
-			clearcoat: 1
-		}), n = Fx();
-		return e.root.traverse((e) => {
-			e.material === n.hull && (e.material = t), (e.material === n.text || e.userData.gunner || e.isSprite) && (e.visible = !1);
-		}), {
-			root: e.root,
-			rotor: e.rotor,
-			tail: e.tail
-		};
+		// player helicopter: sleek light utility chopper with chin sensor, rocket pods, skids and a proper tail
+		const root = new tr(), body = new tr();
+		root.add(body);
+		const t = Wx(body);
+		const orange = new Uc({ color: 14181404, metalness: .45, roughness: .3, clearcoat: 1 }), white = Ux(15856630), steel = new Uc({ color: 1779740, metalness: .7, roughness: .35 });
+		const glass = new Uc({ color: 726044, metalness: .9, roughness: .04, transparent: !0, opacity: .72 }), dark = Hx({ color: 1382170, roughness: .6, metalness: .4 });
+		const blade = Hx({ color: 1710618, roughness: .6, side: 2 }), chrome = new Uc({ color: 13421772, metalness: .95, roughness: .18 });
+		const lens = new Xi({ color: new z(.6, 2.4, 4) }), blur = new Xi({ color: 1711394, transparent: !0, opacity: .1, side: 2, depthWrite: !1 });
+		t(new _c([[.001, -2.5], [.45, -2.3], [.88, -1.6], [1.05, -.6], [1.08, .4], [.95, 1.3], [.62, 2], [.3, 2.45], [.001, 2.62]].map(([r, y]) => new L(r, y)), 32).rotateX(Math.PI / 2).scale(1, .92, 1), orange);
+		t(new Cc(.98, 28, 18, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, .9, 1.3), glass, 0, .12, 1.15);
+		t(new xx(1.9, .08, 1.4, 2, .03), white, 0, .98, .1);
+		for (const side of [-1, 1]) {
+			t(new xx(.03, .62, .95, 2, .02), dark, side * 1.065, .16, -.15);
+			t(new xx(.03, .34, .62, 2, .02), glass, side * 1.075, .3, -.15);
+			t(new Wo(.018, .018, .16, 6).rotateZ(Math.PI / 2), chrome, side * 1.09, .05, .22);
+			t(new xx(1.35, .06, .4, 2, .02), white, side * 1.6, .1, .15);
+			t(new Wo(.17, .17, 1.1, 12).rotateX(Math.PI / 2), steel, side * 2, -.12, .3);
+			t(new Cc(.17, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), dark, side * 2, -.12, .85);
+			t(new Wo(.05, .05, .9, 8).rotateX(Math.PI / 2), chrome, side * 1.95, -.32, .5);
+			t(new Wo(.05, .05, 3.7, 10).rotateX(Math.PI / 2), dark, side * 1.06, -1.55, .2);
+			t(new Cc(.05, 8, 6), dark, side * 1.06, -1.55, 2.05);
+			for (const zz of [-.55, .95]) {
+				t(new Wo(.04, .04, 1.15, 8), dark, side * 1.0, -1.02, zz).rotation.z = side * .12;
+			}
+		}
+		for (const zz of [-.55, .95]) t(new Wo(.035, .035, 2.1, 8).rotateZ(Math.PI / 2), dark, 0, -1.1, zz);
+		t(new xx(1.15, .55, 1.7, 3, .25), orange, 0, 1.12, -.55);
+		for (const side of [-1, 1]) t(new Wo(.11, .14, .55, 10).rotateX(Math.PI / 2), steel, side * .3, 1.2, -1.5);
+		t(new Wo(.07, .09, .7, 10), chrome, 0, 1.55, -.3);
+		t(new Wo(.36, .13, 4.6, 16).rotateX(Math.PI / 2), orange, 0, .32, -4.1);
+		t(new xx(.1, 1.7, .95, 2, .04), orange, 0, .95, -6.1).rotation.x = -.28;
+		t(new xx(.07, .8, .6, 2, .03), white, 0, -.2, -6.05);
+		t(new xx(2.3, .07, .52, 2, .03), white, 0, .3, -5.45);
+		t(new xx(.1, .14, .5, 2, .04), dark, 0, 1.78, -6.45);
+		t(new Cc(.3, 16, 12), dark, 0, -.78, 2.05);
+		t(new Cc(.09, 10, 8), lens, 0, -.8, 2.32);
+		for (const off of [-.06, 0, .06]) t(new Wo(.018, .018, .75, 6).rotateX(Math.PI / 2), chrome, off, -.98, 2.4);
+		t(new Wo(.11, .13, .42, 12), dark, 0, 1.3, -.3);
+		const rotor = new tr();
+		rotor.position.set(0, 1.95, -.2);
+		t(new Wo(.2, .2, .18, 14), steel, 0, 0, 0, rotor);
+		for (let k = 0; k < 4; k++) t(new Vo(5.2, .03, .3).translate(2.65, 0, 0).rotateY(k * Math.PI / 2), blade, 0, .08, 0, rotor);
+		t(new Uo(5.35, 48).rotateX(-Math.PI / 2), blur, 0, .1, 0, rotor).castShadow = !1;
+		body.add(rotor);
+		const tail = new tr();
+		tail.position.set(.24, .8, -6.4);
+		for (let k = 0; k < 2; k++) t(new Vo(.02, 1.2, .13).rotateX(k * Math.PI), blade, 0, 0, 0, tail);
+		t(new Wo(.07, .07, .1, 8).rotateZ(Math.PI / 2), steel, 0, 0, 0, tail);
+		body.add(tail);
+		return { root, rotor, tail };
 	}
 	function Rx(e) {
 		let t = new ru(15266303, 0, 90, .15, .45, 1.4);
@@ -34966,47 +35003,36 @@ void main() {
 		};
 	}
 	function Gx() {
-		let e = new tr(), t = Wx(e), n = Ux(15856630), r = Ux(13051420), i = new Uc({
-			color: 1319470,
-			metalness: .9,
-			roughness: .05,
-			transparent: !0,
-			opacity: .8
-		}), a = Hx({
-			color: 1776929,
-			roughness: .6,
-			metalness: .4
-		});
-		t(new _c([
-			[.001, -3.9],
-			[.12, -3.8],
-			[.34, -2.4],
-			[.62, -.8],
-			[.7, .4],
-			[.66, 1.5],
-			[.5, 2.35],
-			[.3, 2.6],
-			[.001, 2.62]
-		].map(([e, t]) => new L(e, t)), 28).rotateX(Math.PI / 2), n);
-		let o = t(new Cc(.6, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2).scale(.92, .85, 1.7), i, 0, .38, .35);
-		t(new xx(10.4, .16, 1.55, 3, .07), n, 0, .98, .25);
-		for (let e of [-1, 1]) t(new xx(1.2, .18, 1.57, 3, .07), r, e * 4.65, .985, .25), t(new Wo(.04, .04, 2.5, 8), a, e * 1.55, .35, .3).rotation.z = e * 1.08, t(new xx(.1, .62, 1.1, 2, .04), n, e * .35, .72, .25), t(new Wo(.05, .06, 1, 8), a, e * .78, -.75, .55).rotation.z = e * .55, t(new Tc(.2, .1, 10, 20).rotateY(Math.PI / 2), a, e * 1.06, -1.12, .55), t(new xx(1.7, .09, .8, 2, .04), n, e * .95, .16, -3.4);
-		t(new Wo(.04, .04, .9, 8), a, 0, -.8, 1.9), t(new Tc(.15, .08, 10, 18).rotateY(Math.PI / 2), a, 0, -1.2, 1.9), t(new xx(.1, 1.55, .9, 2, .04), r, 0, .95, -3.45).rotation.x = -.3, t(new xx(.06, .18, 4.2, 2, .03), r, .62, -.05, 0), t(new xx(.06, .18, 4.2, 2, .03), r, -.62, -.05, 0);
-		let s = new tr();
-		s.position.set(0, 0, 2.72), t(new Go(.2, .42, 18).rotateX(Math.PI / 2), r, 0, 0, .1, s), t(new Vo(.14, 2.2, .04), a, 0, 0, 0, s);
-		let c = t(new Uo(1.12, 36), new Xi({
-			color: 2106410,
-			transparent: !0,
-			opacity: .12,
-			side: 2,
-			depthWrite: !1
-		}), 0, 0, .01, s);
-		return c.castShadow = !1, e.add(s), {
-			root: e,
-			prop: s,
-			canopy: o,
-			gear: 1.32
-		};
+		// player aircraft: swept-wing jet with twin tails, canopy, intakes, missiles, afterburner and landing gear
+		const e = new tr(), t = Wx(e);
+		const hull = Ux(10135224), accent = Ux(2042436), red = Ux(14170670), steel = new Uc({ color: 13421772, metalness: .95, roughness: .2 });
+		const glass = new Uc({ color: 1319470, metalness: .9, roughness: .05, transparent: !0, opacity: .8 }), dark = Hx({ color: 1513756, roughness: .55, metalness: .5 });
+		t(new _c([[.001, -3.9], [.32, -3.75], [.52, -3], [.66, -1.6], [.72, -.2], [.66, 1], [.5, 2], [.3, 2.9], [.12, 3.5], [.001, 3.78]].map(([r, y]) => new L(r, y)), 32).rotateX(Math.PI / 2).scale(1, .82, 1), hull);
+		const canopy = t(new Cc(.5, 26, 16, 0, Math.PI * 2, 0, Math.PI / 2).scale(.82, .8, 2.2), glass, 0, .36, 1.05);
+		t(new xx(.7, .08, .9, 2, .03), accent, 0, .3, .05);
+		const wing = new ks();
+		wing.moveTo(-4.7, 2.1), wing.lineTo(-4.7, 1.2), wing.lineTo(0, -1), wing.lineTo(4.7, 1.2), wing.lineTo(4.7, 2.1), wing.lineTo(0, 2.2), wing.lineTo(-4.7, 2.1);
+		t(new pc(wing, { depth: .1, bevelEnabled: !1 }).rotateX(-Math.PI / 2).translate(0, -.08, 0), hull, 0, .02, 0);
+		for (const side of [-1, 1]) {
+			t(new xx(.12, .12, .9, 2, .04), red, side * 4.7, .02, -1.65);
+			t(new xx(.07, 1.25, 1.05, 2, .03), hull, side * .56, .78, -3.05).rotation.z = -side * .28;
+			t(new xx(1.7, .07, .85, 2, .03), hull, side * 1, .08, -3.5).rotation.y = side * .35;
+			t(new xx(.36, .5, 1.5, 2, .12), hull, side * .66, -.08, .55);
+			t(new xx(.3, .42, .03, 2, .02), dark, side * .66, -.08, 1.33);
+			t(new xx(.1, .16, .9, 2, .03), accent, side * 2.5, -.12, .05);
+			t(new Wo(.09, .09, 2.3, 10).rotateX(Math.PI / 2), steel, side * 2.5, -.3, .15);
+			t(new Go(.09, .4, 10).rotateX(Math.PI / 2), red, side * 2.5, -.3, 1.5);
+			t(new Wo(.04, .04, .95, 8), steel, side * 1, -.72, -.35);
+			t(new Wo(.23, .23, .16, 16).rotateZ(Math.PI / 2), dark, side * 1, -1.1, -.35);
+		}
+		t(new Wo(.04, .04, .95, 8), steel, 0, -.72, 1.9);
+		t(new Wo(.18, .18, .12, 14).rotateZ(Math.PI / 2), dark, 0, -1.12, 1.9);
+		t(new Wo(.34, .28, .95, 18).rotateX(Math.PI / 2), steel, 0, 0, -3.95);
+		const prop = new tr();
+		prop.position.set(0, 0, -4.45);
+		t(new Go(.26, 1.5, 16).rotateX(-Math.PI / 2).translate(0, 0, -.75), new Xi({ color: new z(4, 1.6, .3), transparent: !0, opacity: .8, depthWrite: !1 }), 0, 0, 0, prop).castShadow = !1;
+		e.add(prop);
+		return { root: e, prop, canopy, gear: 1.32 };
 	}
 	function Kx() {
 		// speedboat: pointed hull with a waterline stripe, teak deck, curved windscreen, two seats, console, twin outboards, rails and nav lights
@@ -35064,9 +35090,90 @@ void main() {
 			gear: 0
 		};
 	}
+	const npCw = { rockets: 6, heat: 0, gunCd: 0, rCd: 0, regen: 0, locked: !1, shots: [] };
+	function npCraftInterior(kind, root) {
+		const grp = new tr();
+		grp.visible = !1;
+		root.add(grp);
+		const cv = document.createElement(`canvas`);
+		cv.width = 512, cv.height = 256;
+		const cx = cv.getContext(`2d`), tex = new Io(cv);
+		tex.colorSpace = `srgb`;
+		const hud = new ca(new yc(.62, .31), new Xi({ map: tex, transparent: !0, depthWrite: !1, side: 2, toneMapped: !1 }));
+		const mk = (geo, mat, x, y, zz) => { const m = new ca(geo, mat); m.position.set(x, y, zz); grp.add(m); return m; };
+		const dark = new Hc({ color: 1118481, roughness: .75, metalness: .3 }), trim = new Hc({ color: 2764602, roughness: .5, metalness: .6 });
+		let hy = .78, hz = 1.45;
+		if (kind === `plane`) {
+			mk(new xx(1.4, .26, .8, 2, .08), dark, 0, .33, 1.3);
+			mk(new xx(1.2, .04, .05, 2, .01), trim, 0, .47, 1.62);
+			for (const sd of [-1, 1]) mk(new Vo(.05, .05, 2.3), dark, sd * .52, .66, 1.25).rotation.x = -.06;
+			mk(new Vo(1.1, .06, .06), dark, 0, .78, 2.25);
+			mk(new Wo(.025, .025, .22, 8), trim, 0, .36, .9);
+			hy = .7, hz = 1.62;
+		} else if (kind === `heli`) {
+			mk(new xx(1.7, .3, .6, 2, .1), dark, 0, 0, 2.15);
+			mk(new xx(.45, .32, .08, 2, .02), trim, .45, .22, 1.9);
+			for (const sd of [-1, 1]) mk(new Vo(.05, .9, .05), dark, sd * .82, .55, 1.95);
+			mk(new Vo(1.7, .05, .05), dark, 0, 1, 1.9);
+			mk(new Wo(.03, .03, .5, 8), trim, 0, -.05, 1.75);
+			mk(new Wo(.035, .035, .7, 8).rotateX(Math.PI / 2), trim, .62, -.25, 1.7);
+			hy = .6, hz = 2.65;
+		} else {
+			mk(new xx(1.5, .1, .5, 2, .04), dark, 0, 1.12, .55);
+			hy = 1.5, hz = .5;
+		}
+		hud.position.set(0, hy, hz);
+		hud.rotation.y = Math.PI;
+		grp.add(hud);
+		let acc = 0;
+		return {
+			group: grp,
+			update(info, dt) {
+				acc += dt;
+				if (acc < .09) return;
+				acc = 0;
+				cx.clearRect(0, 0, 512, 256);
+				cx.strokeStyle = `rgba(120,255,235,.85)`;
+				cx.fillStyle = `rgba(120,255,235,.95)`;
+				cx.lineWidth = 3;
+				cx.font = `800 38px monospace`;
+				cx.textAlign = `left`;
+				cx.fillText(String(Math.round(info.speed)), 14, 70);
+				cx.font = `700 20px monospace`;
+				cx.fillText(`KM/H`, 14, 96);
+				cx.textAlign = `right`;
+				if (kind !== `boat`) {
+					cx.font = `800 38px monospace`;
+					cx.fillText(String(Math.round(info.altitude)), 498, 70);
+					cx.font = `700 20px monospace`;
+					cx.fillText(`ALT M`, 498, 96);
+				}
+				cx.textAlign = `center`;
+				cx.beginPath();
+				cx.arc(256, 112, 26, 0, 7);
+				cx.moveTo(206, 112), cx.lineTo(236, 112), cx.moveTo(276, 112), cx.lineTo(306, 112), cx.moveTo(256, 62), cx.lineTo(256, 80);
+				cx.stroke();
+				cx.font = `700 20px monospace`;
+				cx.textAlign = `left`;
+				cx.fillText(`THR`, 14, 160);
+				cx.strokeRect(70, 142, 160, 20);
+				cx.fillRect(70, 142, 160 * Math.max(0, Math.min(1, info.throttle)), 20);
+				cx.fillText(`GUN`, 14, 200);
+				cx.strokeRect(70, 182, 160, 20);
+				cx.fillStyle = info.locked ? `rgba(255,110,90,.95)` : `rgba(120,255,235,.95)`;
+				cx.fillRect(70, 182, 160 * (1 - Math.max(0, Math.min(1, info.heat))), 20);
+				cx.fillStyle = `rgba(120,255,235,.95)`;
+				cx.textAlign = `right`;
+				cx.font = `800 26px monospace`;
+				cx.fillText(`RKT ${info.rockets}`, 498, 200);
+				tex.needsUpdate = !0;
+			}
+		};
+	}
 	function qx(e, t, n, r) {
 		let i = t === `plane` ? Gx() : t === `boat` ? Kx() : Lx(), { root: a } = i;
 		e.add(a);
+		const npInt = npCraftInterior(t, a);
 		const trim = new Hc({
 			color: t === `boat` ? 1225917 : t === `plane` ? 2185359 : 2702675,
 			metalness: .6,
@@ -35095,11 +35202,7 @@ void main() {
 			}
 			piece(new xx(1.05, .14, .42, 2, .05), trim, 0, 1.08, -1.4);
 		} else if (t === `plane`) {
-			for (const sign of [-1, 1]) {
-				piece(new xx(.06, .12, .55, 2, .025), trim, sign * 5.05, 1, .25);
-				piece(new Cc(.075, 8, 6), sign < 0 ? navR : navG, sign * 5.12, 1.09, .25);
-			}
-			piece(new xx(.27, .025, 1.35, 2, .01), trim, 0, .55, -.4);
+			for (const sign of [-1, 1]) piece(new Cc(.075, 8, 6), sign < 0 ? navR : navG, sign * 4.78, .1, -1.65);
 		} else {
 			for (const sign of [-1, 1]) {
 				piece(new xx(.07, .17, 1.55, 2, .03), trim, sign * 1.12, -.15, .1);
@@ -35179,6 +35282,8 @@ void main() {
 			spawn: d,
 			home: r,
 			canopy: i.canopy,
+			interior: npInt.group,
+			updateInterior: npInt.update,
 			update(e, n, r) {
 				if (g += e, !r) return o.spin = tb(o.spin, 0, .8, e), t === `boat` && (o.y = Math.sin(g * 1.4 + o.x) * .06), i.rotor && (i.rotor.rotation.y += e * 31 * o.spin, i.tail.rotation.x += e * 47 * o.spin), u(), null;
 				t === `plane` ? p(e, n) : t === `heli` ? m(e, n) : h(e, n, g);
@@ -43335,6 +43440,68 @@ void main() {
 				}
 			}
 		}
+		const npCwHud = document.createElement(`div`);
+		npCwHud.id = `npCraftHud`, npCwHud.hidden = !0, $(`hud`).append(npCwHud);
+		const npCwFwd = new R(), npCwMuz = new R(), npCwAim = new R(), npCwGeo = new Wo(.09, .09, 1.2, 6).rotateX(Math.PI / 2), npCwMat = new Xi({ color: new z(7, 3.2, .8) });
+		function npCraftWeapons(dt, held, rocketKey) {
+			const on = N.on !== `car` && N.on !== `foot` && !N.over && N.mode === `play` && Se[N.on];
+			npCwHud.hidden = !on;
+			for (let k = npCw.shots.length - 1; k >= 0; k--) {
+				const sh = npCw.shots[k];
+				sh.life -= dt, sh.mesh.position.addScaledVector(sh.v, dt);
+				const p = sh.mesh.position;
+				let hit = sh.life <= 0 || p.y < Math.max(0, qb(p.x, p.z)) + .4;
+				if (!hit) for (const c of pe) if (!c.dead && Math.hypot(c.x - p.x, c.z - p.z) < 6 && Math.abs(c.vehicle.body.translation().y - p.y) < 6) { hit = !0; break; }
+				if (!hit) for (const hh2 of w) if (hh2.state.active && Math.hypot(hh2.state.x - p.x, hh2.state.z - p.z) < 8 && Math.abs(hh2.state.y - p.y) < 8) { hit = !0, N.heliHits += 12; break; }
+				if (hit) {
+					npBurst(p.x, p.y, p.z, 16, 220), r.remove(sh.mesh), sh.mesh.geometry = null, npCw.shots.splice(k, 1);
+					if (N.heliHits >= 30) for (const hh2 of w) if (hh2.state.active && Math.hypot(hh2.state.x - p.x, hh2.state.z - p.z) < 16) { N.heliHits = 0, N.heliGone = 45, hh2.down(M), Re(Q(`HUBSCHRAUBER ABGESCHOSSEN`, `HELICOPTER SHOT DOWN`)); }
+				}
+			}
+			npCw.gunCd = Math.max(0, npCw.gunCd - dt), npCw.rCd = Math.max(0, npCw.rCd - dt), npCw.heat = Math.max(0, npCw.heat - dt * (npCw.locked ? .35 : .55));
+			npCw.locked && npCw.heat < .35 && (npCw.locked = !1);
+			npCw.rockets < 6 && (npCw.regen += dt, npCw.regen > 7 && (npCw.rockets++, npCw.regen = 0));
+			if (!on) return;
+			const s = on.state, cp = on.kind === `boat` ? 0 : s.pitch;
+			npCwFwd.set(Math.sin(s.yaw) * Math.cos(cp), Math.sin(cp), Math.cos(s.yaw) * Math.cos(cp));
+			npCwMuz.set(s.x, s.y + (on.kind === `boat` ? 1.2 : -.2), s.z).addScaledVector(npCwFwd, 3.4);
+			let tgt = null, best = 1e9;
+			const consider = (x, y, z, ref) => {
+				const dx = x - s.x, dy = y - s.y, dz = z - s.z, d = Math.hypot(dx, dy, dz);
+				if (d < 6 || d > 230) return;
+				if ((dx * npCwFwd.x + dy * npCwFwd.y + dz * npCwFwd.z) / d < .975) return;
+				d < best && (best = d, tgt = ref);
+			};
+			for (const c of pe) c.dead || consider(c.x, c.vehicle.body.translation().y, c.z, c);
+			for (const hh2 of w) hh2.state.active && consider(hh2.state.x, hh2.state.y, hh2.state.z, hh2);
+			if (held && npCw.gunCd <= 0 && !npCw.locked) {
+				npCw.gunCd = .075, npCw.heat += .03, npCw.heat >= 1 && (npCw.locked = !0);
+				if (tgt) npCwAim.set(tgt.state ? tgt.state.x : tgt.x, tgt.state ? tgt.state.y : tgt.vehicle.body.translation().y + .3, tgt.state ? tgt.state.z : tgt.z);
+				else npCwAim.copy(npCwMuz).addScaledVector(npCwFwd, 140);
+				npCwAim.x += (Math.random() - .5) * 1.4, npCwAim.y += (Math.random() - .5) * 1.4, npCwAim.z += (Math.random() - .5) * 1.4;
+				g.shot(6, 0);
+				S.fire(npCwMuz, npCwAim, (p) => {
+					for (let k = 0; k < 4; k++) y.emit(p.x, p.y, p.z, (Math.random() - .5) * 7, Math.random() * 4, (Math.random() - .5) * 7, .3, 16767120);
+					if (tgt && Math.random() < .9) {
+						if (tgt.state) {
+							if (++N.heliHits >= 30) { N.heliHits = 0, N.heliGone = 45, N.rammed += 2, g.blast(0), tgt.down(M), Re(Q(`HUBSCHRAUBER ABGESCHOSSEN`, `HELICOPTER SHOT DOWN`)); }
+						} else if (!tgt.dead) {
+							Ue(tgt, 11), Math.random() < .05 && Ke(tgt, Math.floor(Math.random() * 4)), N.rammed += .05;
+						}
+					}
+				});
+			}
+			if (rocketKey && npCw.rockets > 0 && npCw.rCd <= 0) {
+				npCw.rockets--, npCw.rCd = .45;
+				const mesh = new ca(npCwGeo, npCwMat);
+				mesh.position.copy(npCwMuz), mesh.lookAt(npCwMuz.x + npCwFwd.x, npCwMuz.y + npCwFwd.y, npCwMuz.z + npCwFwd.z), r.add(mesh);
+				const v = new R(s.vx || 0, s.vy || 0, s.vz || 0).addScaledVector(npCwFwd, 120);
+				npCw.shots.push({ mesh, v, life: 3.2 });
+				g.shot(5, 0), N.shake = Math.max(N.shake, .25);
+			}
+			const heatPct = Math.round((1 - npCw.heat) * 100);
+			npCwHud.innerHTML = `<div class="cw-row"><b>${Q(`BORDWAFFE`, `GUN`)}</b><i class="cw-bar${npCw.locked ? ` hot` : ``}"><u style="width:${heatPct}%"></u></i><kbd>X</kbd></div><div class="cw-row"><b>${Q(`RAKETEN`, `ROCKETS`)}</b><span class="cw-pips">${Array.from({ length: 6 }, (_, k) => `<u class="${k < npCw.rockets ? `on` : ``}"></u>`).join(``)}</span><kbd>G</kbd></div>`;
+		}
 		function Dt(e) {
 			let t = Se[N.on].state;
 			if (e === `splash`) {
@@ -43381,6 +43548,7 @@ void main() {
 				}, r && a);
 				o && r && a && Dt(o);
 			}
+			npCraftWeapons(e, a && i.fireHeld, a && i.gadget);
 			let o = P(), c = {
 				x: o.x,
 				y: o.y,
@@ -43833,7 +44001,13 @@ void main() {
 			m && ye.set(be.x, be.y, be.z, be.yaw, Math.abs(be.speed), e);
 			let g = N.mode === `panel` && N.panel === `dealer` && ce !== null, x = g ? ce.root.position : m ? ye.root.position : h ? Se[N.on].root.position : c.position, C = (m ? Ht : Vt)[N.cam], D = N.mode === `menu` || N.mode === `panel`, O = !D && N.cam === 2 && !npFree.on, k = O && N.on === `car`;
 			ye.root.visible = m && !O, M.model.root.visible = !k && !g, npCloakGhost(M.model.root, shadowInvisible() && !k && !g, performance.now() / 1e3), ce && (ce.root.visible = g), ve.group.visible = k && !shadowInvisible();
-			for (let [e, t] of Object.entries(Se)) t.canopy && (t.canopy.visible = !(O && N.on === e));
+			for (let [ck, t] of Object.entries(Se)) {
+				t.canopy && (t.canopy.visible = !(O && N.on === ck));
+				if (t.interior) {
+					const inside = O && N.on === ck;
+					t.interior.visible = inside, inside && t.updateInterior({ ...t.info(), heat: npCw.heat, rockets: npCw.rockets, locked: npCw.locked }, e);
+				}
+			}
 			let A = N.cam < 2 ? Me.distance / 100 : 1;
 			if (D) {
 				let e = zt * .14 + 2.3, t = N.mode === `panel` && N.panel === `dealer`, n = innerWidth > 760, r = t ? n ? 8.8 : 9.8 : 7.2;
