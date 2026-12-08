@@ -34916,36 +34916,58 @@ void main() {
 		};
 	}
 	function Kx() {
-		let e = new tr(), t = Wx(e), n = Ux(16053488), r = Ux(1270729), i = Hx({
-			color: 9067060,
-			roughness: .55
-		}), a = Hx({
+		// speedboat: pointed hull with a waterline stripe, teak deck, curved windscreen, two seats, console, twin outboards, rails and nav lights
+		let e = new tr(), t = Wx(e), white = Ux(16053488), hull = Ux(1270729), stripe = Ux(14423100), steel = new Uc({ color: 13421772, metalness: .95, roughness: .18 }), teak = Hx({
+			color: 11103834,
+			roughness: .62,
+			side: 2
+		}), dark = Hx({
 			color: 1513756,
 			roughness: .5,
 			metalness: .5
-		}), o = new ks();
-		o.moveTo(-1.25, -2.7), o.lineTo(1.25, -2.7), o.quadraticCurveTo(1.45, .9, 0, 3.4), o.quadraticCurveTo(-1.45, .9, -1.25, -2.7), t(new pc(o, {
-			depth: .75,
-			bevelEnabled: !0,
-			bevelSize: .12,
-			bevelThickness: .14,
-			bevelSegments: 3,
-			curveSegments: 18
-		}).rotateX(Math.PI / 2), r, 0, .62, 0), t(new xc(o, 18).rotateX(Math.PI / 2).scale(.97, 1, .97), new Hc({
-			color: 15263455,
-			roughness: .6,
-			side: 2
-		}), 0, .77, 0), t(new xx(1.9, .12, 2.4, 2, .05), i, 0, .8, -.9), t(new xx(1.7, .45, .55, 3, .14), n, 0, 1.05, -1.55);
-		let s = t(new xx(1.8, .55, .07, 2, .03), new Uc({
+		}), seat = Hx({ color: 2237519, roughness: .85 }), glass = new Uc({
 			color: 1319470,
 			metalness: .8,
 			roughness: .05,
 			transparent: !0,
-			opacity: .6
-		}), 0, 1.15, .45);
-		return s.rotation.x = -.45, t(new xx(.7, .75, .55, 3, .18), a, 0, .95, -2.9), t(new Tc(.22, .035, 8, 22), a, .4, 1.12, 0).rotation.x = -.4, {
+			opacity: .55,
+			side: 2
+		}), red = new Xi({ color: new z(5, .4, .3) }), green = new Xi({ color: new z(.3, 4, .6) });
+		const outline = (grow, yy) => {
+			let o = new ks();
+			o.moveTo(-1.25 - grow, -2.8), o.lineTo(1.25 + grow, -2.8), o.bezierCurveTo(1.5 + grow, -.4, 1.2 + grow, 1.8, 0, 4.1 + grow), o.bezierCurveTo(-1.2 - grow, 1.8, -1.5 - grow, -.4, -1.25 - grow, -2.8);
+			return o;
+		};
+		t(new pc(outline(0), { depth: .9, bevelEnabled: !0, bevelSize: .14, bevelThickness: .16, bevelSegments: 4, curveSegments: 28 }).rotateX(Math.PI / 2), hull, 0, .62, 0);
+		t(new pc(outline(.06), { depth: .16, bevelEnabled: !1, curveSegments: 28 }).rotateX(Math.PI / 2), stripe, 0, .52, 0);
+		t(new pc(outline(.08), { depth: .12, bevelEnabled: !1, curveSegments: 28 }).rotateX(Math.PI / 2), white, 0, .82, 0);
+		t(new xc(outline(-.14), 28).rotateX(Math.PI / 2).scale(1, 1, 1), teak, 0, .81, 0);
+		t(new xx(1.7, .5, 1.4, 3, .16), white, 0, 1.05, 1.5).rotation.x = -.08;
+		let wind = t(new xx(1.78, .62, .06, 3, .02), glass, 0, 1.45, .78);
+		wind.rotation.x = -.5;
+		for (let side of [-1, 1]) {
+			t(new Wo(.03, .03, .66, 6), steel, side * .88, 1.3, .8).rotation.x = -.5;
+			t(new xx(.52, .16, .5, 3, .08), seat, side * .5, .98, -.35);
+			t(new xx(.52, .5, .12, 3, .06), seat, side * .5, 1.3, -.62).rotation.x = -.12;
+			t(new Wo(.03, .03, 2.2, 6), steel, side * 1.2, 1.05, -.7).rotation.x = Math.PI / 2;
+			t(new Cc(.07, 8, 6), side < 0 ? red : green, side * .98, .9, 2.2);
+			t(new xx(.1, .12, 4.4, 2, .04), stripe, side * 1.3, .7, -.15);
+		}
+		t(new xx(1.4, .18, .5, 3, .08), seat, 0, .98, -1.4);
+		t(new Tc(.2, .028, 8, 22), dark, .4, 1.45, .46).rotation.x = -.5;
+		t(new Wo(.05, .05, .5, 8), steel, 0, 1.1, 3.0);
+		t(new Tc(.9, .03, 6, 18, Math.PI).rotateY(Math.PI / 2), steel, 0, .95, -2.55);
+		for (let side of [-.62, .62]) {
+			t(new xx(.5, .7, .7, 3, .16), dark, side, .95, -3.05);
+			t(new Wo(.07, .07, .85, 8), steel, side, .35, -3.28);
+			t(new Wo(.18, .18, .06, 14), dark, side, -.15, -3.3).rotation.z = Math.PI / 2;
+			t(new Wo(.025, .16, .6, 3), steel, side, 1.3, -3.0);
+		}
+		t(new Cc(.08, 8, 6), new Xi({ color: new z(4, 4, 3.4) }), 0, 1.95, -.4);
+		t(new Wo(.025, .025, .9, 6), steel, 0, 1.5, -.4);
+		return {
 			root: e,
-			canopy: s,
+			canopy: wind,
 			gear: 0
 		};
 	}
@@ -35276,6 +35298,90 @@ void main() {
 			en: `The fastest thing on three islands.`
 		},
 		{
+			id: `zephyr`,
+			name: `Zephyr D1`,
+			shape: `compact`,
+			price: 34000,
+			mass: 1040,
+			power: 1.02,
+			top: 66,
+			armour: 0.9,
+			grip: 1.22,
+			color: 15887133,
+			de: `Leicht, quirlig, driftet um jede Ecke.`,
+			en: `Light, lively, slides around every corner.`
+		},
+		{
+			id: `comet`,
+			name: `Comet Coupé`,
+			shape: `sport`,
+			price: 52000,
+			mass: 1380,
+			power: 1.24,
+			top: 80,
+			armour: 1,
+			grip: 1.1,
+			color: 1357990,
+			de: `Schnelles Coupé für lange Landstraßen.`,
+			en: `A fast coupé for long country roads.`
+		},
+		{
+			id: `bison`,
+			name: `Bison Panzer`,
+			shape: `suv`,
+			price: 96000,
+			mass: 2600,
+			power: 1.18,
+			top: 64,
+			armour: 2.4,
+			grip: 1.02,
+			color: 3817544,
+			de: `Gepanzert wie ein Tresor. Rammt alles weg.`,
+			en: `Armoured like a vault. Rams everything aside.`
+		},
+		{
+			id: `viper`,
+			name: `Viper R`,
+			shape: `muscle`,
+			price: 128000,
+			mass: 1580,
+			power: 1.55,
+			top: 90,
+			armour: 1.2,
+			grip: 1,
+			color: 8199979,
+			de: `Brüllender V8 mit Heckantrieb. Nichts für Anfänger.`,
+			en: `Roaring V8, rear drive. Not for beginners.`
+		},
+		{
+			id: `phantom`,
+			name: `Phantom GTR`,
+			shape: `super`,
+			price: 320000,
+			mass: 1330,
+			power: 1.9,
+			top: 104,
+			armour: 0.95,
+			grip: 1.2,
+			color: 1777467,
+			de: `Flüsterleise bis 200, dann Gewitter.`,
+			en: `Whisper quiet to 200, then thunder.`
+		},
+		{
+			id: `aurora`,
+			name: `Aurora LM`,
+			shape: `super`,
+			price: 480000,
+			mass: 1300,
+			power: 2.15,
+			top: 112,
+			armour: 1,
+			grip: 1.28,
+			color: 15254855,
+			de: `Le-Mans-Technik mit Straßenzulassung.`,
+			en: `Le Mans engineering with number plates.`
+		},
+		{
 			id: `shadow`,
 			name: `Shadow X-1000`,
 			shape: `super`,
@@ -35364,6 +35470,27 @@ void main() {
 			de: `Chassis`,
 			en: `Chassis`,
 			price: 8e3
+		},
+		{
+			id: `weight`,
+			icon: `reset`,
+			de: `Leichtbau`,
+			en: `Lightweight`,
+			price: 9e3
+		},
+		{
+			id: `aero`,
+			icon: `waves`,
+			de: `Aerodynamik`,
+			en: `Aerodynamics`,
+			price: 7500
+		},
+		{
+			id: `ecu`,
+			icon: `light`,
+			de: `Motorsteuerung`,
+			en: `Engine tune`,
+			price: 11e3
 		}
 	], $x = [
 		{
@@ -35500,9 +35627,10 @@ void main() {
 			return {
 				...t,
 				color: e.colors[t.id] ?? t.color,
-				power: t.power * (1 + n(t.id, `engine`) * .09),
-				top: t.id === `shadowUltra` ? 1e4 / 3.6 : t.id === `shadow` ? (600 + 400 * Math.min(3, n(t.id, `engine`)) / 3) / 3.6 : t.top * (1 + n(t.id, `engine`) * .04),
-				grip: t.grip * (1 + n(t.id, `tyres`) * .05 + n(t.id, `stability`) * .04),
+				power: t.power * (1 + n(t.id, `engine`) * .09 + n(t.id, `ecu`) * .06),
+					mass: t.mass * (1 - n(t.id, `weight`) * .04),
+				top: t.id === `shadowUltra` ? 1e4 / 3.6 : t.id === `shadow` ? (600 + 400 * Math.min(3, n(t.id, `engine`)) / 3) / 3.6 : t.top * (1 + n(t.id, `engine`) * .04 + n(t.id, `aero`) * .025),
+				grip: t.grip * (1 + n(t.id, `tyres`) * .05 + n(t.id, `stability`) * .04 + n(t.id, `aero`) * .02),
 				armour: t.armour * (1 + n(t.id, `armour`) * .25 + n(t.id, `chassis`) * .12),
 				nitro: 1 + n(t.id, `nitro`) * .35,
 				cooling: 1 + n(t.id, `cooling`) * .3

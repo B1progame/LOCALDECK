@@ -552,6 +552,105 @@ html.np-compact .np-gear{bottom:calc(var(--safe-b) + 7px);min-height:32px;font-s
 </style>
 </head>
 <body>
+<style id="np-phone-ui">
+/* Phone HUD v2: the same dark glass look, with accent edges, glowing pads and a portrait layout that no longer collides.
+   Applies to touch devices in both orientations (landscape is the main way to play). */
+@media (pointer: coarse), (hover: none) and (max-width: 1000px) {
+  .hud, .touch { --np-glow: 0 6px 18px rgba(0,0,0,.45); }
+  .hud .chip.wallet {
+    background: linear-gradient(135deg, rgba(255,106,31,.22), rgba(12,16,28,.78) 46%), rgba(12,16,28,.78);
+    border: 1px solid rgba(255,160,90,.38); border-left: 3px solid #ff6a1f; box-shadow: var(--np-glow);
+  }
+  .hud .chip.wallet .loot b { text-shadow: 0 0 14px rgba(255,150,60,.55); letter-spacing: .01em; }
+  .hud .chip.wallet .saved b { color: #5dffa0; }
+  .hud .corner button {
+    background: linear-gradient(180deg, rgba(34,44,66,.86), rgba(10,15,26,.88)); border: 1px solid rgba(255,255,255,.2);
+    box-shadow: var(--np-glow), inset 0 1px 0 rgba(255,255,255,.14); transition: transform .12s, background .12s;
+  }
+  .hud .corner button:active { transform: scale(.9); background: linear-gradient(180deg, #ff8a2b, #e0440c); }
+  .hud #map { border: 2px solid rgba(255,255,255,.55); box-shadow: 0 0 0 3px rgba(10,15,26,.7), 0 6px 20px rgba(0,0,0,.55), 0 0 18px rgba(80,170,255,.25); }
+  .hud #dash { filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); }
+  .hud #status { background: rgba(9,15,25,.78); border: 1px solid rgba(255,255,255,.16); box-shadow: var(--np-glow); }
+  .hud .stars .ic { filter: drop-shadow(0 0 5px rgba(255,200,60,.8)); }
+  .hud .objective, .hud .job {
+    background: linear-gradient(90deg, rgba(255,106,31,.3), rgba(9,15,25,.82) 38%); border: 1px solid rgba(255,255,255,.16);
+    border-left: 3px solid #ff6a1f; border-radius: 10px; box-shadow: var(--np-glow); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .hud .gadget:not(:empty), .np-gear {
+    background: linear-gradient(180deg, rgba(34,44,66,.9), rgba(10,15,26,.92)); border: 1px solid rgba(120,200,255,.42);
+    border-radius: 12px; box-shadow: var(--np-glow), 0 0 14px rgba(70,170,255,.18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .hud .gadget:not(:empty):active, .hud .gadget.ready { border-color: #6fd4ff; }
+  .hud .prompt {
+    background: linear-gradient(180deg, rgba(34,44,66,.92), rgba(10,15,26,.94)); border: 1px solid rgba(255,255,255,.28); border-radius: 12px;
+    box-shadow: var(--np-glow); font-weight: 800; letter-spacing: .02em;
+  }
+  .touch .pad {
+    border: 2px solid rgba(255,255,255,.34); box-shadow: 0 6px 16px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.2), inset 0 -8px 14px rgba(0,0,0,.35);
+    font-weight: 900; letter-spacing: .06em; text-shadow: 0 1px 3px rgba(0,0,0,.7); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+    transition: transform .08s, box-shadow .08s, background .08s;
+  }
+  .touch .pad-up { background: radial-gradient(circle at 50% 30%, #ffa04a, #ee4b0c 72%); border-color: #ffd0a6; box-shadow: 0 0 20px rgba(255,106,31,.55), 0 6px 16px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.3); }
+  .touch .pad-down { background: radial-gradient(circle at 50% 30%, #ff6b6b, #8f1523 78%); border-color: #ffb3b3; }
+  .touch .pad-jump { background: radial-gradient(circle at 50% 30%, #b78bff, #4b2a9a 78%); border-color: #d9c4ff; }
+  .touch .pad-boost { background: radial-gradient(circle at 50% 30%, #6fe6ff, #0d6f9c 78%); border-color: #b6f1ff; box-shadow: 0 0 20px rgba(60,200,255,.5), 0 6px 16px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.3); }
+  .touch .pad.on { transform: scale(.9); filter: brightness(1.35); box-shadow: 0 0 26px rgba(255,255,255,.55), inset 0 6px 14px rgba(0,0,0,.35); }
+  .touch .stick { border: 2px solid rgba(255,255,255,.4); background: radial-gradient(circle, rgba(255,255,255,.14), rgba(255,255,255,.04)); box-shadow: 0 0 18px rgba(255,255,255,.12); }
+}
+/* same look whenever the compact landscape layout is active, even with a mouse */
+  html.np-compact .hud, html.np-compact .touch { --np-glow: 0 6px 18px rgba(0,0,0,.45); }
+  html.np-compact .hud .chip.wallet {
+    background: linear-gradient(135deg, rgba(255,106,31,.22), rgba(12,16,28,.78) 46%), rgba(12,16,28,.78);
+    border: 1px solid rgba(255,160,90,.38); border-left: 3px solid #ff6a1f; box-shadow: var(--np-glow);
+  }
+  html.np-compact .hud .chip.wallet .loot b { text-shadow: 0 0 14px rgba(255,150,60,.55); letter-spacing: .01em; }
+  html.np-compact .hud .chip.wallet .saved b { color: #5dffa0; }
+  html.np-compact .hud .corner button {
+    background: linear-gradient(180deg, rgba(34,44,66,.86), rgba(10,15,26,.88)); border: 1px solid rgba(255,255,255,.2);
+    box-shadow: var(--np-glow), inset 0 1px 0 rgba(255,255,255,.14); transition: transform .12s, background .12s;
+  }
+  html.np-compact .hud .corner button:active { transform: scale(.9); background: linear-gradient(180deg, #ff8a2b, #e0440c); }
+  html.np-compact .hud #map { border: 2px solid rgba(255,255,255,.55); box-shadow: 0 0 0 3px rgba(10,15,26,.7), 0 6px 20px rgba(0,0,0,.55), 0 0 18px rgba(80,170,255,.25); }
+  html.np-compact .hud #dash { filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); }
+  html.np-compact .hud #status { background: rgba(9,15,25,.78); border: 1px solid rgba(255,255,255,.16); box-shadow: var(--np-glow); }
+  html.np-compact .hud .stars .ic { filter: drop-shadow(0 0 5px rgba(255,200,60,.8)); }
+  html.np-compact .hud .objective, html.np-compact .hud .job {
+    background: linear-gradient(90deg, rgba(255,106,31,.3), rgba(9,15,25,.82) 38%); border: 1px solid rgba(255,255,255,.16);
+    border-left: 3px solid #ff6a1f; border-radius: 10px; box-shadow: var(--np-glow); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  html.np-compact .hud .gadget:not(:empty), html.np-compact .np-gear {
+    background: linear-gradient(180deg, rgba(34,44,66,.9), rgba(10,15,26,.92)); border: 1px solid rgba(120,200,255,.42);
+    border-radius: 12px; box-shadow: var(--np-glow), 0 0 14px rgba(70,170,255,.18); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  html.np-compact .hud .gadget:not(:empty):active, html.np-compact .hud .gadget.ready { border-color: #6fd4ff; }
+  html.np-compact .hud .prompt {
+    background: linear-gradient(180deg, rgba(34,44,66,.92), rgba(10,15,26,.94)); border: 1px solid rgba(255,255,255,.28); border-radius: 12px;
+    box-shadow: var(--np-glow); font-weight: 800; letter-spacing: .02em;
+  }
+  html.np-compact .touch .pad {
+    border: 2px solid rgba(255,255,255,.34); box-shadow: 0 6px 16px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.2), inset 0 -8px 14px rgba(0,0,0,.35);
+    font-weight: 900; letter-spacing: .06em; text-shadow: 0 1px 3px rgba(0,0,0,.7); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+    transition: transform .08s, box-shadow .08s, background .08s;
+  }
+  html.np-compact .touch .pad-up { background: radial-gradient(circle at 50% 30%, #ffa04a, #ee4b0c 72%); border-color: #ffd0a6; box-shadow: 0 0 20px rgba(255,106,31,.55), 0 6px 16px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.3); }
+  html.np-compact .touch .pad-down { background: radial-gradient(circle at 50% 30%, #ff6b6b, #8f1523 78%); border-color: #ffb3b3; }
+  html.np-compact .touch .pad-jump { background: radial-gradient(circle at 50% 30%, #b78bff, #4b2a9a 78%); border-color: #d9c4ff; }
+  html.np-compact .touch .pad-boost { background: radial-gradient(circle at 50% 30%, #6fe6ff, #0d6f9c 78%); border-color: #b6f1ff; box-shadow: 0 0 20px rgba(60,200,255,.5), 0 6px 16px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.3); }
+  html.np-compact .touch .pad.on { transform: scale(.9); filter: brightness(1.35); box-shadow: 0 0 26px rgba(255,255,255,.55), inset 0 6px 14px rgba(0,0,0,.35); }
+  html.np-compact .touch .stick { border: 2px solid rgba(255,255,255,.4); background: radial-gradient(circle, rgba(255,255,255,.14), rgba(255,255,255,.04)); box-shadow: 0 0 18px rgba(255,255,255,.12); }
+/* Portrait phones: dashboard and car status sit under the wallet, away from the thumbs and the joystick. */
+@media (orientation: portrait) and (pointer: coarse), (orientation: portrait) and (hover: none) and (max-width: 1000px) {
+  .hud #dash { top: calc(var(--np-top) + 64px); bottom: auto; left: var(--np-left); width: 84px; }
+  .hud #status { top: calc(var(--np-top) + 64px); bottom: auto; left: calc(var(--np-left) + 90px); width: 40px; }
+  .hud .center { top: calc(var(--np-top) + 64px); left: calc(var(--np-left) + 140px); right: calc(var(--np-right) + var(--np-rail, 52px) + 5px); justify-items: start; }
+  body.playing .touch .zone { top: 40%; height: auto; bottom: 0; width: 46%; }
+  .hud .prompt { bottom: calc(var(--np-bottom) + 50px); left: 50%; right: auto; transform: translateX(-50%); max-width: 46%; }
+}
+/* Landscape phones: the gadget/weapon bar and pads keep clear of each other. */
+@media (orientation: landscape) and (max-height: 430px) and (pointer: coarse), (orientation: landscape) and (max-height: 430px) and (hover: none) {
+  html.np-compact .hud .gadget:not(:empty) { right: calc(var(--np-right) + var(--pad-stack) + 10px); width: min(230px, 28vw); }
+}
+</style>
 <script id="np-compact-layout">(function(){function layout(){var w=window.innerWidth,h=window.innerHeight,t=(navigator.maxTouchPoints||0)>0||'ontouchstart' in window||matchMedia('(any-pointer: coarse)').matches;document.documentElement.classList.toggle('np-compact',w>h&&((w<=1500&&h<=850)||(t&&w<=1700&&h<=900)));}layout();window.addEventListener('resize',layout);window.addEventListener('orientationchange',layout);if(window.visualViewport)window.visualViewport.addEventListener('resize',layout);})();</script>
 <div id="loading">NIGHT PURSUIT …</div>
 <div id="flash"></div>
