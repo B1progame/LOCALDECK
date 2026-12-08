@@ -34842,6 +34842,7 @@ void main() {
 			owner: null
 		};
 	}
+	let npHeliBoom = null;
 	function zx(e, t = Rx(e)) {
 		let n = Ix(), r = t.lamp, i = {}, a = new ca(new Go(1, 1, 28, 1, !0).translate(0, -.5, 0), new Xi({
 			color: 12375295,
@@ -34865,10 +34866,15 @@ void main() {
 			aimX: 0,
 			aimZ: 0
 		}, s = new R(0, -1, 0), c = new R(), l = 0;
+		const hideNow = () => { e.remove(n.root, a), t.owner === i && (t.owner = null, r.intensity = 0); };
 		return {
 			state: o,
 			root: n.root,
+			down(c) {
+				o.active && !o.fall && (o.fall = .001, o.spin = 4 + Math.random() * 3);
+			},
 			show(s, c) {
+				if (!s && o.fall) return;
 				s !== o.active && (o.active = s, s ? (Object.assign(o, {
 					x: c.x - 160,
 					y: 60,
@@ -34880,9 +34886,18 @@ void main() {
 			},
 			update(e, u, { sees: d, gun: f, ground: p }) {
 				if (!o.active) return null;
+				if (o.fall) {
+					o.fall += e, o.vy = (o.vy || 0) - 16 * e, o.y += o.vy * e, o.x += o.vx * e * .5, o.z += o.vz * e * .5, o.yaw += o.spin * e;
+					n.root.position.set(o.x, o.y, o.z), n.root.rotation.set(0, o.yaw, 0), n.body.rotation.set(.5 + o.fall * .3, 0, Math.sin(o.fall * 5) * .6), n.rotor.rotation.y += e * 12, n.tail.rotation.x += e * 40, n.red.visible = !0;
+					npHeliBoom && npHeliBoom(o.x, o.y, o.z, !1);
+					if (o.y <= p + 1.5 || o.fall > 7) {
+						npHeliBoom && npHeliBoom(o.x, Math.max(o.y, p + 1), o.z, !0), o.fall = 0, o.vy = 0, o.vx = o.vz = 0, n.body.rotation.set(0, 0, 0), o.active = !1, hideNow();
+					}
+					return null;
+				}
 				l += e, o.angle += e * .22;
-				let m = f && d ? 24 : 34, h = u.x + Math.sin(o.angle) * m + u.vx * 1.1, g = u.z + Math.cos(o.angle) * m + u.vz * 1.1, _ = (h - o.x) * .55 - o.vx * 1.1, v = (g - o.z) * .55 - o.vz * 1.1, y = Math.hypot(_, v);
-				y > 22 && (_ *= 22 / y, v *= 22 / y), o.vx += _ * e, o.vz += v * e, o.x += o.vx * e, o.z += o.vz * e, o.y = tb(o.y, Math.max(p, u.y) + (f ? 21 : 29) + Math.sin(l * .9) * 1.2, .7, e);
+				let m = f && d ? 24 : 34, h = u.x + Math.sin(o.angle) * m + u.vx * 1.1, g = u.z + Math.cos(o.angle) * m + u.vz * 1.1, _ = (h - o.x) * .38 - o.vx * 1.1, v = (g - o.z) * .38 - o.vz * 1.1, y = Math.hypot(_, v);
+				y > 15 && (_ *= 15 / y, v *= 15 / y), o.vx += _ * e, o.vz += v * e, o.x += o.vx * e, o.z += o.vz * e, o.y = tb(o.y, Math.max(p, u.y) + (f ? 21 : 29) + Math.sin(l * .9) * 1.2, .7, e);
 				let b = Math.atan2(u.x - o.x, u.z - o.z) + (f && d ? -.9 : 0);
 				o.yaw += nb(b, o.yaw) * Math.min(1, e * 1.6), n.root.position.set(o.x, o.y, o.z), n.root.rotation.y = o.yaw;
 				let x = o.vx * Math.sin(o.yaw) + o.vz * Math.cos(o.yaw), S = o.vx * Math.cos(o.yaw) - o.vz * Math.sin(o.yaw);
@@ -35193,6 +35208,13 @@ void main() {
 		};
 	}
 	let Jx = new R(.36, .6, -.32);
+	function npCockpitStyle(spec) {
+		if (!spec) return `modern`;
+		if (spec.id === `shadow` || spec.id === `shadowUltra`) return `shadow`;
+		if (spec.shape === `super` || (spec.price || 0) >= 250000) return `tech`;
+		if ([`muscle`, `pickup`, `sedan`].includes(spec.shape) || (spec.price || 0) > 0 && spec.price <= 6000) return `classic`;
+		return `modern`;
+	}
 	function Yx() {
 		let e = new tr(), t = (e) => new Hc(e), n = t({
 			color: 1513242,
@@ -35262,14 +35284,75 @@ void main() {
 		function v(e, t, n, r, i) {
 			e.strokeStyle = `rgba(255,255,255,.16)`, e.lineWidth = 9, e.beginPath(), e.arc(t, 68, 50, Math.PI * .75, Math.PI * 2.25), e.stroke(), e.strokeStyle = n > .85 ? `#ff4030` : `#5fe0ff`, e.beginPath(), e.arc(t, 68, 50, Math.PI * .75, Math.PI * (.75 + 1.5 * Math.min(1, n))), e.stroke(), e.fillStyle = `#fff`, e.font = `italic 800 34px system-ui, sans-serif`, e.fillText(i, t, 68), e.font = `700 12px system-ui, sans-serif`, e.fillStyle = `rgba(255,255,255,.6)`, e.fillText(r, t, 96);
 		}
+		const wood = t({ color: 6044706, roughness: .45 }), chromeMat = t({ color: 15264218, roughness: .12, metalness: 1 }), carbon = t({ color: 1049108, roughness: .35, metalness: .3 });
+		const woodBar = l(new xx(1.45, .05, .1, 2, .02), wood, 0, .915, .13), woodSide = [-1, 1].map((q) => l(new xx(.5, .035, .09, 2, .015), wood, q * .55, .8, .14));
+		const chromeRing = l(new Tc(.185, .012, 8, 36), chromeMat, .36, .368, .27);
+		const chromeRing2 = l(new Tc(.115, .01, 8, 28), chromeMat, -.13, .34, .285);
+		const carbonStrip = l(new xx(1.4, .04, .16, 2, .01), carbon, 0, .895, .12), shiftLights = [0, 1, 2, 3, 4, 5, 6, 7].map((q) => l(new Vo(.028, .016, .012), new Xi({ color: q < 3 ? 3014488 : q < 6 ? 16762912 : 16724016 }), .36 + (q - 3.5) * .04, .445, .27));
+		const hud = f(512, 256), hudMat = new Xi({ map: hud.texture, transparent: !0, depthWrite: !1, blending: 2, toneMapped: !1 }), hudMesh = l(new yc(.62, .31), hudMat, .36, 1.02, .62);
+		hudMesh.rotation.set(-.12, Math.PI, 0), hudMesh.renderOrder = 5;
+		let mode = `modern`, hudLast = 0;
+		const setStyle = (name) => {
+			mode = name;
+			const classic = name === `classic`, tech = name === `tech`, shadow = name === `shadow`;
+			n.color.set(classic ? 3876374 : tech ? 592137 : 1513242), r.color.set(classic ? 5909048 : tech ? 1380637 : 2368554), s.color.set(classic ? 14064728 : tech ? 16724016 : shadow ? 3014638 : 11740702);
+			woodBar.visible = classic, woodSide.forEach((q) => q.visible = classic), chromeRing.visible = classic, chromeRing2.visible = classic;
+			carbonStrip.visible = tech || shadow, shiftLights.forEach((q) => q.visible = tech), hudMesh.visible = shadow;
+			g.scale.set(classic ? .98 : tech ? .94 : .9, classic ? .98 : tech ? .8 : .9, 1), _ = 0, hudLast = 0;
+		};
+		setStyle(`modern`);
+		const face = (q, cx, cy, rad, val, max, step, label, minor, red) => {
+			q.fillStyle = `#efe6cf`, q.beginPath(), q.arc(cx, cy, rad, 0, 7), q.fill(), q.strokeStyle = `#2a2118`, q.lineWidth = 3, q.stroke();
+			q.fillStyle = `#2a2118`, q.textAlign = `center`, q.textBaseline = `middle`, q.font = `700 11px Georgia, serif`;
+			for (let k = 0; k <= max; k += minor) {
+				const a = Math.PI * .8 + k / max * Math.PI * 1.4, major = k % step === 0;
+				q.strokeStyle = red && k >= red ? `#b3261e` : `#2a2118`, q.lineWidth = major ? 2.5 : 1, q.beginPath(), q.moveTo(cx + Math.cos(a) * (rad - (major ? 11 : 7)), cy + Math.sin(a) * (rad - (major ? 11 : 7))), q.lineTo(cx + Math.cos(a) * (rad - 3), cy + Math.sin(a) * (rad - 3)), q.stroke();
+				major && q.fillText(String(label ? k / label : k), cx + Math.cos(a) * (rad - 21), cy + Math.sin(a) * (rad - 21));
+			}
+			const a = Math.PI * .8 + Math.min(1, Math.max(0, val / max)) * Math.PI * 1.4;
+			q.strokeStyle = `#c4351a`, q.lineWidth = 3, q.beginPath(), q.moveTo(cx - Math.cos(a) * 8, cy - Math.sin(a) * 8), q.lineTo(cx + Math.cos(a) * (rad - 8), cy + Math.sin(a) * (rad - 8)), q.stroke(), q.fillStyle = `#2a2118`, q.beginPath(), q.arc(cx, cy, 5, 0, 7), q.fill();
+		};
 		return {
 			group: e,
 			paint: c,
+			setStyle,
 			update(e, t) {
 				if (g.rotation.z = e.steer * 2.1, t - _ < .08) return;
 				_ = t;
-				let n = p.g;
-				n.fillStyle = `#070b12`, n.fillRect(0, 0, 384, 128), n.textAlign = `center`, n.textBaseline = `middle`, v(n, 80, e.rpm / 7600, `U/MIN`, (e.rpm / 1e3).toFixed(1)), v(n, 304, e.kmh / 300, `KM/H`, Math.round(e.kmh)), n.fillStyle = `#ffbf2f`, n.font = `800 48px system-ui, sans-serif`, n.fillText(e.gear, 192, 66), p.texture.needsUpdate = !0, e.map && (m.g.fillStyle = `#070b12`, m.g.fillRect(0, 0, 256, 160), m.g.drawImage(e.map, 48, 0, 160, 160), m.texture.needsUpdate = !0);
+				let q = p.g;
+				q.textAlign = `center`, q.textBaseline = `middle`;
+				if (mode === `classic`) {
+					q.fillStyle = `#17110b`, q.fillRect(0, 0, 384, 128), face(q, 92, 66, 52, e.kmh, 240, 40, 0, 10), face(q, 292, 66, 52, e.rpm / 1e3, 8, 1, 0, .5, 6.5), q.fillStyle = `#ffbf2f`, q.font = `800 30px Georgia, serif`, q.fillText(e.gear, 192, 66), q.fillStyle = `rgba(255,255,255,.55)`, q.font = `700 10px Georgia, serif`, q.fillText(`km/h`, 92, 92), q.fillText(`x1000`, 292, 92);
+				} else if (mode === `tech`) {
+					q.fillStyle = `#04060a`, q.fillRect(0, 0, 384, 128);
+					const fill = Math.min(1, e.rpm / 7600);
+					for (let k = 0; k < 30; k++) q.fillStyle = k / 30 < fill ? (k < 18 ? `#35f0a0` : k < 25 ? `#ffd23f` : `#ff3b30`) : `rgba(255,255,255,.08)`, q.fillRect(14 + k * 12, 10, 9, 18);
+					q.fillStyle = `#fff`, q.font = `italic 800 62px system-ui, sans-serif`, q.fillText(Math.round(e.kmh), 192, 74), q.font = `700 13px system-ui, sans-serif`, q.fillStyle = `rgba(255,255,255,.6)`, q.fillText(`KM/H`, 192, 110), q.fillStyle = `#ff3b30`, q.fillRect(18, 44, 62, 62), q.fillStyle = `#fff`, q.font = `800 46px system-ui, sans-serif`, q.fillText(e.gear, 49, 76);
+					q.fillStyle = `rgba(255,255,255,.12)`, q.fillRect(300, 52, 68, 10), q.fillRect(300, 78, 68, 10), q.fillStyle = `#5fe0ff`, q.fillRect(300, 52, 68 * Math.min(1, (e.nitro ?? 100) / 100), 10), q.fillStyle = `#35f0a0`, q.fillRect(300, 78, 68 * Math.min(1, (e.health ?? 100) / 100), 10), q.font = `700 11px system-ui, sans-serif`, q.fillStyle = `rgba(255,255,255,.6)`, q.fillText(`BOOST`, 334, 44), q.fillText(`HULL`, 334, 70);
+				} else if (mode === `shadow`) {
+					q.fillStyle = `#03080b`, q.fillRect(0, 0, 384, 128), v(q, 80, e.rpm / 7600, `RPM`, (e.rpm / 1e3).toFixed(1)), q.fillStyle = `#62ffd0`, q.font = `800 40px system-ui, sans-serif`, q.fillText(e.gear, 192, 40), q.font = `700 12px system-ui, sans-serif`, q.fillStyle = `rgba(98,255,208,.7)`, q.fillText(`SPECTRE LINK`, 192, 100);
+					v(q, 304, e.kmh / 300, `KM/H`, Math.round(e.kmh));
+				} else {
+					q.fillStyle = `#070b12`, q.fillRect(0, 0, 384, 128), v(q, 80, e.rpm / 7600, `U/MIN`, (e.rpm / 1e3).toFixed(1)), v(q, 304, e.kmh / 300, `KM/H`, Math.round(e.kmh)), q.fillStyle = `#ffbf2f`, q.font = `800 48px system-ui, sans-serif`, q.fillText(e.gear, 192, 66);
+				}
+				p.texture.needsUpdate = !0;
+				if (mode === `classic`) {
+					const z = m.g;
+					z.fillStyle = `#17110b`, z.fillRect(0, 0, 256, 160), z.fillStyle = `#efe6cf`, z.fillRect(20, 40, 216, 70), z.fillStyle = `#2a2118`, z.font = `700 13px Georgia, serif`, z.textAlign = `center`;
+					for (let k = 0; k < 9; k++) z.fillText(String(88 + k * 2.5), 36 + k * 23, 92);
+					z.font = `800 16px Georgia, serif`, z.fillText(`FM`, 128, 62), z.strokeStyle = `#c4351a`, z.lineWidth = 3, z.beginPath(), z.moveTo(60 + (t * 12 % 130), 46), z.lineTo(60 + (t * 12 % 130), 108), z.stroke(), m.texture.needsUpdate = !0;
+				} else if (e.map) m.g.fillStyle = `#070b12`, m.g.fillRect(0, 0, 256, 160), m.g.drawImage(e.map, 48, 0, 160, 160), m.texture.needsUpdate = !0;
+				if (mode === `shadow` && t - hudLast > .06) {
+					hudLast = t;
+					const h2 = hud.g;
+					h2.clearRect(0, 0, 512, 256), h2.textAlign = `center`, h2.textBaseline = `middle`, h2.strokeStyle = `rgba(98,255,208,.55)`, h2.lineWidth = 2, h2.strokeRect(6, 6, 500, 244);
+					h2.fillStyle = `#62ffd0`, h2.shadowColor = `#62ffd0`, h2.shadowBlur = 10, h2.font = `italic 800 96px system-ui, sans-serif`, h2.fillText(Math.round(e.kmh), 256, 108), h2.font = `700 20px system-ui, sans-serif`, h2.fillText(`KM/H`, 256, 170), h2.font = `800 46px system-ui, sans-serif`, h2.fillText(e.gear, 70, 108);
+					h2.font = `700 18px system-ui, sans-serif`;
+					for (let k = 0; k < 6; k++) h2.fillStyle = k < (e.stars || 0) ? `#ff5a4a` : `rgba(98,255,208,.25)`, h2.fillText(`\u2605`, 176 + k * 32, 30);
+					h2.fillStyle = `rgba(98,255,208,.2)`, h2.fillRect(330, 200, 150, 10), h2.fillRect(330, 224, 150, 10), h2.fillStyle = `#62ffd0`, h2.fillRect(330, 200, 150 * Math.min(1, (e.health ?? 100) / 100), 10), h2.fillStyle = `#5fb8ff`, h2.fillRect(330, 224, 150 * Math.min(1, (e.nitro ?? 100) / 100), 10), h2.font = `700 14px system-ui, sans-serif`, h2.fillStyle = `#62ffd0`, h2.fillText(`HULL`, 300, 205), h2.fillText(`BOOST`, 296, 229);
+					const hd = ((e.heading || 0) * 180 / Math.PI % 360 + 360) % 360;
+					h2.fillText(`${String(Math.round(hd)).padStart(3, `0`)}\u00b0 ${[`N`, `NE`, `E`, `SE`, `S`, `SW`, `W`, `NW`][Math.round(hd / 45) % 8]}`, 110, 222), h2.shadowBlur = 0, h2.beginPath(), h2.moveTo(256, 196), h2.lineTo(244, 220), h2.lineTo(256, 213), h2.lineTo(268, 220), h2.closePath(), h2.fill(), hud.texture.needsUpdate = !0;
+				}
 			}
 		};
 	}
@@ -35982,7 +36065,7 @@ void main() {
 		if (v) {
 			r.path = null;
 			let n = tS(l / 34, 0, 1);
-			y = i.x + i.vx * n * .8, b = i.z + i.vz * n * .8;
+			y = i.x + i.vx * n * (.8 + t.stars * .1), b = i.z + i.vz * n * (.8 + t.stars * .1);
 			let a = -s * m + -c * h, o = -(-s * f + -c * p);
 			if (d < 7 && l < 22) {
 				let t = r.role === `front` ? [f * 5.4, p * 5.4] : r.role === `chase` ? [-f * 5.2, -p * 5.2] : [m * r.side * 3.1, h * r.side * 3.1];
@@ -36027,7 +36110,7 @@ void main() {
 			handbrake: !1,
 			boost: !1
 		};
-		r.stuck = Math.abs(u) < 1.4 && x > 3 && l > 9 ? r.stuck + n : Math.max(0, r.stuck - n * 2), (r.stuck > 1.3 || Math.abs(S) > 2.3 && Math.abs(u) < 6 && !v) && (r.stuck > 1.3 && (r.blocked = 3.5, r.replan = 0), r.reverse = r.stuck > 1.3 ? 1.35 : .9, r.reverseSteer = S > 0 ? 1 : -1, r.stuck = 0, r.jams++), Math.abs(S) > .9 && (x = Math.min(x, 12));
+		r.stuck = Math.abs(u) < 1.4 && x > 3 && l > 9 ? r.stuck + n : Math.max(0, r.stuck - n * 2), (r.stuck > .9 || Math.abs(S) > 2.3 && Math.abs(u) < 6 && !v) && (r.stuck > .9 && (r.blocked = 3.5, r.replan = 0), r.reverse = r.stuck > .9 ? 1.1 : .8, r.reverseSteer = S > 0 ? 1 : -1, r.stuck = 0, r.jams++), Math.abs(S) > .9 && (x = Math.min(x, 12));
 		let T = tS(1.25 - Math.max(0, u - 14) / 34, .4, 1);
 		C = tS(C, -T, T);
 		let E = 0, D = 0;
@@ -36036,7 +36119,7 @@ void main() {
 			brake: D,
 			steer: C,
 			handbrake: Math.abs(S) > 1.3 && u > 11 && u < 24,
-			boost: l > 70 && Math.abs(C) < .2 && t.stars >= 3
+			boost: l > 55 && Math.abs(C) < .25 && t.stars >= 2
 		};
 	}
 	let dS = (e) => e[Math.floor(Math.random() * e.length)], fS = (e, t) => Math.hypot(e.x - t.x, e.z - t.z), pS = (e) => `${Math.floor(e / 60)}:${String(Math.floor(e % 60)).padStart(2, `0`)}`, mS = [
@@ -40813,16 +40896,17 @@ void main() {
 		5e3,
 		25e3,
 		7e4,
-		15e4
+		15e4,
+		1e6
 	], bC = () => ({
 		wantedHeat: 0,
 		wantedTime: 0,
 		wantedRams: 0,
 		wantedCheckpoint: null
-	}), xC = (e) => Math.max(0, Math.min(5, e));
+	}), xC = (e) => Math.max(0, Math.min(6, e));
 	function SC(e) {
 		let t = +(e > 0);
-		for (let n = 2; n <= 5; n++) e >= yC[n] && (t = n);
+		for (let n = 2; n <= 6; n++) e >= yC[n] && (t = n);
 		return t;
 	}
 	function CC(e, t) {
@@ -40845,7 +40929,7 @@ void main() {
 		if (n || !e.loot) return xC(Math.max(e.forced, i));
 		let a = Math.max(0, i - e.wantedRams);
 		if (e.wantedRams = i, a && (e.wantedHeat = xC(e.wantedHeat + a), e.wantedTime = 0), e.wantedHeat > 0 && r) e.wantedTime = Math.max(0, e.wantedTime - t * 1.5);
-		else if (e.wantedHeat > 0) for (e.wantedTime += Math.max(0, t); e.wantedTime + 1e-8 >= 20 && e.wantedHeat > 0;) e.wantedTime = Math.max(0, e.wantedTime - 20), e.wantedHeat--;
+		else if (e.wantedHeat > 0) for (e.wantedTime += Math.max(0, t); e.wantedTime + 1e-8 >= (e.wantedHeat >= 6 ? 45 : 20) && e.wantedHeat > 0;) e.wantedTime = Math.max(0, e.wantedTime - (e.wantedHeat >= 6 ? 45 : 20)), e.wantedHeat--;
 		return e.wantedHeat || (e.wantedTime = 0), e.wantedHeat;
 	}
 	function EC(e, t, n = !1) {
@@ -40988,7 +41072,8 @@ void main() {
 		3,
 		4,
 		5,
-		7
+		7,
+		9
 	], UC = [
 		null,
 		{
@@ -41054,6 +41139,21 @@ void main() {
 				accuracy: .72,
 				burst: 5,
 				range: 55
+			}
+		},
+		{
+			de: `Militär`,
+			en: `Military`,
+			kind: `suv`,
+			color: 4936480,
+			mass: 3800,
+			power: 1.75,
+			armour: 3.8,
+			gun: {
+				every: 1.3,
+				accuracy: .8,
+				burst: 8,
+				range: 70
 			}
 		}
 	], WC = {
@@ -41193,6 +41293,30 @@ void main() {
 		_.points.material.opacity = .34, r.add(_.points, v.points, y.points, b.points);
 		let S = Bx(r), C = Rx(r), w = [zx(r, C), zx(r, C)], T = new ru(16773334, 420, 60, .52, .55, 1.5);
 		r.add(T, T.target);
+		const npJets = [-1, 1].map((side) => {
+			const m = Gx();
+			return m.root.scale.setScalar(1.3), m.root.rotation.order = `YXZ`, { m, side, on: !1, x: 0, y: 130, z: 0, yaw: 0, bank: 0, wx: 0, wz: 0, mode: 0, fire: 2, salvo: 0 };
+		});
+		const npJetStep = (dt, f, want) => {
+			for (const j of npJets) {
+				if (!want) { j.on && (j.on = !1, r.remove(j.m.root)); continue; }
+				if (!j.on) {
+					const ang = Math.random() * 6.283;
+					j.on = !0, j.x = f.x + Math.sin(ang) * 900, j.z = f.z + Math.cos(ang) * 900, j.y = 150, j.yaw = Math.atan2(f.x - j.x, f.z - j.z), j.mode = 0, j.fire = 3 + Math.random() * 2, r.add(j.m.root);
+				}
+				j.mode === 0 && (j.wx = f.x + f.vx * 1.5 + j.side * 14, j.wz = f.z + f.vz * 1.5);
+				const dx = j.wx - j.x, dz = j.wz - j.z, dist = Math.hypot(dx, dz), diff = nb(Math.atan2(dx, dz), j.yaw), turn = Qy(diff, -.85 * dt, .85 * dt);
+				j.yaw += turn, j.bank += (Qy(-diff * 1.6, -.9, .9) - j.bank) * Math.min(1, dt * 3);
+				j.x += Math.sin(j.yaw) * 85 * dt, j.z += Math.cos(j.yaw) * 85 * dt, j.y += ((j.mode === 0 ? 70 + j.side * 10 : 130) + Math.max(0, qb(j.x, j.z)) - j.y) * Math.min(1, dt * .6);
+				j.m.root.position.set(j.x, j.y, j.z), j.m.root.rotation.set(0, j.yaw, j.bank);
+				const pd = Math.hypot(f.x - j.x, f.z - j.z), aligned = Math.abs(nb(Math.atan2(f.x - j.x, f.z - j.z), j.yaw)) < .3;
+				if (j.mode === 0 && pd < 90 || j.mode === 1 && dist < 120) {
+					j.mode = 1 - j.mode;
+					if (j.mode === 1) { const ang = Math.random() * 6.283; j.wx = f.x + Math.sin(ang) * 800, j.wz = f.z + Math.cos(ang) * 800; }
+				}
+				j.fire -= dt, j.mode === 0 && aligned && pd > 50 && pd < 360 && j.fire <= 0 && (at({ x: j.x, y: j.y - 3, z: j.z }, .62), j.salvo++ >= 5 ? (j.salvo = 0, j.fire = 3.5 + Math.random() * 2) : j.fire = .09);
+			}
+		};
 		let E = [0, 1].map(() => {
 			let e = new au(16719888, 0, 30, 1.7);
 			return r.add(e), e;
@@ -41326,7 +41450,7 @@ void main() {
 		});
 		M.spec = fe;
 		let pe = [], me = [], he = [], ge = [], _e = [], ve = Yx();
-		ve.paint.color.set(fe.color), r.add(ve.group), ve.group.visible = !1;
+		ve.paint.color.set(fe.color), ve.setStyle(npCockpitStyle(fe)), r.add(ve.group), ve.group.visible = !1;
 		let ye = Mx(r);
 		ye.root.visible = !1;
 		let be = {
@@ -41659,7 +41783,7 @@ void main() {
 						for (let k = 0; k < 8; k++) y.emit(v.x, v.y + .65, v.z, 0, 1.5, 0, .25, 8969727);
 						if (p.target.state) {
 							N.heliGone = 45;
-							p.target.show(false, M);
+							p.target.down(M);
 							Re(Q(`HELIKOPTER ABGEDRÄNGT`, `HELICOPTER DISABLED`));
 						} else {
 							p.target.dead = true;
@@ -42239,7 +42363,7 @@ void main() {
 			if (shadowCloak) {
 				N.known.age = 99;
 				for (const cop of pe) cop.brain.sees = false;
-				for (const heli of w) heli.show(false, M);
+				for (const heli of w) heli.down(M);
 			}
 			Re(shadowCloak ? Q(`TARNMODUS AKTIV`, `CLOAK ACTIVE`) : Q(`TARNMODUS AUS`, `CLOAK OFF`));
 			return true;
@@ -42281,7 +42405,7 @@ void main() {
 				mass: e.mass,
 				power: e.power,
 				top: e.top
-			}), M.spec = e, M.vehicle.state.manual = Me.manual, ie(M), ve.paint.color.set(e.color);
+			}), M.spec = e, M.vehicle.state.manual = Me.manual, ie(M), ve.paint.color.set(e.color), ve.setStyle(npCockpitStyle(e));
 		}
 		let Le;
 		function Re(e, t = ``) {
@@ -42405,8 +42529,12 @@ void main() {
 			...pe,
 			...me
 		].every((t) => Math.hypot(t.x - e.x, t.z - e.z) > 14);
+		npHeliBoom = (px, py, pz, big) => {
+			for (let k = 0; k < (big ? 70 : 2); k++) (big ? b : y).emit(px, py, pz, (Math.random() - .5) * (big ? 18 : 3), (Math.random() - (big ? .3 : .9)) * (big ? 14 : 2), (Math.random() - .5) * (big ? 18 : 3), big ? 1 : .5, big ? (Math.random() > .5 ? 16742938 : 16765514) : 3355443);
+			big && g.blast(Math.hypot(px - M.x, pz - M.z));
+		};
 		function Ye(e, t = !1) {
-			let n = Qy(N.stars - +(Math.random() < .35), 1, 5), r = UC[n], i = re(r.kind, r.color, e, {
+			let n = Qy(N.stars - +(Math.random() < .35), 1, 6), r = UC[n], i = re(r.kind, r.color, e, {
 				police: !0,
 				mass: r.mass,
 				power: r.power * Ne().power
@@ -42685,7 +42813,7 @@ void main() {
 						if (++N.heliHits < 30) return;
 						N.heliHits = 0, N.heliGone = 45, N.rammed += 2, g.blast(Math.hypot(e.x - M.x, e.z - M.z));
 						for (let t = 0; t < 60; t++) b.emit(e.x, e.y, e.z, (Math.random() - .5) * 16, (Math.random() - .3) * 12, (Math.random() - .5) * 16, .9, Math.random() > .5 ? 16742938 : 16765514);
-						t.show(!1, M), Re(Q(`HUBSCHRAUBER DREHT AB`, `HELICOPTER BACKS OFF`));
+						t.down(M), Re(Q(`HUBSCHRAUBER GEHT RUNTER`, `HELICOPTER BACKS OFF`));
 					} else t.dead || (Ue(t, 9), Math.random() < .06 && Ke(t, Math.floor(Math.random() * 4)), Math.random() < .1 && t.model.crack(), N.rammed += .06);
 				}
 			});
@@ -42897,7 +43025,7 @@ void main() {
 						grip: 1,
 						armour: 1,
 						nitro: 1
-					}, M.vehicle.state.manual = Me.manual, ie(M), ve.paint.color.set(i), N.on = `car`, pe.some((e) => !e.dead && e.brain.sees) && (N.rammed += 3);
+					}, M.vehicle.state.manual = Me.manual, ie(M), ve.paint.color.set(i), ve.setStyle(npCockpitStyle(M.spec)), N.on = `car`, pe.some((e) => !e.dead && e.brain.sees) && (N.rammed += 3);
 				}
 			}
 		}
@@ -43384,7 +43512,7 @@ void main() {
 				});
 				n && at(n, .85);
 			}
-			S.update(e);
+			S.update(e), npJetStep(e, f, N.stars >= 6 && N.mode === `play` && !shadowInvisible());
 			let p = Math.hypot(f.vx, f.vz), m = N.on === `foot`, h = N.on !== `car` && !m;
 			m && ye.set(be.x, be.y, be.z, be.yaw, Math.abs(be.speed), e);
 			let g = N.mode === `panel` && N.panel === `dealer` && ce !== null, x = g ? ce.root.position : m ? ye.root.position : h ? Se[N.on].root.position : c.position, C = (m ? Ht : Vt)[N.cam], D = N.mode === `menu` || N.mode === `panel`, O = !D && N.cam === 2 && !npFree.on, k = O && N.on === `car`;
@@ -43410,6 +43538,10 @@ void main() {
 					kmh: p * 3.6,
 					rpm: e.rpm,
 					gear: M.speed < -.5 ? `R` : p < .5 ? `N` : e.gear,
+					stars: N.stars,
+					health: M.health,
+					nitro: N.nitro,
+					heading: M.yaw,
 					map: $(`map`)
 				}, zt);
 			} else {
@@ -43471,7 +43603,7 @@ void main() {
 				shore: t ? Bt : .5,
 				prop: t && N.on === `plane` ? .2 + o.throttle * .8 : 0,
 				rain: Pe.state.rain,
-				intensity: Qy((N.stars - 1) / 4 + (N.stars && pe.some((e) => Math.hypot(e.x - r.x, e.z - r.z) < 40) ? .2 : 0) + (On.racers.length ? .5 : 0)),
+				intensity: Qy((N.stars - 1) / 5 + (N.stars && pe.some((e) => Math.hypot(e.x - r.x, e.z - r.z) < 40) ? .2 : 0) + (On.racers.length ? .5 : 0)),
 				music: t || N.mode === `menu` || N.mode === `panel`
 			});
 		}
@@ -43685,7 +43817,7 @@ void main() {
 			$(`shadowWing`).textContent = shadowFlight ? Q(`FLÜGEL EIN`, `RETRACT`) : Q(`FLÜGEL AUS`, `DEPLOY`);
 			$(`shadowWing`).setAttribute(`aria-pressed`, String(shadowFlight));
 			let t = M.vehicle.state, n = P(), r = N.on === `car`;
-			un(`loot`, BC(N.loot)), un(`bank`, BC(de.save.cash)), un(`stars`, Array.from({ length: 5 }, (e, t) => tx(`star`, 22).replace(`class="ic"`, `class="ic${t < N.stars ? ` on` : ``}"`)).join(``)), $(`stars`).classList.toggle(`seen`, N.seen && N.stars > 0), un(`objective`, N.target ? `${N.target.name ?? ``} <b>${Math.round(Math.hypot(N.target.x - n.x, N.target.z - n.z))} m</b>` : ``), un(`hint`, N.loot && !On.active ? N.stars > 0 || N.wantedHeat > 0 ? (N.seen ? Q(`Sichtkontakt: Countdown pausiert! `, `Spotted: countdown held! `) : ``) + Q(`Nächster Stern: `, `Next star: `) + Math.ceil(Math.max(0, 20 - N.wantedTime)) + ` s` : Q(`Werkstatt bereit`, `Garage available`) : N.stars && !N.seen && N.known.age < 60 && pe.length ? Q(`Außer Sicht`, `Out of sight`) : ``), $(`job`).hidden = !N.job, N.job && un(`job`, `<strong>${N.job.title}</strong>${N.job.text}<b>${N.job.value}</b>`), $(`bust`).hidden = N.bust <= .02, $(`bustBar`).style.width = `${N.bust * 100}%`, $(`heist`).hidden = !N.heist, N.heist && (un(`heistName`, `${RC ? N.heist.de : N.heist.en} · ${BC(N.heist.loot)}`), $(`heistBar`).style.width = `${N.progress * 100}%`), N.hurt = Math.max(0, N.hurt - e * 2.5), $(`flash`).style.opacity = Math.max(N.hurt * .8, r && M.health < 25 ? .25 + Math.sin(zt * 5) * .15 : 0), un(`prompt`, fn()), $(`prompt`).hidden = !ln.prompt;
+			un(`loot`, BC(N.loot)), un(`bank`, BC(de.save.cash)), un(`stars`, Array.from({ length: 6 }, (e, t) => tx(`star`, 22).replace(`class="ic"`, `class="ic${t < N.stars ? ` on` : ``}"`)).join(``)), $(`stars`).classList.toggle(`seen`, N.seen && N.stars > 0), un(`objective`, N.target ? `${N.target.name ?? ``} <b>${Math.round(Math.hypot(N.target.x - n.x, N.target.z - n.z))} m</b>` : ``), un(`hint`, N.loot && !On.active ? N.stars > 0 || N.wantedHeat > 0 ? (N.seen ? Q(`Sichtkontakt: Countdown pausiert! `, `Spotted: countdown held! `) : ``) + Q(`Nächster Stern: `, `Next star: `) + Math.ceil(Math.max(0, 20 - N.wantedTime)) + ` s` : Q(`Werkstatt bereit`, `Garage available`) : N.stars && !N.seen && N.known.age < 60 && pe.length ? Q(`Außer Sicht`, `Out of sight`) : ``), $(`job`).hidden = !N.job, N.job && un(`job`, `<strong>${N.job.title}</strong>${N.job.text}<b>${N.job.value}</b>`), $(`bust`).hidden = N.bust <= .02, $(`bustBar`).style.width = `${N.bust * 100}%`, $(`heist`).hidden = !N.heist, N.heist && (un(`heistName`, `${RC ? N.heist.de : N.heist.en} · ${BC(N.heist.loot)}`), $(`heistBar`).style.width = `${N.progress * 100}%`), N.hurt = Math.max(0, N.hurt - e * 2.5), $(`flash`).style.opacity = Math.max(N.hurt * .8, r && M.health < 25 ? .25 + Math.sin(zt * 5) * .15 : 0), un(`prompt`, fn()), $(`prompt`).hidden = !ln.prompt;
 			let i = $x.find((e) => e.id === N.gadget), a = r && ot(N.gadget) > 0;
 			if (un(`gadget`, sh && N.gadget === `shadowPulse` ? `<span>EMP ∞</span>` : a ? `${tx(i.icon, 18)}<span>${RC ? i.de : i.en} · ${ot(N.gadget)}</span>${kn.touch ? `` : `<kbd>X</kbd><kbd>G</kbd>`}` : ``), $(`gadget`).hidden = !(sh && N.gadget === `shadowPulse`) && !a, $(`cross`).hidden = sh || !(a && N.cam === 2 && N.gadget === `blaster`), (npMapTick -= e) <= 0 && (npMapTick = zC ? .083 : .033, PC(qt, $(`map`).width, o, Qt(), N.cam === 3 ? .9 : 1.55 - Qy(Math.hypot(n.vx, n.vz) / 55) * .7)), $(`dash`).hidden = N.on === `foot`, $(`status`).hidden = !r, r) IC(Jt, $(`dash`).width, $(`dash`).height, {
 				rpm: t.rpm,
@@ -44374,7 +44506,7 @@ void main() {
 		} catch (e) {
 			console.warn(`[Night Pursuit] police warm-up skipped`, e);
 		}
-		requestAnimationFrame(zn), window.__game = {
+		performance.mark(`np-ready`), requestAnimationFrame(zn), window.__game = {
 			shadow: {
 				site: shadowSite,
 				active: shadowActive,
