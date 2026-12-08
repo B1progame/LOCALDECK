@@ -54,7 +54,7 @@ test('Night Pursuit TEST: helper is wired into the engine and both maps', () => 
   const main=readFileSync(new URL('../games/chase/main.js',import.meta.url),'utf8');
   const radar=readFileSync(new URL('../games/chase/radar.js',import.meta.url),'utf8');
   assert.match(main,/collectLoot\(game, here\.loot/);
-  assert.match(main,/advanceWanted\(game, dt, Boolean\(jobs\.active\)\)/);
+  assert.match(main,/advanceWanted\(game, dt, Boolean\(jobs\.active\), /);
   assert.match(main,/bankLoot\(game, garage\)/);
   assert.match(main,/lootTarget\(game, HIDEOUT/);
   assert.match(main,/safeRenderer/);
