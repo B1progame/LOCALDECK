@@ -31228,7 +31228,10 @@ void main() {
 				if (!r) return;
 				e = new r();
 				let o = e.createDynamicsCompressor();
-				o.threshold.value = -16, o.knee.value = 8, o.ratio.value = 14, o.attack.value = .002, o.release.value = .18, o.connect(e.destination);
+				o.threshold.value = -16, o.knee.value = 8, o.ratio.value = 14, o.attack.value = .002, o.release.value = .18;
+				let sh = e.createWaveShaper(), cv = new Float32Array(2048);
+				for (let q = 0; q < 2048; q++) cv[q] = Math.tanh((q / 1023.5 - 1) * 1.4) / Math.tanh(1.4);
+				sh.curve = cv, sh.oversample = `2x`, o.connect(sh), sh.connect(e.destination);
 				let hp = e.createBiquadFilter();
 				hp.type = "highpass", hp.frequency.value = 24, hp.connect(o), t = e.createGain(), t.gain.value = i ? 0 : .5 * a, t.connect(hp), n = e.createBuffer(1, e.sampleRate * 2, e.sampleRate);
 				let s = n.getChannelData(0);
@@ -31246,11 +31249,15 @@ void main() {
 			`keydown`,
 			`pointerup`
 		]) addEventListener(e, s, !0);
+		let npVoices = 0;
 		let c = () => e && e.state === `running`, ctxRef = () => e ? e.currentTime : 0;
 		function l(t, { length: n = .2, type: r = `sine`, gain: i = .2, to: a, delay: o = 0, attack: s = .005, pan: l = 0 } = {}) {
-			if (!c()) return;
-			let d = e.currentTime + o, f = e.createOscillator(), p = e.createGain();
-			f.type = r, f.frequency.setValueAtTime(t, d), a && f.frequency.exponentialRampToValueAtTime(a, d + n), p.gain.setValueAtTime(1e-4, d), p.gain.exponentialRampToValueAtTime(i, d + s), p.gain.exponentialRampToValueAtTime(1e-4, d + n), f.connect(p), u(p, l), f.start(d), f.stop(d + n + .05);
+			if (!c() || npVoices > 36 || !(t > 0)) return;
+			try {
+				n = Math.max(.03, n), i = Math.max(1e-3, Math.min(.9, i)), s = Math.min(Math.max(.004, s), n * .5);
+				let d = e.currentTime + o, f = e.createOscillator(), p = e.createGain();
+				f.type = r, f.frequency.setValueAtTime(t, d), a > 0 && f.frequency.exponentialRampToValueAtTime(a, d + n), p.gain.setValueAtTime(1e-4, d), p.gain.linearRampToValueAtTime(i, d + s), p.gain.exponentialRampToValueAtTime(1e-4, d + n), f.connect(p), u(p, l), f.start(d), f.stop(d + n + .05), npVoices++, f.onended = () => { npVoices--, p.disconnect(); };
+			} catch {}
 		}
 		function u(n, r) {
 			if (r && e.createStereoPanner) {
@@ -31259,9 +31266,11 @@ void main() {
 			} else n.connect(t);
 		}
 		function d({ length: t = .2, gain: r = .3, freq: i = 800, type: a = `lowpass`, q: o = .8, delay: s = 0, to: l, pan: d = 0 } = {}) {
-			if (!c()) return;
+			if (!c() || npVoices > 36) return;
+			t = Math.max(.03, t), r = Math.min(.9, r), i = Math.max(30, i);
 			let f = e.currentTime + s, p = e.createBufferSource(), m = e.createBiquadFilter(), h = e.createGain();
-			p.buffer = n, p.loop = !0, m.type = a, m.Q.value = o, m.frequency.setValueAtTime(i, f), l && m.frequency.exponentialRampToValueAtTime(l, f + t), h.gain.setValueAtTime(1e-4, f), h.gain.linearRampToValueAtTime(r, f + .004), h.gain.exponentialRampToValueAtTime(1e-4, f + Math.max(.02, t)), p.connect(m), m.connect(h), u(h, d), p.start(f, Math.random()), p.stop(f + t + .05);
+			p.onended = () => { npVoices--, h.disconnect(); }, npVoices++;
+			p.buffer = n, p.loop = !0, m.type = a, m.Q.value = o, m.frequency.setValueAtTime(i, f), l > 0 && m.frequency.exponentialRampToValueAtTime(Math.max(30, l), f + t), h.gain.setValueAtTime(1e-4, f), h.gain.linearRampToValueAtTime(r, f + .004), h.gain.exponentialRampToValueAtTime(1e-4, f + Math.max(.02, t)), p.connect(m), m.connect(h), u(h, d), p.start(f, Math.random()), p.stop(f + t + .05);
 		}
 		function f({ source: r = `noise`, filter: i = `lowpass`, freq: a = 500, q: o = .8, gain: s = 0 } = {}) {
 			let l = null, u = null, d = null, f = null, p = () => {
@@ -42968,6 +42977,12 @@ void main() {
 				handbrake: a,
 				boost: !1
 			};
+			{
+				const z = M.zones, front = z.front || 0, rear = z.rear || 0, side = (z.left || 0) + (z.right || 0), worst = Math.max(front, rear, z.left || 0, z.right || 0);
+				l.engine *= 1 - front * .4 - rear * .12, l.tyres *= 1 - Math.min(.3, worst * .22 + side * .06);
+				const pull = ((z.right || 0) - (z.left || 0)) * .2 + (front > .35 ? (0) : 0);
+				M.controls.steer = Math.max(-1, Math.min(1, (M.controls.steer || 0) + pull * Math.min(1, Math.abs(M.speed) / 18)));
+			}
 			let f = l.gear;
 			At = `physics: player vehicle controller`, u && shadowActive() ? shadowStep(M.controls, e) : M.vehicle.step(M.controls, e);
 			if (N.mode !== `play`) return;
@@ -43233,6 +43248,7 @@ void main() {
 			});
 			for (let e = he.length - 1; e >= 0; e--) he[e].owner === M && Be(e);
 		}
+		const npFree = { on: !1, yaw: 2.6, pitch: .32, dist: 7.5 };
 		let Pt = new R(), Ft = new R(), It = new R(), Lt = new $t(), Rt = 0, zt = 0, Bt = 0, Vt = [
 			{
 				back: 6.4,
@@ -43371,7 +43387,7 @@ void main() {
 			S.update(e);
 			let p = Math.hypot(f.vx, f.vz), m = N.on === `foot`, h = N.on !== `car` && !m;
 			m && ye.set(be.x, be.y, be.z, be.yaw, Math.abs(be.speed), e);
-			let g = N.mode === `panel` && N.panel === `dealer` && ce !== null, x = g ? ce.root.position : m ? ye.root.position : h ? Se[N.on].root.position : c.position, C = (m ? Ht : Vt)[N.cam], D = N.mode === `menu` || N.mode === `panel`, O = !D && N.cam === 2, k = O && N.on === `car`;
+			let g = N.mode === `panel` && N.panel === `dealer` && ce !== null, x = g ? ce.root.position : m ? ye.root.position : h ? Se[N.on].root.position : c.position, C = (m ? Ht : Vt)[N.cam], D = N.mode === `menu` || N.mode === `panel`, O = !D && N.cam === 2 && !npFree.on, k = O && N.on === `car`;
 			ye.root.visible = m && !O, M.model.root.visible = !k && !g && !shadowInvisible(), ce && (ce.root.visible = g), ve.group.visible = k && !shadowInvisible();
 			for (let [e, t] of Object.entries(Se)) t.canopy && (t.canopy.visible = !(O && N.on === e));
 			let A = N.cam < 2 ? Me.distance / 100 : 1;
@@ -43381,6 +43397,10 @@ void main() {
 				let a = n ? t ? 2.7 : 1.9 : 0;
 				Ft.set(x.x - Math.cos(e) * a, x.y + .05 - (t && !n ? 1.6 : 0), x.z + Math.sin(e) * a), Rt = f.yaw, i.position.copy(Pt), i.up.set(0, 1, 0), i.lookAt(Ft);
 			} else if (h) Se[N.on].camera(N.cam === 3 ? 1 : N.cam, Pt, Ft), O ? (i.position.copy(Pt), i.up.set(0, 1, 0).applyQuaternion(Se[N.on].root.quaternion)) : (i.position.set(tb(i.position.x, Pt.x, 8, e), tb(i.position.y, Pt.y, 6, e), tb(i.position.z, Pt.z, 8, e)), i.up.set(0, 1, 0)), i.lookAt(Ft), Rt = f.yaw;
+			else if (npFree.on && !m) {
+				const cp = Math.cos(npFree.pitch), px = x.x + Math.sin(npFree.yaw) * cp * npFree.dist, pz = x.z + Math.cos(npFree.yaw) * cp * npFree.dist, py = Math.max(x.y + .7 + Math.sin(npFree.pitch) * npFree.dist, qb(px, pz) + .5);
+				i.position.set(px, py, pz), i.up.set(0, 1, 0), Ft.set(x.x, x.y + .6, x.z), i.lookAt(Ft), Rt = M.yaw;
+			}
 			else if (O && m) i.position.set(be.x, be.y + 1.68, be.z), i.up.set(0, 1, 0), Ft.set(be.x + Math.sin(be.yaw) * 10, be.y + 1.55, be.z + Math.cos(be.yaw) * 10), i.lookAt(Ft), Rt = be.yaw;
 			else if (k) {
 				ve.group.position.copy(c.position), ve.group.quaternion.copy(c.quaternion), i.position.copy(Jx).applyQuaternion(c.quaternion).add(x), i.up.set(0, 1, 0).applyQuaternion(c.quaternion), Ft.set(Jx.x - o.steer * 1.2, Jx.y - .9, o.lookBack ? -10 : 10).applyQuaternion(c.quaternion).add(x), i.lookAt(Ft), Rt = M.yaw;
@@ -44196,8 +44216,18 @@ void main() {
 		};
 		for (let e of document.querySelectorAll(`[data-panel]`)) e.onclick = () => vn(e.dataset.panel);
 		$(`panelBack`).onclick = () => mn([`shadow`, `vault`].includes(N.panel) ? null : N.from), $(`pauseButton`).onclick = () => mn(`pause`), $(`camButton`).onclick = () => {
-			N.cam = (N.cam + 1) % Vt.length;
-		}, $(`mapButton`).onclick = () => mn(`bigmap`), $(`radioButton`).onclick = An, $(`lightButton`).onclick = () => {
+			npFree.on = !1, N.cam = (N.cam + 1) % Vt.length;
+		}, (() => {
+			const b = document.createElement(`button`);
+			b.id = `npFreeButton`, b.type = `button`, b.setAttribute(`aria-label`, `Freecam`), b.title = Q(`Freie Kamera (Schaden ansehen)`, `Free camera (inspect damage)`), b.textContent = `360\u00b0`, b.style.cssText = `font:800 11px system-ui;letter-spacing:.02em`;
+			b.onclick = () => { npFree.on = !npFree.on, b.classList.toggle(`on`, npFree.on), b.style.outline = npFree.on ? `2px solid #ffab66` : ``, b.blur(); };
+			$(`camButton`).after(b);
+			let drag = null;
+			addEventListener(`pointerdown`, (e) => { if (npFree.on && e.target.tagName === `CANVAS` && ![`map`, `big`].includes(e.target.id)) drag = [e.clientX, e.clientY]; });
+			addEventListener(`pointermove`, (e) => { if (!drag || !npFree.on) return; npFree.yaw -= (e.clientX - drag[0]) * .008, npFree.pitch = Math.max(-.2, Math.min(1.45, npFree.pitch + (e.clientY - drag[1]) * .006)), drag = [e.clientX, e.clientY]; });
+			for (const t of [`pointerup`, `pointercancel`]) addEventListener(t, () => { drag = null; });
+			addEventListener(`wheel`, (e) => { npFree.on && e.target.tagName === `CANVAS` && (npFree.dist = Math.max(3, Math.min(30, npFree.dist * (e.deltaY < 0 ? .88 : 1.14)))); }, { passive: !0 });
+		})(), $(`mapButton`).onclick = () => mn(`bigmap`), $(`radioButton`).onclick = An, $(`lightButton`).onclick = () => {
 			N.lights = !N.lights;
 		}, $(`recoverButton`).onclick = () => Mn(), $(`prompt`).onclick = () => Et(), $(`gadget`).onclick = () => {
 			if (shadowActive() && N.gadget === `shadowPulse`) {
@@ -44314,7 +44344,7 @@ void main() {
 				`pause`,
 				`bigmap`
 			].includes(N.mode) ? mn(N.mode === `play` ? `pause` : null) : i.map && (N.mode === `play` || N.mode === `bigmap`) && mn(N.mode === `play` ? `bigmap` : null), N.mode === `menu` && i.jump && Tn(), N.mode !== `pause` && N.mode !== `bigmap`) {
-				for (N.mode === `play` && (i.camera && (N.cam = (N.cam + 1) % Vt.length), i.radio && An(), i.lights && (N.lights = !N.lights), i.enter && Et(), i.fire && (shadowActive() && N.gadget === `shadowPulse` ? shadowFire() : N.gadget !== `blaster` && ft()), i.gadget && st(), i.gearbox && (je.set(`manual`, !M.vehicle.state.manual), Re(M.vehicle.state.manual ? Q(`Handschaltung (Q / E)`, `Manual gears (Q / E)`) : Q(`Automatik`, `Automatic`))), i.gearUp && M.vehicle.state.manual && (M.vehicle.shiftGear(1), g.shift()), i.gearDown && M.vehicle.state.manual && (M.vehicle.shiftGear(-1), g.shift()), i.reset && Mn()), N.horn = i.horn, Fn = Math.min(Fn + r, VC * 4); Fn >= VC;) N.mode === `play` && jt(VC, i), Fn -= VC;
+				for (N.mode === `play` && (i.camera && (npFree.on = !1, N.cam = (N.cam + 1) % Vt.length), i.radio && An(), i.lights && (N.lights = !N.lights), i.enter && Et(), i.fire && (shadowActive() && N.gadget === `shadowPulse` ? shadowFire() : N.gadget !== `blaster` && ft()), i.gadget && st(), i.gearbox && (je.set(`manual`, !M.vehicle.state.manual), Re(M.vehicle.state.manual ? Q(`Handschaltung (Q / E)`, `Manual gears (Q / E)`) : Q(`Automatik`, `Automatic`))), i.gearUp && M.vehicle.state.manual && (M.vehicle.shiftGear(1), g.shift()), i.gearDown && M.vehicle.state.manual && (M.vehicle.shiftGear(-1), g.shift()), i.reset && Mn()), N.horn = i.horn, Fn = Math.min(Fn + r, VC * 4); Fn >= VC;) N.mode === `play` && jt(VC, i), Fn -= VC;
 				At = `draw: scene and vehicles`, Gt(r, N.mode === `play` ? Fn / VC : 1, N.mode === `play` ? i : Ln), At = `audio`, Kt(r), At = `HUD and navigation`, N.mode === `play` && pn(r), At = `WebGL rendering`, m();
 			}
 			In = t > .034 && t < .5 ? In + 1 : Math.max(0, In - 1), In > 80 && (N.mode === `play` || N.mode === `menu`) && (In = 0, l?.enabled ? l.enabled = !1 : n.getPixelRatio() > .8 && (n.setPixelRatio(Math.max(.8, n.getPixelRatio() - .25)), Nn()));
