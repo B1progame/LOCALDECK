@@ -31334,7 +31334,8 @@ void main() {
 		pause: [`KeyP`, `Escape`],
 		horn: [`KeyH`],
 		lights: [`KeyL`],
-		back: [`KeyV`],
+ magnet: [`KeyB`],
+ back: [`KeyV`],
 		map: [`KeyM`],
 		radio: [`KeyN`],
 		gearbox: [`KeyT`],
@@ -31348,7 +31349,8 @@ void main() {
 		gadget: [`KeyG`]
 	};
 	// player-editable bindings (saved in localStorage), edited live in the Controls panel
-	const npPadDefaults = { throttle: 7, brake: 6, jump: 0, boost: 1, reset: 3, camera: 2, pause: 9, horn: 10, back: 11, map: 8, enter: 4, fire: 5, prev: 14, next: 15, up: 12, down: 13 };
+	const npPadDefaults = { throttle: 7, brake: 6, jump: 0, boost: 1, reset: 3, camera: 2, pause: 9, horn: 10, back: 11, map: 8, enter: 4, fire: 5, prev: 14, next: 15, up: 12, down: 13, cloak: 11, magnet: 10 };
+	let npRemapBusy = false;
 	const npKeyDefaults = JSON.parse(JSON.stringify(Xy));
 	const npGp = { ...npPadDefaults };
 	try {
@@ -31413,13 +31415,13 @@ void main() {
 			read() {
 				let e = +!!_(`right`) - !!_(`left`), t = +!!_(`up`), r = +!!_(`down`), i = v(`jump`), l = _(`boost`), f = v(`reset`), p = v(`camera`), m = v(`pause`), h = _(`jump`), g = _(`horn`), y = _(`back`), b = v(`lights`), x = v(`map`), S = v(`radio`), C = v(`gearbox`), w = v(`gearUp`), T = v(`gearDown`), E = v(`enter`), D = v(`fire`), O = v(`gadget`), k = _(`fire`), A = +!!_(`leanFwd`) - !!_(`leanBack`), ee = +!!_(`frontBrake`);
 				!A && Math.abs(s) > .45 && (A = -Math.sign(s)), Math.abs(o) > .08 && (e = o), c !== null && Math.abs(c) > .06 && !a && (e = c);
-				let gpPrev = false, gpNext = false, gpUp = false, gpDown = false, gpStick = false, gpConnected = false;
-				let te = d();
+				let gpPrev = false, gpNext = false, gpUp = false, gpDown = false, gpStick = false, gpMagnet = false, gpConnected = false;
+				let te = npRemapBusy ? null : d();
 				if (te) {
 					gpConnected = true;
 					Math.abs(te.axes[0]) > .15 && (e = te.axes[0]);
 					let n = (e) => te.buttons[e]?.pressed, a = (e) => n(e) && u !== null && !u[e];
-					t = Math.max(t, te.buttons[npGp.throttle]?.value ?? 0), r = Math.max(r, te.buttons[npGp.brake]?.value ?? 0), i ||= a(npGp.jump), h ||= n(npGp.jump), l ||= n(npGp.boost), f ||= a(npGp.reset), p ||= a(npGp.camera), m ||= a(npGp.pause), g ||= n(npGp.horn), y ||= n(npGp.back), x ||= a(npGp.map), gpPrev = a(npGp.prev), gpNext = a(npGp.next), gpUp = a(npGp.up), gpDown = a(npGp.down), gpStick = a(npGp.back), Math.abs(te.axes[3] ?? 0) > .3 && (A = -te.axes[3]), ee = Math.max(ee, te.buttons[npGp.enter]?.value ?? 0), E ||= a(npGp.enter), D ||= a(npGp.fire), k ||= n(npGp.fire), u = te.buttons.map((e) => e.pressed);
+					t = Math.max(t, te.buttons[npGp.throttle]?.value ?? 0), r = Math.max(r, te.buttons[npGp.brake]?.value ?? 0), i ||= a(npGp.jump), h ||= n(npGp.jump), l ||= n(npGp.boost), f ||= a(npGp.reset), p ||= a(npGp.camera), m ||= a(npGp.pause), g ||= n(npGp.horn), y ||= n(npGp.back), x ||= a(npGp.map), gpPrev = a(npGp.prev), gpNext = a(npGp.next), gpUp = a(npGp.up), gpDown = a(npGp.down), gpStick = a(npGp.cloak), gpMagnet = a(npGp.magnet), Math.abs(te.axes[3] ?? 0) > .3 && (A = -te.axes[3]), ee = Math.max(ee, te.buttons[npGp.enter]?.value ?? 0), E ||= a(npGp.enter), D ||= a(npGp.fire), k ||= n(npGp.fire), u = te.buttons.map((e) => e.pressed);
 				} else u = null;
 				let ne = {
 					lean: A,
@@ -31451,6 +31453,7 @@ void main() {
 					gpUp,
 					gpDown,
 					gpStick,
+					gpMagnet,
 					gpConnected,
 					any: n.size > 0
 				};
@@ -35208,7 +35211,83 @@ void main() {
 		};
 	}
 	let Jx = new R(.36, .6, -.32);
-	const npCol = z;
+	const npCol = z, npEdges = Qo, npLineSeg = bo, npLineMat = so, npDirLight = cu, npHemiLight = Ul, npPerspCam = tu, npScene = dr, npRing = bc, npBasicMat = Xi, npMesh = ca;
+	// real 3D turntable preview of a car model, drawn by the main renderer into an offscreen target and copied to a canvas
+	let npMainRenderer = null;
+	const npSrgbLut = new Uint8Array(256).map((_, i) => { const l = i / 255; return Math.round(255 * (l <= .0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - .055)); });
+	function npMountCar3D(host, shape, color, opts = {}) {
+		const R0 = npMainRenderer;
+		if (!R0) return null;
+		const W = 840, H = 200;
+		const cv = document.createElement(`canvas`);
+		cv.className = `np-car3d`;
+		cv.width = W;
+		cv.height = H;
+		const ctx = cv.getContext(`2d`);
+		if (!ctx) return null;
+		const scene = new npScene(), cam = new npPerspCam(30, W / H, .1, 60);
+		scene.add(new npHemiLight(0xcfd8ff, 0x1a1030, 1.6));
+		const key = new npDirLight(0xffffff, 3.4);
+		key.position.set(4, 6, 5);
+		scene.add(key);
+		const rim = new npDirLight(opts.rim || 0x7f6bff, 3.2);
+		rim.position.set(-5, 3, -4);
+		scene.add(rim);
+		const disc = new npMesh(new npRing(2.3, 2.45, 64), new npBasicMat({ color: opts.rim || 0x5de3ff, transparent: true, opacity: .55, side: 2 }));
+		disc.rotation.x = -Math.PI / 2;
+		disc.position.y = .01;
+		scene.add(disc);
+		let car = null, rt = null;
+		try {
+			car = rC(shape, color);
+			scene.add(car.root);
+			car.lights && car.lights(0, true);
+			rt = new Sn(W, H, { samples: 0 });
+		} catch (err) {
+			return null;
+		}
+		host.prepend(cv);
+		const buf = new Uint8Array(W * H * 4), img = ctx.createImageData(W, H), prevColor = new npCol(), t0 = performance.now();
+		let last = 0, alive = true;
+		const frame = (now) => {
+			if (!alive) return;
+			if (!cv.isConnected) {
+				alive = false;
+				try { car.dispose(); rt.dispose(); } catch (err) {}
+				return;
+			}
+			requestAnimationFrame(frame);
+			if (now - last < 55) return;
+			last = now;
+			const ang = (now - t0) / 1e3 * .55 + .6;
+			cam.position.set(Math.sin(ang) * 8.4, 1.9, Math.cos(ang) * 8.4);
+			cam.lookAt(0, .55, 0);
+			try {
+				const prevRT = R0.getRenderTarget(), prevA = R0.getClearAlpha();
+				R0.getClearColor(prevColor);
+				R0.setRenderTarget(rt);
+				R0.setClearColor(0, 0);
+				R0.clear();
+				R0.render(scene, cam);
+				R0.readRenderTargetPixels(rt, 0, 0, W, H, buf);
+				R0.setRenderTarget(prevRT);
+				R0.setClearColor(prevColor, prevA);
+			} catch (err) {
+				alive = false;
+				return;
+			}
+			const d = img.data;
+			for (let y = 0; y < H; y++) {
+				let si = (H - 1 - y) * W * 4, di = y * W * 4;
+				for (let x = 0; x < W; x++, si += 4, di += 4) {
+					d[di] = npSrgbLut[buf[si]]; d[di + 1] = npSrgbLut[buf[si + 1]]; d[di + 2] = npSrgbLut[buf[si + 2]]; d[di + 3] = buf[si + 3];
+				}
+			}
+			ctx.putImageData(img, 0, 0);
+		};
+		requestAnimationFrame(frame);
+		return cv;
+	}
 	function npTuneRow(parent, label, lv, priceText, fn, disabled) {
 		const row = document.createElement(`div`); row.className = `tune-row`;
 		const name = document.createElement(`span`); name.className = `tune-name`, name.textContent = label;
@@ -35218,7 +35297,7 @@ void main() {
 	}
 	function npHero(kind) {
 		const c1 = kind === `vault` ? `#31d7ff` : `#b04dff`, c2 = kind === `vault` ? `#0b3a52` : `#2b0f4d`, title = kind === `vault` ? `SHADOW X` : `SPECTER S-1000`;
-		return `<svg class="np-hero" viewBox="0 0 600 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="hg${kind}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c2}"/><stop offset="1" stop-color="#05070d"/></linearGradient><radialGradient id="hr${kind}" cx=".5" cy=".9" r=".6"><stop offset="0" stop-color="${c1}" stop-opacity=".55"/><stop offset="1" stop-color="${c1}" stop-opacity="0"/></radialGradient></defs><rect width="600" height="170" fill="url(#hg${kind})"/><rect width="600" height="170" fill="url(#hr${kind})"/>${Array.from({ length: 12 }, (_, k) => `<line x1="${k * 54 - 20}" y1="170" x2="${300 + (k - 5.5) * 12}" y2="118" stroke="${c1}" stroke-opacity=".22"/>`).join(``)}<line x1="0" y1="118" x2="600" y2="118" stroke="${c1}" stroke-opacity=".5"/><ellipse cx="300" cy="136" rx="190" ry="10" fill="${c1}" opacity=".35"/><path d="M92 128 C108 128 116 106 152 100 L196 84 C222 70 262 66 298 68 L350 72 C384 76 408 92 438 100 L492 108 C514 112 528 118 530 128 Z" fill="#0b0f1a" stroke="${c1}" stroke-width="2.5"/><path d="M206 86 C232 74 266 72 296 74 L340 78 C364 82 380 92 398 98 L232 98 Z" fill="${c1}" opacity=".28"/><circle cx="170" cy="130" r="17" fill="#05070d" stroke="${c1}" stroke-width="3"/><circle cx="452" cy="130" r="17" fill="#05070d" stroke="${c1}" stroke-width="3"/><text x="22" y="34" fill="${c1}" font-size="13" font-weight="800" letter-spacing="3" font-family="system-ui">CLASSIFIED</text><text x="22" y="60" fill="#fff" font-size="26" font-weight="900" font-style="italic" font-family="system-ui">${title}</text></svg>`;
+		return `<svg class="np-hero" viewBox="0 0 600 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="hg${kind}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c2}"/><stop offset="1" stop-color="#05070d"/></linearGradient><radialGradient id="hr${kind}" cx=".5" cy=".9" r=".6"><stop offset="0" stop-color="${c1}" stop-opacity=".55"/><stop offset="1" stop-color="${c1}" stop-opacity="0"/></radialGradient></defs><rect width="600" height="170" fill="url(#hg${kind})"/><rect width="600" height="170" fill="url(#hr${kind})"/>${Array.from({ length: 12 }, (_, k) => `<line x1="${k * 54 - 20}" y1="170" x2="${300 + (k - 5.5) * 12}" y2="118" stroke="${c1}" stroke-opacity=".22"/>`).join(``)}<line x1="0" y1="118" x2="600" y2="118" stroke="${c1}" stroke-opacity=".5"/><ellipse cx="300" cy="136" rx="190" ry="10" fill="${c1}" opacity=".35"/><text x="22" y="34" fill="${c1}" font-size="13" font-weight="800" letter-spacing="3" font-family="system-ui">CLASSIFIED</text><text x="22" y="60" fill="#fff" font-size="26" font-weight="900" font-style="italic" font-family="system-ui">${title}</text></svg>`;
 	}
 	function npCockpitStyle(spec) {
 		if (!spec) return `modern`;
@@ -37583,6 +37662,7 @@ void main() {
 			manual: !1,
 			boost: !1,
 			assist: 0,
+					drift: 0,
 			tyres: 1
 		}, m = {
 			x: 0,
@@ -37624,13 +37704,14 @@ void main() {
 				let w = PS(p.rpm / 7600, 0, 1), T = (.78 + Math.sin(w * Math.PI) * .34) * (p.rpm > 7500 ? .1 : 1), E = 0;
 				x ? E = h > -11 ? -e.brake * 4200 : 0 : e.throttle > 0 && h < c * (C ? 1.18 : 1) && (E = e.throttle * 3900 * NS[p.gear - 1] * T * (p.shift > 0 ? .35 : 1), E = Math.min(E, 11500) * s * p.engine * (C ? 1.55 : 1));
 				let D = !x && e.brake > .05, O = p.flat.filter(Boolean).length;
+				{ const dTarget = !x && !O && ((e.handbrake && Math.abs(h) > 7) || (e.throttle > .75 && Math.abs(p.steer) > .5 && Math.abs(h) > 16 && Math.abs(h) < 70)) ? 1 : 0; p.drift += (dTarget - p.drift) * Math.min(1, t * (dTarget ? 5 : 3.2)); if (p.drift < .01) p.drift = 0; }
 				for (let t = 0; t < 4; t++) {
 					let n = t < 2, r = p.flat[t];
 					f.setWheelRadius(t, r ? .27 : MS), f.setWheelEngineForce(t, D ? 0 : E * (n ? .14 : .36));
 					let i = D ? e.brake * (n ? 66 : 44) : E === 0 ? 1.5 : 0;
-					e.handbrake && !n && (i = 26), r && (i += PS(Math.abs(h) / 8, 0, 4)), f.setWheelBrake(t, i);
+					e.handbrake && !n && (i = Math.abs(h) > 14 ? 7 : 26), r && (i += PS(Math.abs(h) / 8, 0, 4)), f.setWheelBrake(t, i);
 					let a = r ? .75 : (n ? 2.5 : 2.7) * p.tyres, o = r ? .35 : n ? .95 : 1.15;
-					e.handbrake && !n ? (a = 1.15, o = .52) : !n && e.throttle > .8 && Math.abs(p.steer) > .6 && Math.abs(h) < 24 && (o *= .7 + .3 * p.assist), f.setWheelFrictionSlip(t, a), f.setWheelSideFrictionStiffness(t, o);
+					e.handbrake && !n ? (a = 1.15, o = .52) : !n && e.throttle > .8 && Math.abs(p.steer) > .6 && Math.abs(h) < 24 && (o *= .7 + .3 * p.assist), !n && p.drift > 0 && !e.handbrake && (a *= 1 - .36 * p.drift, o *= 1 - .5 * p.drift), n && p.drift > 0 && (a *= 1 + .08 * p.drift), f.setWheelFrictionSlip(t, a), f.setWheelSideFrictionStiffness(t, o);
 				}
 				f.updateVehicle(t, void 0, void 0, (e) => !e.isSensor() && !d.includes(e)), u.resetForces(!1), u.resetTorques(!1);
 				let k = .42 + O * .25;
@@ -37667,8 +37748,8 @@ void main() {
 						x: i.x * -t * 9e3,
 						y: i.y * -t * 9e3,
 						z: i.z * -t * 9e3
-					}, !0), p.assist > 0 && !e.handbrake && !O && Math.abs(h) > 4) {
-						let e = u.angvel(), t = e.x * m.x + e.y * m.y + e.z * m.z, n = PS(h * Math.tan(b) / 2.8, -9.5 / Math.abs(h), 9.5 / Math.abs(h)), r = (Math.abs(t) > Math.abs(n) || t * n < 0 ? n - t : 0) * o * 6.5 * p.assist, i = -PS(g, -6, 6) * o * 1.7 * p.assist;
+					}, !0), (p.assist > 0 || p.drift > 0) && !e.handbrake && !O && Math.abs(h) > 4) {
+						let e = u.angvel(), t = e.x * m.x + e.y * m.y + e.z * m.z, K = Math.max(p.assist * (1 - p.drift), p.drift * .55), n = PS(h * Math.tan(b) / 2.8, -9.5 / Math.abs(h), 9.5 / Math.abs(h)) * (1 + p.drift * .9), r = (Math.abs(t) > Math.abs(n) || t * n < 0 ? n - t : 0) * o * 6.5 * K, i = -PS(g, -6, 6) * o * 1.7 * K * (1 - p.drift * .6);
 						u.addTorque({
 							x: m.x * r,
 							y: m.y * r,
@@ -41229,7 +41310,7 @@ void main() {
 			antialias: !1,
 			powerPreference: `default`
 		});
-		n.setPixelRatio(Math.min(devicePixelRatio || 1, zC ? .85 : 1.5)), n.shadowMap.enabled = !0, n.shadowMap.type = 2, n.toneMapping = 4, n.toneMappingExposure = .58, document.body.prepend(n.domElement);
+		npMainRenderer = n, n.setPixelRatio(Math.min(devicePixelRatio || 1, zC ? .85 : 1.5)), n.shadowMap.enabled = !0, n.shadowMap.type = 2, n.toneMapping = 4, n.toneMappingExposure = .58, document.body.prepend(n.domElement);
 		let r = new dr(), i = new tu(58, 1, .35, 12e3);
 		i.layers.enable(1), $(`loadingText`).textContent = `Generating the city...`;
 		let a = fC({
@@ -41740,7 +41821,7 @@ void main() {
 			let p = P();
 			return Math.hypot(p.x - shadowSite.x, p.z - shadowSite.z) < 24 && Math.hypot(p.vx || 0, p.vz || 0) < 5 && Math.abs(p.y - qb(shadowSite.x, shadowSite.z)) < 6;
 		};
-		let shadowFlight = false, shadowDeployment = 0, shadowCar = null, shadowWings = [], shadowAltitude = 30, shadowWater = false, shadowFloaters = [], shadowFloatDeploy = 0, shadowPulses = [], shadowPulseCooldown = 0, shadowCloak = false, shadowBrakeLatch = {}, vaultLatch = false, shadowAero = [], shadowBank = 0, shadowPitch = 0;
+		let shadowFlight = false, shadowDeployment = 0, shadowCar = null, shadowWings = [], shadowAltitude = 30, shadowWater = false, shadowFloaters = [], shadowFloatDeploy = 0, shadowPulses = [], shadowPulseCooldown = 0, shadowCloak = false, shadowMagnet = true, shadowBrakeLatch = {}, vaultLatch = false, shadowAero = [], shadowBank = 0, shadowPitch = 0;
 		const shadowMarker = new tr();
 		shadowMarker.position.set(shadowSite.x, qb(shadowSite.x, shadowSite.z) + .12, shadowSite.z);
 		shadowMarker.visible = false;
@@ -42131,7 +42212,7 @@ void main() {
 			}
 			if (!shadowFlight && !shadowWater && !waterHere && height < 1.7 && Math.hypot(vel.x, vel.z) < (shadowUltra() ? 70 : 85) && Ab(pos.x, pos.z) > 4) {
 				if (vaultApproach(pos, M.yaw, { x: vel.x, z: vel.z }, ctrl, dt)) return;
-				state.engine = 1, state.tyres = M.spec.grip, M.vehicle.step(ctrl, dt);
+				state.engine = 1, state.tyres = M.spec.grip * (shadowMagnet ? 1 : .58), M.vehicle.step(ctrl, dt);
 				return;
 			}
 			const flying = !shadowWater && (shadowFlight || height > 2.2 && Ab(pos.x, pos.z) < 0 || height > 3);
@@ -42149,7 +42230,7 @@ void main() {
 			signed = Math.max(flying ? 0 : -9, Math.min(cap, signed));
 			if (shadowWater) signed = Math.max(-9, Math.min(cap, signed));
 			if (!flying && ctrl.handbrake) signed *= Math.exp(-dt * 2);
-			yaw -= ctrl.steer * dt * (flying ? .9 : 1.55 * (M.spec.grip / 2.6)) / (1 + Math.abs(signed) / 100);
+			yaw -= ctrl.steer * dt * (flying ? .9 : 1.55 * (M.spec.grip / 2.6) * (shadowMagnet ? 1 : 1.12)) / (1 + Math.abs(signed) / 100);
 			if (signed < 0) yaw += ctrl.steer * dt * 2;
 			let vx = Math.sin(yaw) * signed, vz = Math.cos(yaw) * signed;
 			const nextX = pos.x + vx * dt, nextZ = pos.z + vz * dt;
@@ -42209,39 +42290,104 @@ void main() {
 			state.upsideDown = 0;
 		}
 		function shadowDash() {
-			let c = Jt, w = $(`dash`).width, h = $(`dash`).height, v = Math.hypot(M.vx, M.vz) * 3.6, ultra = shadowUltra(), count = ultra ? 5 : 2, span = ultra ? shadowWater ? 200 : 2e3 : 500;
+			const c = Jt, w = $(`dash`).width, h = $(`dash`).height, v = Math.hypot(M.vx, M.vz) * 3.6, ultra = shadowUltra(), count = ultra ? 5 : 2, span = ultra ? shadowWater ? 200 : 2e3 : 500;
+			const tm = performance.now() / 1e3, range = Math.min(count - 1, Math.floor(v / span)), portion = Math.max(0, Math.min(1, (v - range * span) / span));
+			const accent = [`#5de3ff`, `#a583ff`, `#84f1bd`, `#ffd56e`, `#ff7caa`][range];
 			c.clearRect(0, 0, w, h);
-			c.fillStyle = `rgba(9,13,22,.86)`;
-			c.fillRect(0, 0, w, h);
+			const bg = c.createLinearGradient(0, 0, 0, h);
+			bg.addColorStop(0, `rgba(14,18,40,.94)`);
+			bg.addColorStop(1, `rgba(6,8,18,.94)`);
+			c.fillStyle = bg;
+			c.beginPath();
+			c.roundRect(0.5, 0.5, w - 1, h - 1, 14);
+			c.fill();
+			c.strokeStyle = `rgba(138,120,255,.55)`;
+			c.lineWidth = 1;
+			c.stroke();
+			c.strokeStyle = `rgba(93,227,255,.18)`;
+			c.beginPath();
+			c.roundRect(4.5, 4.5, w - 9, h - 9, 11);
+			c.stroke();
 			c.textAlign = `center`;
-			c.fillStyle = `#b6a4ff`;
-			c.font = `bold 13px system-ui`;
-			c.fillText(ultra ? `SHADOW X` : `SPECTER S-1000`, w / 2, 15);
-			c.fillStyle = `white`;
-			c.font = ultra ? `bold 30px system-ui` : `bold 38px system-ui`;
-			c.fillText(Math.round(v), w / 2, ultra ? 45 : 59);
-			c.font = `bold 11px system-ui`;
-			c.fillStyle = `#bdc9dc`;
-			c.fillText(`KM/H · ${shadowInvisible() ? Q(`TARNUNG`, `CLOAK`) : shadowFlight ? Q(`FLUG`, `AIR`) : shadowWater ? Q(`BOOT`, `BOAT`) : Q(`GRIP`, `GRIP`)}`, w / 2, ultra ? 59 : 76);
-			for (let j = 0; j < count; j++) {
-				let y = ultra ? 70 + j * 18 : 94 + j * 35, portion = Math.max(0, Math.min(1, (v - j * span) / span));
-				c.fillStyle = `#b6c1d7`;
-				c.font = ultra ? `bold 9px system-ui` : `bold 12px system-ui`;
-				c.fillText(`${j * span}–${(j + 1) * span}`, w / 2, y);
-				c.fillStyle = `#34394b`;
-				c.fillRect(12, y + 3, w - 24, ultra ? 5 : 9);
-				c.fillStyle = [
-					`#5de3ff`,
-					`#a583ff`,
-					`#84f1bd`,
-					`#ffd56e`,
-					`#ff7caa`
-				][j];
-				c.fillRect(12, y + 3, (w - 24) * portion, ultra ? 5 : 9);
+			c.fillStyle = `#c9bcff`;
+			c.font = `800 11px system-ui`;
+			c.fillText(ultra ? `SHADOW X` : `SPECTER S-1000`, w / 2, 19);
+			c.fillStyle = shadowMagnet ? `#5de3ff` : `#ff9a5b`;
+			c.beginPath();
+			c.arc(w / 2 - (ultra ? 38 : 56), 15.5, 2.6, 0, 7);
+			c.fill();
+			const cx = w / 2, cy = 80, r = 47, a0 = Math.PI * .78, sweep = Math.PI * 1.44;
+			c.lineCap = `round`;
+			c.lineWidth = 8;
+			c.strokeStyle = `rgba(255,255,255,.09)`;
+			c.beginPath();
+			c.arc(cx, cy, r, a0, a0 + sweep);
+			c.stroke();
+			if (portion > .004) {
+				const gr = c.createLinearGradient(cx - r, cy, cx + r, cy);
+				gr.addColorStop(0, `#2fd4ff`);
+				gr.addColorStop(.55, accent);
+				gr.addColorStop(1, `#ff5c8a`);
+				c.strokeStyle = gr;
+				c.shadowColor = accent;
+				c.shadowBlur = 10;
+				c.beginPath();
+				c.arc(cx, cy, r, a0, a0 + sweep * portion);
+				c.stroke();
+				c.shadowBlur = 0;
 			}
-			c.fillStyle = `#ded5ff`;
-			c.font = `bold 10px system-ui`;
-			c.fillText(`MAX ${shadowWater ? ultra ? 1e3 : 180 : Math.round(M.spec.top * 3.6)}`, w / 2, h - 8);
+			c.lineWidth = 1.4;
+			for (let i = 0; i <= 10; i++) {
+				const an = a0 + sweep * i / 10, r1 = r - 9, r2 = r - (i % 5 === 0 ? 15 : 12);
+				c.strokeStyle = i / 10 <= portion ? accent : `rgba(255,255,255,.28)`;
+				c.beginPath();
+				c.moveTo(cx + Math.cos(an) * r1, cy + Math.sin(an) * r1);
+				c.lineTo(cx + Math.cos(an) * r2, cy + Math.sin(an) * r2);
+				c.stroke();
+			}
+			c.lineCap = `butt`;
+			c.fillStyle = `#fff`;
+			c.font = ultra ? `800 30px system-ui` : `800 33px system-ui`;
+			c.fillText(Math.round(v), cx, cy + 8);
+			c.fillStyle = `#9fb0d0`;
+			c.font = `700 10px system-ui`;
+			c.fillText(`KM/H`, cx, cy + 22);
+			c.fillStyle = accent;
+			c.font = `800 9px system-ui`;
+			c.fillText(`${range * span}–${(range + 1) * span}`, cx, cy + 36);
+			const chips = [
+				[shadowMagnet ? `GRIP` : `DRIFT`, !shadowFlight && !shadowWater && !shadowInvisible()],
+				[Q(`FLUG`, `AIR`), shadowFlight],
+				[Q(`BOOT`, `BOAT`), shadowWater]
+			];
+			if (ultra) chips.push([Q(`TARN`, `CLOAK`), shadowInvisible()]);
+			const cw = (w - 20) / chips.length;
+			c.font = `800 9px system-ui`;
+			for (let i = 0; i < chips.length; i++) {
+				const x = 10 + i * cw + 1.5, on = chips[i][1];
+				c.fillStyle = on ? `rgba(93,227,255,.22)` : `rgba(255,255,255,.05)`;
+				c.beginPath();
+				c.roundRect(x, 130, cw - 3, 17, 6);
+				c.fill();
+				if (on) {
+					c.strokeStyle = `rgba(93,227,255,.8)`;
+					c.stroke();
+				}
+				c.fillStyle = on ? `#eafcff` : `#6e7899`;
+				c.fillText(chips[i][0], x + (cw - 3) / 2, 142);
+			}
+			const segW = (w - 24) / count;
+			for (let i = 0; i < count; i++) {
+				const filled = i < range ? 1 : i === range ? portion : 0;
+				c.fillStyle = `rgba(255,255,255,.1)`;
+				c.fillRect(12 + i * segW + 1, 154, segW - 2, 5);
+				c.fillStyle = [`#5de3ff`, `#a583ff`, `#84f1bd`, `#ffd56e`, `#ff7caa`][i];
+				c.fillRect(12 + i * segW + 1, 154, (segW - 2) * filled, 5);
+			}
+			c.fillStyle = `#9d92d6`;
+			c.font = `700 9px system-ui`;
+			const bl = Math.sin(tm * 6) > 0 ? `` : ` `;
+			c.fillText(`MAX ${shadowWater ? ultra ? 1e3 : 180 : Math.round(M.spec.top * 3.6)}${bl}`, w / 2, h - 7);
 		}
 		function npPanelScroll(panel, amount) {
 			requestAnimationFrame(() => {
@@ -42266,6 +42412,7 @@ void main() {
 			card.className = `tile`;
 			card.className = `tile np-hero-card`, card.innerHTML = npHero(`market`) + `<div class="shadow-title">${Q(`GEHEIMPROJEKT · Specter S-1000`, `CLASSIFIED · Specter S-1000`)}</div><h3>Specter S-1000</h3><p>${Q(`Magnet-Grip, ausfahrbare Flügel, automatisches Schlauchboot, unbegrenzte EMP-Raketen und zwei Geschwindigkeitsbereiche. 600 km/h ab Werk, mit drei Motorstufen bis 1.000 km/h.`, `Magnetic grip, retractable wings, automatic inflatable boat, unlimited EMP charges and dual speed ranges. 600 km/h stock; three engine upgrades reach 1,000 km/h.`)}</p><p class="price">${shadowOwned() ? Q(`In deinem Besitz`, `Owned`) : BC(1e6)}</p>`;
 			content.append(card);
+			{ const sp = Xx.find((x) => x.id === `shadow`); sp && npMountCar3D(card, sp.shape, de.save.colors?.shadow ?? sp.color, { rim: 0xa56bff }); }
 			const button = (parent, label, fn, disabled = false) => {
 				let b = document.createElement(`button`);
 				b.textContent = label;
@@ -42377,6 +42524,7 @@ void main() {
 			card.className = `tile`;
 			card.className = `tile np-hero-card`, card.innerHTML = npHero(`vault`) + `<div class="shadow-title">${Q(`STRENG GEHEIM · PROJEKT Shadow X`, `CLASSIFIED · PROJECT Shadow X`)}</div><h3>Shadow X</h3><p>${Q(`10.000 km/h auf Land und in der Luft · 1.000 km/h auf Wasser · fünf Geschwindigkeitsleisten · Koenigsegg-inspiriertes Design · Tarnmodus · Flügel · Selbstreparatur`, `10,000 km/h land and air · 1,000 km/h water · five speed bars · Koenigsegg-inspired design · cloak · wings · self-repair`)}</p><p class="price">${de.save.owned.includes(`shadowUltra`) ? Q(`In deinem Besitz`, `Owned`) : BC(5e6)}</p>`;
 			content.append(card);
+			{ const sp = Xx.find((x) => x.id === `shadowUltra`); sp && npMountCar3D(card, sp.shape, de.save.colors?.shadowUltra ?? sp.color, { rim: 0x45f0ff }); }
 			const button = (parent, label, fn, disabled = false) => {
 				const b = document.createElement(`button`);
 				b.type = `button`;
@@ -42480,7 +42628,51 @@ void main() {
 			Re(shadowCloak ? Q(`TARNMODUS AKTIV`, `CLOAK ACTIVE`) : Q(`TARNMODUS AUS`, `CLOAK OFF`));
 			return true;
 		}
+		function shadowToggleMagnet() {
+			if (!shadowActive() || N.on !== `car` || N.over || N.mode !== `play`) return false;
+			shadowMagnet = !shadowMagnet;
+			Re(shadowMagnet ? Q(`MAGNET-GRIP AN`, `MAGNET GRIP ON`) : Q(`MAGNET-GRIP AUS · DRIFT`, `MAGNET GRIP OFF · DRIFT`));
+			return true;
+		}
+		window.npShadowMagnet = shadowToggleMagnet;
+		function npCloakGhost(root, on, time) {
+			if (!root) return;
+			const ud = root.userData;
+			if (!on && !ud.npGhost) return;
+			if (on && !ud.npGhost) {
+				const meshes = [];
+				root.traverse((o) => { if (o.isMesh && o.geometry && o.parent && o.geometry.attributes.position && o.geometry.attributes.position.count < 60000) meshes.push(o); });
+				const mat = new npLineMat({ color: 0x45f0ff, transparent: true, opacity: .85, depthWrite: false });
+				ud.npGhostMat = mat;
+				ud.npGhost = [];
+				for (const m of meshes) {
+					let eg;
+					try { eg = new npEdges(m.geometry, 24); } catch (err) { continue; }
+					const ln = new npLineSeg(eg, mat);
+					ln.position.copy(m.position); ln.quaternion.copy(m.quaternion); ln.scale.copy(m.scale);
+					ln.visible = false; ln.frustumCulled = false;
+					m.parent.add(ln);
+					ud.npGhost.push({ m, l: ln, v: true });
+				}
+			}
+			const list = ud.npGhost;
+			if (on !== !!ud.npGhostOn) {
+				ud.npGhostOn = on;
+				for (const e of list) {
+					if (on) { e.v = e.m.visible; e.m.visible = false; e.l.visible = e.v; } else { e.m.visible = e.v; e.l.visible = false; }
+				}
+			}
+			if (on) ud.npGhostMat.opacity = .5 + .35 * Math.sin(time * 9) + .12 * Math.sin(time * 31);
+		}
+		window.npCloakGhost = npCloakGhost;
 		$(`shadowCloak`).onclick = shadowToggleCloak;
+		$(`npSxMagnet`).onclick = shadowToggleMagnet;
+		$(`npSxWing`).onclick = shadowToggle;
+		$(`npSxCloak`).onclick = shadowToggleCloak;
+		$(`npSxRepair`).onclick = shadowRepair;
+		addEventListener(`keydown`, (ev) => {
+			if (!ev.repeat && Xy.magnet.includes(ev.code) && !(ev.target instanceof HTMLInputElement)) shadowToggleMagnet();
+		});
 		$(`shadowWing`).onclick = shadowToggle;
 		$(`shadowRepair`).onclick = shadowRepair;
 		addEventListener(`keydown`, (ev) => {
@@ -43630,7 +43822,7 @@ void main() {
 			let p = Math.hypot(f.vx, f.vz), m = N.on === `foot`, h = N.on !== `car` && !m;
 			m && ye.set(be.x, be.y, be.z, be.yaw, Math.abs(be.speed), e);
 			let g = N.mode === `panel` && N.panel === `dealer` && ce !== null, x = g ? ce.root.position : m ? ye.root.position : h ? Se[N.on].root.position : c.position, C = (m ? Ht : Vt)[N.cam], D = N.mode === `menu` || N.mode === `panel`, O = !D && N.cam === 2 && !npFree.on, k = O && N.on === `car`;
-			ye.root.visible = m && !O, M.model.root.visible = !k && !g && !shadowInvisible(), ce && (ce.root.visible = g), ve.group.visible = k && !shadowInvisible();
+			ye.root.visible = m && !O, M.model.root.visible = !k && !g, npCloakGhost(M.model.root, shadowInvisible() && !k && !g, performance.now() / 1e3), ce && (ce.root.visible = g), ve.group.visible = k && !shadowInvisible();
 			for (let [e, t] of Object.entries(Se)) t.canopy && (t.canopy.visible = !(O && N.on === e));
 			let A = N.cam < 2 ? Me.distance / 100 : 1;
 			if (D) {
@@ -43913,6 +44105,7 @@ void main() {
 				else N.lights = !N.lights;
 			}
 			if (i.gpStick && ultra) shadowToggleCloak();
+			if (i.gpMagnet && sh) shadowToggleMagnet();
 		}
 		let npMapTick = 0;
 		function pn(e) {
@@ -43925,6 +44118,15 @@ void main() {
 			$(`shadowCloak`).textContent = shadowInvisible() ? Q(`SICHTBAR`, `UNCLOAK`) : Q(`TARNUNG`, `CLOAK`);
 			$(`shadowCloak`).setAttribute(`aria-pressed`, String(shadowInvisible()));
 			$(`shadowWing`).hidden = !sh;
+			$(`npSx`).hidden = !sh;
+			$(`npSxCloak`).hidden = !(sh && shadowUltra());
+			$(`npSxMagnet`).setAttribute(`aria-pressed`, String(shadowMagnet));
+			$(`npSxWing`).setAttribute(`aria-pressed`, String(shadowFlight));
+			$(`npSxCloak`).setAttribute(`aria-pressed`, String(shadowInvisible()));
+			$(`npSxMode`).textContent = shadowInvisible() ? Q(`TARNUNG`, `CLOAK`) : shadowFlight ? Q(`FLUG`, `AIR`) : shadowWater ? Q(`BOOT`, `BOAT`) : shadowMagnet ? `GRIP` : `DRIFT`;
+			$(`npSxCloak`).querySelector(`.t`).textContent = Q(`TARNUNG`, `CLOAK`);
+			$(`npSxWing`).querySelector(`.t`).textContent = Q(`FLÜGEL`, `WING`);
+			$(`npSxRepair`).querySelector(`.t`).textContent = Q(`REPARATUR`, `REPAIR`);
 			$(`shadowRepair`).hidden = !sh;
 			$(`shadowRepair`).textContent = Q(`REPARIEREN`, `REPAIR`);
 			$(`shadowRepair`).setAttribute(`aria-label`, Q(`Shadow X kostenlos reparieren`, `Repair Shadow X for free`));
@@ -43984,13 +44186,13 @@ void main() {
 				[[`up`], L(`Gas`, `Accelerate`)], [[`down`], L(`Bremse / rückwärts`, `Brake / reverse`)], [[`left`], L(`Links lenken`, `Steer left`)], [[`right`], L(`Rechts lenken`, `Steer right`)],
 				[[`jump`], L(`Handbremse / steigen`, `Handbrake / climb`)], [[`boost`], L(`Nitro / sinken`, `Nitro / descend`)], [[`reset`], L(`Fahrzeug aufrichten`, `Recover vehicle`)],
 				[[`camera`], L(`Kamera`, `Camera`)], [[`pause`], L(`Pause`, `Pause`)], [[`horn`], L(`Hupe`, `Horn`)], [[`lights`], L(`Licht`, `Lights`)], [[`back`], L(`Nach hinten sehen / Flügel`, `Look back / wings`)],
-				[[`map`], L(`Karte`, `Map`)], [[`radio`], L(`Radio`, `Radio`)], [[`gearbox`], L(`Automatik / manuell`, `Auto / manual`)], [[`gearUp`, `leanFwd`], L(`Gang hoch`, `Gear up`)], [[`gearDown`, `leanBack`], L(`Gang runter`, `Gear down`)],
+				[[`map`], L(`Karte`, `Map`)], [[`magnet`], L(`Magnet-Grip (Shadow)`, `Magnet grip (Shadow)`)], [[`radio`], L(`Radio`, `Radio`)], [[`gearbox`], L(`Automatik / manuell`, `Auto / manual`)], [[`gearUp`, `leanFwd`], L(`Gang hoch`, `Gear up`)], [[`gearDown`, `leanBack`], L(`Gang runter`, `Gear down`)],
 				[[`enter`, `frontBrake`], L(`Ein- / aussteigen`, `Enter / exit`)], [[`fire`], L(`Ausrüstung benutzen`, `Use equipment`)], [[`gadget`], L(`Ausrüstung wechseln`, `Switch equipment`)]
 			];
 			const padRows = [
 				[`throttle`, L(`Gas`, `Accelerate`)], [`brake`, L(`Bremse / rückwärts`, `Brake / reverse`)], [`jump`, L(`Handbremse / steigen`, `Handbrake / climb`)], [`boost`, L(`Nitro / sinken`, `Nitro / descend`)],
 				[`reset`, L(`Fahrzeug aufrichten`, `Recover vehicle`)], [`camera`, L(`Kamera`, `Camera`)], [`pause`, L(`Pause`, `Pause`)], [`horn`, L(`Hupe`, `Horn`)], [`back`, L(`Nach hinten sehen`, `Look back`)],
-				[`map`, L(`Karte`, `Map`)], [`enter`, L(`Ein- / aussteigen`, `Enter / exit`)], [`fire`, L(`Ausrüstung benutzen`, `Use equipment`)], [`prev`, L(`Ausrüstung zurück`, `Previous equipment`)], [`next`, L(`Ausrüstung weiter`, `Next equipment`)]
+				[`map`, L(`Karte`, `Map`)], [`enter`, L(`Ein- / aussteigen`, `Enter / exit`)], [`fire`, L(`Ausrüstung benutzen`, `Use equipment`)], [`up`, L(`Flügel (Shadow)`, `Wings (Shadow)`)], [`down`, L(`Reparieren (Shadow)`, `Repair (Shadow)`)], [`cloak`, L(`Tarnung (Shadow X)`, `Cloak (Shadow X)`)], [`magnet`, L(`Magnet-Grip (Shadow)`, `Magnet grip (Shadow)`)], [`prev`, L(`Ausrüstung zurück`, `Previous equipment`)], [`next`, L(`Ausrüstung weiter`, `Next equipment`)]
 			];
 			const padNames = [`× / A`, `○ / B`, `□ / X`, `△ / Y`, `L1 / LB`, `R1 / RB`, `L2 / LT`, `R2 / RT`, `View`, `Menu`, `L3`, `R3`, `D-pad ↑`, `D-pad ↓`, `D-pad ←`, `D-pad →`, `Home`];
 			const niceKey = (c) => c.replace(/^Key/, ``).replace(/^Digit/, ``).replace(/^Arrow/, `↔`.length ? `` : ``).replace(`Left`, c.startsWith(`Arrow`) ? `←` : `Left`).replace(`Right`, c.startsWith(`Arrow`) ? `→` : `Right`).replace(/^Up$/, `↑`).replace(/^Down$/, `↓`).replace(`Space`, L(`Leertaste`, `Space`)).replace(`Escape`, `Esc`);
@@ -44000,6 +44202,7 @@ void main() {
 			let waiting = null;
 			const saveKeys = () => { try { localStorage.setItem(`np-keys`, JSON.stringify(Xy)); localStorage.setItem(`np-pad`, JSON.stringify(npGp)); } catch {} };
 			const render = () => {
+				npRemapBusy = waiting?.kind === `pad`;
 				q(`nprKeyList`).innerHTML = ``;
 				for (const [ids, label] of keyRows) {
 					const b = document.createElement(`button`);
@@ -44024,7 +44227,11 @@ void main() {
 				if (page.hidden) return;
 				if (waiting?.kind === `key`) {
 					e.preventDefault(), e.stopImmediatePropagation();
-					if (e.code !== `Escape`) for (const id of waiting.ids) Xy[id] = [e.code];
+					if (e.code !== `Escape`) {
+						const old = Xy[waiting.ids[0]][0];
+						for (const k of Object.keys(Xy)) if (!waiting.ids.includes(k) && Xy[k].includes(e.code) && old) Xy[k] = Xy[k].map((c) => c === e.code ? old : c);
+						for (const id of waiting.ids) Xy[id] = [e.code];
+					}
 					waiting = null, saveKeys(), render();
 					return;
 				}
@@ -44037,9 +44244,9 @@ void main() {
 			};
 			let was = [];
 			const tick = () => {
-				if (!page.isConnected) return;
+				if (!page.isConnected) { npRemapBusy = false; return; }
 				requestAnimationFrame(tick);
-				if (page.closest(`[hidden]`) || page.hidden) return;
+				if (page.closest(`[hidden]`) || page.hidden) { if (waiting) { waiting = null; render(); } npRemapBusy = false; return; }
 				const now = performance.now();
 				for (const [c, t] of recent) if (now - t > 900) recent.delete(c);
 				const kEl = q(`nprKeys`), list = [...recent.keys()];
@@ -44049,8 +44256,12 @@ void main() {
 				const pressed = gp ? gp.buttons.map((b) => b.pressed) : [];
 				for (const el of q(`nprPad`).children) el.classList.toggle(`on`, !!pressed[+el.dataset.b]);
 				if (waiting?.kind === `pad`) {
-					const hit = pressed.findIndex((p, i) => p && !was[i] && i < 16);
-					if (hit >= 0) npGp[waiting.id] = hit, waiting = null, saveKeys(), render();
+					const hit = pressed.findIndex((p, i) => p && !was[i] && i < 17);
+					if (hit >= 0) {
+						const old = npGp[waiting.id];
+						for (const k of Object.keys(npGp)) if (k !== waiting.id && npGp[k] === hit && !(k === `cloak` && waiting.id === `back`) && !(k === `back` && waiting.id === `cloak`) && !(k === `magnet` && waiting.id === `horn`) && !(k === `horn` && waiting.id === `magnet`)) npGp[k] = old;
+						npGp[waiting.id] = hit, waiting = null, saveKeys(), render();
+					}
 				}
 				was = pressed;
 				const ax = gp?.axes ?? [];
@@ -44096,6 +44307,7 @@ void main() {
 			const special = [
 				[[`D-pad ↑`], L(`Flügel ein- / ausfahren`, `Deploy / retract wings`)],
 				[[`D-pad ↓`], L(`Kostenlos reparieren`, `Free repair`)],
+				[[`L3 / LS`], L(`Magnet-Grip an / aus (Drift-Modus)`, `Magnet grip on / off (drift mode)`)],
 				[[`R3 / RS`], L(`Tarnmodus (nur Shadow X)`, `Cloak (Shadow X only)`)]
 			];
 			const diagram = `<svg viewBox="0 0 480 250" role="img" aria-label="${L(`Controller mit farbigen Tasten`, `Controller with color-coded buttons`)}"><defs><linearGradient id="npc-shell" x2="0" y2="1"><stop stop-color="#e4edf7"/><stop offset="1" stop-color="#8d9db3"/></linearGradient></defs><g stroke="#6c7f97" stroke-width="2"><rect x="85" y="15" width="95" height="24" rx="8" fill="#465b73"/><rect x="300" y="15" width="95" height="24" rx="8" fill="#465b73"/><path d="M115 33H365Q417 33 432 94L462 196Q472 238 438 239Q418 239 398 210L353 168H127L82 210Q62 239 42 239Q8 238 18 196L48 94Q63 33 115 33Z" fill="url(#npc-shell)"/><path d="M176 34H304L328 147 280 187H200L152 147Z" fill="#172433" stroke="#34485e"/><rect x="189" y="48" width="102" height="55" rx="9" fill="#34485e"/><rect x="79" y="40" width="89" height="23" rx="7" fill="#23374b"/><rect x="312" y="40" width="89" height="23" rx="7" fill="#23374b"/></g><g fill="#d9ecf8" font-family="system-ui" font-weight="800" font-size="12" text-anchor="middle"><text x="132" y="31">L2 / LT</text><text x="348" y="31" fill="#ffc19c">R2 / RT</text><text x="123" y="56">L1 / LB</text><text x="356" y="56" fill="#85dcff">R1 / RB</text><text x="240" y="79" fill="#a4b8cb">TOUCHPAD</text></g><g fill="#23374b" stroke="#60748e"><circle cx="169" cy="150" r="29"/><circle cx="311" cy="150" r="29"/><circle cx="169" cy="150" r="20" fill="#3e536a"/><circle cx="311" cy="150" r="20" fill="#3e536a"/><rect x="100" y="76" width="26" height="29" rx="6"/><rect x="100" y="122" width="26" height="29" rx="6"/><rect x="76" y="101" width="28" height="25" rx="6"/><rect x="122" y="101" width="28" height="25" rx="6"/><circle cx="367" cy="89" r="15"/><circle cx="342" cy="114" r="15"/><circle cx="392" cy="114" r="15"/><circle cx="367" cy="139" r="15"/></g><g font-family="system-ui" font-weight="850" text-anchor="middle" font-size="15"><text x="113" y="96" fill="#c3a9ff">↑</text><text x="113" y="142" fill="#c3a9ff">↓</text><text x="90" y="119" fill="#83d9ff">←</text><text x="136" y="119" fill="#83d9ff">→</text><text x="367" y="94" fill="#e0edfa">△</text><text x="342" y="119" fill="#e0edfa">□</text><text x="392" y="119" fill="#ffb189">○</text><text x="367" y="144" fill="#ffb189">×</text><text x="169" y="155" fill="#ffb189" font-size="11">L3</text><text x="311" y="155" fill="#c3a9ff" font-size="11">R3</text></g><g fill="#263a50" font-family="system-ui" font-size="10" font-weight="800" text-anchor="middle"><text x="170" y="23"> </text><text x="169" y="114">VIEW</text><text x="311" y="114">MENU</text></g></svg>`;

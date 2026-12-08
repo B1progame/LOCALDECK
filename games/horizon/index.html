@@ -711,7 +711,7 @@ html.np-compact .np-gear{bottom:calc(var(--safe-b) + 7px);min-height:32px;font-s
   <div class="meter" id="heist" hidden><span id="heistName"></span><div class="bar"><i id="heistBar"></i></div></div>
   <div class="popup" id="popup"></div>
   <button class="prompt" id="prompt"></button>
-  <button id="npGear" class="np-gear" type="button" aria-expanded="false">GEAR</button><div id="npGearList" class="np-gear-list" hidden></div><button id="shadowWing" class="shadow-wing" hidden aria-pressed="false">FLÜGEL</button><button class="gadget" id="gadget"></button><button type="button" id="shadowRepair" class="shadow-repair" hidden>REPARIEREN</button><button type="button" id="shadowCloak" class="shadow-cloak" hidden>TARNUNG</button>
+  <button id="npGear" class="np-gear" type="button" aria-expanded="false">GEAR</button><div id="npGearList" class="np-gear-list" hidden></div><div id="npSx" class="npsx" hidden><div class="npsx-h"><b>SHADOW X</b><span id="npSxMode">GRIP</span></div><button id="npSxMagnet" class="npsx-b" type="button" aria-pressed="true"><i class="sw"></i><span class="t">MAGNET</span><kbd>B</kbd></button><button id="npSxWing" class="npsx-b" type="button" aria-pressed="false"><i class="sw"></i><span class="t">WING</span><kbd>V</kbd></button><button id="npSxCloak" class="npsx-b" type="button" aria-pressed="false" hidden><i class="sw"></i><span class="t">CLOAK</span></button><button id="npSxRepair" class="npsx-b rep" type="button"><i class="sw"></i><span class="t">REPAIR</span></button></div><button id="shadowWing" class="shadow-wing" hidden aria-pressed="false">FLÜGEL</button><button class="gadget" id="gadget"></button><button type="button" id="shadowRepair" class="shadow-repair" hidden>REPARIEREN</button><button type="button" id="shadowCloak" class="shadow-cloak" hidden>TARNUNG</button>
   <div class="corner">
     <button id="pauseButton" aria-label="Pause" data-icon="pause" data-size="18"></button>
     <button id="camButton" aria-label="Camera" data-icon="camera" data-size="18"></button>
@@ -813,6 +813,9 @@ html.np-compact .np-gear{bottom:calc(var(--safe-b) + 7px);min-height:32px;font-s
 .panel-head h2{letter-spacing:.06em;text-shadow:0 0 22px rgba(120,150,255,.35)}
 .tile{background:linear-gradient(160deg,rgba(255,255,255,.085),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.13);box-shadow:0 14px 40px rgba(0,0,0,.4);border-radius:18px}
 .tile.np-hero-card{padding:0;overflow:visible;gap:6px}
+.tile.np-hero-card{position:relative}
+.np-car3d{object-fit:contain;position:absolute;top:0;left:0;width:100%;height:170px;margin:0 !important;pointer-events:none;border-radius:17px 17px 0 0;z-index:1}
+.np-hero-card>.shadow-title,.np-hero-card>h3{position:relative;z-index:2}
 .np-hero{display:block;width:100%;height:170px;border-radius:17px 17px 0 0}
 .np-hero-card>*:not(svg){margin-left:16px;margin-right:16px}
 .np-hero-card>.shadow-title{margin-top:10px}
@@ -832,6 +835,28 @@ html.np-compact .np-gear{bottom:calc(var(--safe-b) + 7px);min-height:32px;font-s
 .np-stats b{font-size:12px;opacity:.9}
 .tile button{transition:transform .12s,filter .12s}
 .tile button:not(:disabled):hover{transform:translateY(-1px);filter:brightness(1.12)}
+/* Shadow X control cluster */
+#shadowWing,#shadowRepair,#shadowCloak{display:none !important}
+.npsx{position:absolute;pointer-events:auto;right:14px;bottom:245px;width:158px;padding:8px;border-radius:14px;background:linear-gradient(160deg,rgba(14,16,38,.93),rgba(8,10,24,.9));border:1px solid rgba(138,120,255,.55);box-shadow:0 0 0 1px rgba(47,212,255,.18) inset,0 10px 30px rgba(0,0,0,.45),0 0 22px rgba(120,90,255,.22);display:grid;gap:5px;z-index:6}
+.npsx[hidden]{display:none}
+.npsx-h{display:flex;justify-content:space-between;align-items:center;font-size:10px;letter-spacing:.2em;color:#9fb4ff;padding:0 2px 3px;border-bottom:1px solid rgba(255,255,255,.08)}
+.npsx-h b{color:#c9bcff}.npsx-h span{color:#5be3ff;font-weight:800;letter-spacing:.12em}
+.npsx-b{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 8px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#cfd6ff;font:800 11px/1 inherit;letter-spacing:.1em;cursor:pointer;touch-action:manipulation;text-align:left}
+.npsx-b[hidden]{display:none}
+.npsx-b .t{flex:1}
+.npsx-b kbd{font:700 9px/1 inherit;padding:2px 4px;border-radius:4px;background:rgba(255,255,255,.1);color:#9fb4ff}
+.npsx-b .sw{position:relative;width:30px;height:16px;border-radius:9px;background:#2a2f4d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);flex:none;transition:background .18s}
+.npsx-b .sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#8b93c4;transition:transform .18s,background .18s,box-shadow .18s}
+.npsx-b[aria-pressed=true]{border-color:rgba(91,227,255,.55);background:rgba(47,212,255,.1);color:#eafcff}
+.npsx-b[aria-pressed=true] .sw{background:linear-gradient(90deg,#1a8fb3,#6b4bff)}
+.npsx-b[aria-pressed=true] .sw::after{transform:translateX(14px);background:#fff;box-shadow:0 0 8px #5be3ff}
+.npsx-b.rep .sw{width:16px;border-radius:50%}.npsx-b.rep .sw::after{left:2px;background:#ff8a5b}
+.npsx-b:active{transform:scale(.97)}
+@media (pointer:coarse),(hover:none) and (max-width:1000px){
+ .npsx{right:var(--np-right);bottom:calc(var(--np-bottom) + var(--np-pad-stack) + 60px);width:128px;padding:5px;gap:3px;border-radius:11px}
+ .npsx-b{min-height:30px;font-size:10px;padding:3px 6px;gap:6px}.npsx-b kbd{display:none}.npsx-h{font-size:9px}
+}
+@media (orientation:landscape) and (max-height:430px){.npsx{width:118px;bottom:calc(var(--np-bottom) + var(--np-pad-stack) + 54px)}.npsx-b{min-height:26px}.npsx-h{display:none}}
 </style>
 <script>
 /*SCRIPT*/</script>
