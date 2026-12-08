@@ -166,6 +166,22 @@ legend { padding: 0 8px; font-weight: 900; font-style: italic; text-transform: u
 #big { width: 100%; height: 100%; object-fit: contain; min-height: 0; cursor: crosshair; }
 #loading { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: #0b1020; font-weight: 800; letter-spacing: .1em; text-align: center; padding: 20px; }
 #loading[hidden] { display: none; }
+#loading { overflow: hidden; background: #070b16; font-weight: 700; }
+#loading .ld-sky { position: absolute; inset: 0; background: radial-gradient(120% 70% at 50% 100%, #ff6a1f55, transparent 60%), linear-gradient(180deg, #05070f 0%, #101a38 55%, #3a2147 82%, #8a3b3b 100%); }
+#loading .ld-city { position: absolute; left: -5%; right: -5%; bottom: 0; height: 38%; opacity: .9;
+  background:
+    linear-gradient(#05070f, #05070f) 0 100% / 100% 30% no-repeat,
+    repeating-linear-gradient(90deg, #0a1020 0 38px, transparent 38px 44px, #0c1426 44px 92px, transparent 92px 96px, #09101e 96px 140px, transparent 140px 150px) 0 100% / 100% 100% no-repeat;
+  -webkit-mask: linear-gradient(180deg, transparent, #000 55%); mask: linear-gradient(180deg, transparent, #000 55%); }
+#loading .ld-city::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 20% 70%, #ffb45a 0 1.5px, transparent 2px) 0 0 / 46px 38px, radial-gradient(circle at 70% 40%, #8fd8ff 0 1.5px, transparent 2px) 0 0 / 61px 47px; opacity: .55; animation: ldBlink 2.4s steps(2) infinite; }
+@keyframes ldBlink { 50% { opacity: .25; } }
+#loading .ld-box { position: relative; z-index: 1; display: grid; gap: 16px; justify-items: center; width: min(420px, 82vw); }
+#loading .ld-title { font-size: clamp(34px, 8vw, 62px); font-weight: 900; font-style: italic; letter-spacing: .02em; line-height: .95; text-shadow: 0 4px 30px #0009; }
+#loading .ld-title span { display: block; background: linear-gradient(90deg, #ffb45a, #ff6a1f 50%, #ff3d6e); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#loading .ld-bar { width: 100%; height: 5px; border-radius: 4px; background: #ffffff1c; overflow: hidden; }
+#loading .ld-bar i { display: block; width: 38%; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #ff6a1f, #ffd27a); box-shadow: 0 0 14px #ff6a1f; animation: ldRun 1.25s ease-in-out infinite; }
+@keyframes ldRun { 0% { transform: translateX(-110%); } 100% { transform: translateX(290%); } }
+#loading .ld-text { font-size: 12px; letter-spacing: .22em; text-transform: uppercase; opacity: .72; }
 button .ic + span { line-height: 1; }
 .ghost, .go { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
 body.playing .touch .pads { right: 190px; bottom: calc(14px + var(--safe-b)); }
@@ -533,7 +549,7 @@ html.np-compact .hud .popup { top:30%;font-size:19px;max-width:42vw;white-space:
 html.np-compact .hud .prompt{min-height:44px;max-height:none;}
 html.np-compact body.playing .touch.off{display:block;}
 
-.np-gear{position:absolute;pointer-events:auto;left:50%;bottom:8px;transform:translateX(-50%);min-height:36px;border:1px solid #6d8dac;background:#111b2c;color:#b9e8ff;border-radius:10px;font-weight:800;padding:5px 12px;z-index:6;touch-action:manipulation}
+.np-gear{backdrop-filter:blur(8px);position:absolute;pointer-events:auto;left:50%;bottom:8px;transform:translateX(-50%);min-height:36px;border:1px solid #6d8dac;background:#111b2c;color:#b9e8ff;border-radius:10px;font-weight:800;padding:5px 12px;z-index:6;touch-action:manipulation}
 .np-gear-list{position:absolute;pointer-events:auto;left:50%;bottom:50px;transform:translateX(-50%);width:min(310px,55vw);max-height:48vh;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;background:#101a29ee;border:1px solid #6886a0;border-radius:14px;padding:8px;z-index:7;touch-action:pan-y}.np-gear-list[hidden],.np-gear[hidden]{display:none!important}.np-gear-list button{font-size:11px;min-height:40px;padding:4px;line-height:1.15;background:#1f3043;border:1px solid #435c75;border-radius:8px;color:#fff;white-space:normal}.np-gear-list button.on{border-color:#6fdfff;background:#21495d}.np-gear-list button:disabled{opacity:.4}
 #job:not([hidden]){background:linear-gradient(105deg,#142438ee,#101826e8);border:1px solid #5b86a3;border-radius:12px;padding:7px 10px;box-shadow:0 3px 14px #0006;max-width:min(360px,44vw);font-variant-numeric:tabular-nums}#job strong{color:#8fddff;font-size:12px;letter-spacing:.04em}#job b{color:#ffe49e}#panelBody{overflow-anchor:none}.np-job-filter+div[hidden],#panelBody .tile[hidden]{display:none!important}.np-job-head{padding:10px;border:1px solid #466985;border-radius:12px;background:#15263a;color:#c7e9ff}.np-job-filter{display:flex;gap:6px;flex-wrap:wrap}.np-job-filter button{min-height:38px;font-size:12px}.np-job-filter button.on{background:#335d79;color:#fff}
 html.np-compact .np-gear{bottom:calc(var(--safe-b) + 7px);min-height:32px;font-size:10px;padding:4px 9px}html.np-compact .np-gear-list{bottom:calc(var(--safe-b) + 44px);max-height:44vh}html.np-compact #job:not([hidden]){max-width:100%;font-size:10px;padding:4px 7px}html.np-compact #job strong{font-size:10px}
@@ -651,8 +667,16 @@ html.np-compact .np-gear{bottom:calc(var(--safe-b) + 7px);min-height:32px;font-s
   html.np-compact .hud .gadget:not(:empty) { right: calc(var(--np-right) + var(--pad-stack) + 10px); width: min(230px, 28vw); }
 }
 </style>
+<style id="np-gear-ui">
+.np-gear { background: linear-gradient(180deg, rgba(34,44,66,.92), rgba(10,15,26,.94)); border: 1px solid rgba(120,200,255,.45); color: #d9f3ff; letter-spacing: .12em; box-shadow: 0 6px 18px rgba(0,0,0,.45), 0 0 14px rgba(70,170,255,.2); }
+.np-gear-list { background: linear-gradient(180deg, rgba(20,28,44,.94), rgba(8,12,22,.96)); border: 1px solid rgba(255,255,255,.18); border-radius: 16px; box-shadow: 0 14px 40px rgba(0,0,0,.6); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: 10px; gap: 7px; }
+.np-gear-list button { display: grid; place-items: center; gap: 1px; background: linear-gradient(180deg, rgba(48,62,88,.9), rgba(24,32,48,.92)); border: 1px solid rgba(255,255,255,.16); border-radius: 11px; font-weight: 800; letter-spacing: .02em; transition: transform .1s, border-color .1s; }
+.np-gear-list button:active { transform: scale(.95); }
+.np-gear-list button.on { border-color: #6fd4ff; background: linear-gradient(180deg, #1d6a8a, #123e57); box-shadow: 0 0 14px rgba(80,190,255,.4); }
+.np-gear-list button:disabled { opacity: .35; }
+</style>
 <script id="np-compact-layout">(function(){function layout(){var w=window.innerWidth,h=window.innerHeight,t=(navigator.maxTouchPoints||0)>0||'ontouchstart' in window||matchMedia('(any-pointer: coarse)').matches;document.documentElement.classList.toggle('np-compact',w>h&&((w<=1500&&h<=850)||(t&&w<=1700&&h<=900)));}layout();window.addEventListener('resize',layout);window.addEventListener('orientationchange',layout);if(window.visualViewport)window.visualViewport.addEventListener('resize',layout);})();</script>
-<div id="loading">NIGHT PURSUIT …</div>
+<div id="loading"><div class="ld-sky"></div><div class="ld-city"></div><div class="ld-box"><div class="ld-title">NIGHT<span>PURSUIT</span></div><div class="ld-bar"><i></i></div><div id="loadingText" class="ld-text">Loading …</div></div></div>
 <div id="flash"></div>
 <div class="hud" id="hud" hidden>
   <div class="chip wallet"><div class="loot"><small data-de="Beute dabei" data-en="Loot on board">Loot</small><b id="loot">$0</b></div><div class="saved"><small data-de="Konto" data-en="Account">Account</small><b id="bank">$0</b></div></div>

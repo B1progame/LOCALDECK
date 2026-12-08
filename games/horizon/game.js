@@ -33094,20 +33094,29 @@ void main() {
 		return i.push(t[t.length - 1]), i;
 	}
 	const npIslandNodes = [];
-	for (let ix = 0; ix < 8; ix++) for (let iz = 0; iz < 7; iz++) {
-		const id = `hz${ix}_${iz}`, x = 2400 + ix * 620, z = -1560 + iz * 520;
-		hb(id, x, z);
-		npIslandNodes.push(mb[id]);
-		if (ix) Sb.push([
-			`hz${ix - 1}_${iz}`,
-			id,
-			iz === 3 ? 34 : 18
-		]);
-		if (iz) Sb.push([
-			`hz${ix}_${iz - 1}`,
-			id,
-			16
-		]);
+	{
+		// Horizon Island is laid out like a real city: warped node positions, curved streets, dropped links, diagonal avenues
+		const rnd = rb(4177), wob = (x, z, ix, iz) => [
+			x + Math.sin(z * .0042 + ix * 1.7) * 150 + (rnd() - .5) * 170,
+			z + Math.sin(x * .0031 + iz * 2.3) * 120 + (rnd() - .5) * 120
+		];
+		for (let ix = 0; ix < 8; ix++) for (let iz = 0; iz < 7; iz++) {
+			let [x, z] = wob(2400 + ix * 620, -1560 + iz * 520, ix, iz);
+			if (iz === 3) z = Math.sin(ix * 1.1) * 70;
+			hb(`hz${ix}_${iz}`, x, z);
+			npIslandNodes.push(mb[`hz${ix}_${iz}`]);
+		}
+		const bend = (p, q, amp) => {
+			const dx = q.x - p.x, dz = q.z - p.z, len = Math.hypot(dx, dz) || 1, nx = -dz / len, nz = dx / len, s1 = (rnd() - .5) * 2 * amp, s2 = (rnd() - .5) * 2 * amp;
+			return [[p.x + dx * .3 + nx * s1, p.z + dz * .3 + nz * s1], [p.x + dx * .7 + nx * s2, p.z + dz * .7 + nz * s2]];
+		};
+		const link = (i0, j0, i1, j1, width, amp) => Sb.push([`hz${i0}_${j0}`, `hz${i1}_${j1}`, width, ...bend(mb[`hz${i0}_${j0}`], mb[`hz${i1}_${j1}`], amp)]);
+		for (let ix = 0; ix < 8; ix++) for (let iz = 0; iz < 7; iz++) {
+			if (ix) link(ix - 1, iz, ix, iz, iz === 3 ? 34 : iz === 2 || iz === 4 ? 22 : 17, iz === 3 ? 55 : 95);
+			if (iz && (ix === (iz * 3) % 8 || rnd() > .32)) link(ix, iz - 1, ix, iz, ix === 3 || ix === 4 ? 21 : 15, 95);
+			if (ix && iz && rnd() < .24) link(ix - 1, iz - 1, ix, iz, 13, 60);
+			if (ix < 7 && iz && rnd() < .14) link(ix + 1, iz - 1, ix, iz, 13, 60);
+		}
 	}
 	Sb.push([
 		`q4`,
@@ -33116,13 +33125,16 @@ void main() {
 		[1690, 6],
 		[2030, 0]
 	]);
-	for (const q of npIslandNodes) {
-		Db.push({
-			de: `Horizon ${q.name.slice(2).replace("_", "-")}`,
-			en: `Horizon ${q.name.slice(2).replace("_", "-")}`,
-			x: q.x,
-			z: q.z
-		});
+	{
+		const zoneName = (q) => {
+			const d = Math.hypot(q.x - 4570, (q.z) * 1.15);
+			return d < 650 ? [`Downtown Horizon`, `Downtown Horizon`] : q.z < -900 ? [`Highlands`, `Highlands`] : q.x > 6200 ? [`East Shore`, `East Shore`] : q.z > 800 ? [`Palm Bay`, `Palm Bay`] : q.x < 3200 ? [`West End`, `West End`] : [`Midtown`, `Midtown`];
+		}, seen = new Set();
+		for (const q of npIslandNodes) {
+			const [de, en] = zoneName(q);
+			if (seen.has(en)) continue;
+			seen.add(en), Db.push({ de, en, x: q.x, z: q.z });
+		}
 	}
 	let Pb = [...Sb.map((e) => [e, !1]), ...Cb.map((e) => [e, !0])].map(([[e, t, n, ...r], i]) => {
 		let a = mb[e], o = mb[t], s = Nb([
@@ -33525,6 +33537,10 @@ void main() {
 				for (let gx = -280; gx <= 280; gx += core ? 56 : 70) for (let gz = -250; gz <= 250; gz += core ? 56 : 70) {
 					const x = q.x + gx + (e() - .5) * 8, z = q.z + gz + (e() - .5) * 8, d = hzDist(x, z);
 					if (d > 1450) continue;
+					if (ab(x * .006 + 4, z * .006 - 2) > .4) {
+						if (e() < .45 && Ab(x, z) > 30 && Bb(x, z).distance > 14 && l(x, z, 3, 3, 1)) n.push({ kind: e() < .6 ? `palm` : `leaf`, x, z, y: qb(x, z), size: .9 + e() * .7, turn: e() * 6 }), c.push([x, z, 1.2, 1.2]);
+						continue;
+					}
 					const w = 22 + e() * 10, dp = 22 + e() * 10;
 					if (d < 520) u(e() < .35 ? `neon` : `tower`, x, z, w, dp, 46 + e() * e() * 150 * (1 - d / 620), 0, Math.floor(e() * 6));
 					else if (d < 900) u(e() < .4 ? `tower` : `block`, x, z, w, dp, 18 + e() * 40 * (1 - (d - 520) / 520), 0, Math.floor(e() * 4));
@@ -33537,6 +33553,10 @@ void main() {
 		}
 		for (let t of Pb) if (t.a.name.startsWith(`hz`) && t.b.name.startsWith(`hz`)) for (let k = 3; k < t.points.length - 3; k += 5) {
 			const [x0, z0] = t.points[k], [x1, z1] = t.points[k + 1], ang = Math.atan2(x1 - x0, z1 - z0);
+			if (k % 10 === 3 && t.width >= 17) for (const side of [-1, 1]) {
+				const off = t.width / 2 + 4.2, px = x0 + Math.cos(ang) * off * side, pz = z0 - Math.sin(ang) * off * side;
+				if (Ab(px, pz) > 20 && Bb(px, pz).distance > t.width / 2 + 1.5 && !Vb(px, pz, 2)) n.push({ kind: `palm`, x: px, z: pz, y: qb(px, pz), size: 1 + e() * .4, turn: e() * 6 });
+			}
 			if (hzDist(x0, z0) < 750) continue;
 			for (const side of [-1, 1]) {
 				if (e() < .35) continue;
@@ -38549,7 +38569,7 @@ void main() {
 		e.add(g);
 		let _ = new cu(16762250, 2.5);
 		_.castShadow = !0;
-		let v = i ? 1024 : 2048;
+		let v = i ? 1024 : 4096;
 		_.shadow.mapSize.set(v, v), Object.assign(_.shadow.camera, {
 			left: -55,
 			right: 55,
@@ -41013,7 +41033,7 @@ void main() {
 	}];
 	bh();
 	async function KC() {
-		if ($(`loading`).textContent = `Initializing physics (WebAssembly)...`, typeof WebAssembly != `object`) throw Error(`WebAssembly is unavailable`);
+		if ($(`loadingText`).textContent = `Initializing physics (WebAssembly)...`, typeof WebAssembly != `object`) throw Error(`WebAssembly is unavailable`);
 		let e;
 		try {
 			await Promise.race([Py.init(), new Promise((t, n) => {
@@ -41022,7 +41042,7 @@ void main() {
 		} finally {
 			clearTimeout(e);
 		}
-		$(`loading`).textContent = `Initializing graphics (WebGL 2)...`;
+		$(`loadingText`).textContent = `Initializing graphics (WebGL 2)...`;
 		let t = new Py.World({
 			x: 0,
 			y: -9.81,
@@ -41033,9 +41053,9 @@ void main() {
 			antialias: !1,
 			powerPreference: `default`
 		});
-		n.setPixelRatio(Math.min(devicePixelRatio || 1, zC ? .85 : 1.5)), n.shadowMap.enabled = !0, n.shadowMap.type = 1, n.toneMapping = 4, n.toneMappingExposure = .58, document.body.prepend(n.domElement);
+		n.setPixelRatio(Math.min(devicePixelRatio || 1, zC ? .85 : 1.5)), n.shadowMap.enabled = !0, n.shadowMap.type = 2, n.toneMapping = 4, n.toneMappingExposure = .58, document.body.prepend(n.domElement);
 		let r = new dr(), i = new tu(58, 1, .35, 12e3);
-		i.layers.enable(1), $(`loading`).textContent = `Generating world...`;
+		i.layers.enable(1), $(`loadingText`).textContent = `Generating the city...`;
 		let a = fC({
 			scene: r,
 			renderer: n,
@@ -41050,7 +41070,33 @@ void main() {
 			c = new Uy(n, new Sn(2, 2, {
 				type: x,
 				samples: 0
-			})), c.addPass(new Wy(r, i)), l = new Ky(new L(256, 256), .16, .12, 4.2), c.addPass(l), c.addPass(new Jy());
+			})), c.addPass(new Wy(r, i)), l = new Ky(new L(256, 256), .16, .12, 4.2), c.addPass(l), c.npGrade = new By({
+				name: `NightPursuitGrade`,
+				uniforms: { tDiffuse: { value: null }, sunUV: { value: new L(.5, .5) }, sunAmt: { value: 0 }, dusk: { value: 0 } },
+				vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+				fragmentShader: `
+					varying vec2 vUv; uniform sampler2D tDiffuse; uniform vec2 sunUV; uniform float sunAmt; uniform float dusk;
+					void main() {
+						vec3 col = texture2D(tDiffuse, vUv).rgb;
+						// screen-space light shafts: bright sky pixels between the pixel and the sun smear toward it
+						vec2 stepv = (sunUV - vUv) / 26.0 * 0.9;
+						vec2 uv = vUv; float w = 1.0; vec3 acc = vec3(0.0);
+						for (int i = 0; i < 26; i++) {
+							uv += stepv;
+							vec3 s = texture2D(tDiffuse, clamp(uv, 0.0, 1.0)).rgb;
+							acc += s * smoothstep(1.0, 2.8, dot(s, vec3(0.3, 0.59, 0.11))) * w;
+							w *= 0.95;
+						}
+						col += acc / 26.0 * sunAmt * vec3(1.0, 0.78, 0.5) * 0.75;
+						// split toning: cool shadows, warm highlights, like bounce light
+						float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+						col = mix(col * vec3(0.93, 0.98, 1.1), col * vec3(1.1, 1.0, 0.88), smoothstep(0.04, 1.1, lum));
+						// filmic contrast around mid grey, a touch more punch in the darks
+						col = max(vec3(0.0), (col - 0.18) * 1.1 + 0.18);
+						vec2 q = vUv - 0.5; col *= 1.0 - dot(q, q) * 0.5;
+						gl_FragColor = vec4(col, 1.0);
+					}`
+			}), c.addPass(c.npGrade), c.addPass(new Jy());
 		} catch (e) {
 			console.warn(`[Safari test] Post-processing initialization failed`, e), p();
 		}
@@ -43317,7 +43363,7 @@ void main() {
 			let ne = (i.aspect < .8 ? 80 : O ? 70 : 55) * Me.fov / 100 + (N.on === `car` ? Qy((p - 20) / 50) * 18 + (M.controls.boost ? 6 : 0) : 0);
 			i.fov = tb(i.fov, ne, 3, e), i.near = O ? .08 : .35, i.updateProjectionMatrix(), i.updateMatrixWorld(), Pe.update(e, i);
 			let j = Math.max(0, u.set(0, 0, -1).applyQuaternion(i.quaternion).dot(a.sunDir));
-			n.toneMappingExposure = tb(n.toneMappingExposure, Pe.state.exposure * (1 - .3 * j ** 4), 5, e), Ce.update(e, f, [
+			n.toneMappingExposure = tb(n.toneMappingExposure, Pe.state.exposure * (1 - .3 * j ** 4), 5, e), c?.npGrade && (u.copy(a.sunDir).multiplyScalar(1e3).add(i.position).project(i), c.npGrade.uniforms.sunUV.value.set(u.x * .5 + .5, u.y * .5 + .5), c.npGrade.uniforms.sunAmt.value = u.z < 1 ? j ** 2 : 0), Ce.update(e, f, [
 				M,
 				...pe,
 				...me,
@@ -44214,6 +44260,6 @@ void main() {
 	KC().catch((e) => {
 		yh(e, `Night Pursuit startup`);
 		let t = $(`loading`);
-		t.hidden = !1, t.textContent = `${Q(`Das Spiel konnte nicht starten`, `The game could not start`)}: ${e.message}`;
+		t.hidden = !1, $(`loadingText`).textContent = `${Q(`Das Spiel konnte nicht starten`, `The game could not start`)}: ${e.message}`;
 	});
 })();
