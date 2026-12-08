@@ -10,7 +10,8 @@ export async function bundle(entry) {
   return output[0].code;
 }
 
-const GAMES = { downhill: 'summit-line.html', chase: 'night-pursuit.html' };
+const GAMES = { downhill: 'summit-line.html', horizon: 'night-pursuit.html' };
+// games/chase is the older Night Pursuit source and is no longer built; games/horizon is the current one (licenses already inside game.js)
 if (/games[\\/]build\.mjs$/.test(process.argv[1] ?? '')) {
   const only = process.argv.slice(2);
   // the MIT license of three.js goes with every copy
@@ -20,9 +21,9 @@ if (/games[\\/]build\.mjs$/.test(process.argv[1] ?? '')) {
   for (const [name, file] of Object.entries(GAMES)) {
     if (only.length && !only.includes(name)) continue;
     const [page, css, code] = await Promise.all([
-      readFile(`games/${name}/index.html`, 'utf8'), readFile('games/shared/ui.css', 'utf8'), bundle(`games/${name}/main.js`),
+      readFile(`games/${name}/index.html`, 'utf8'), readFile('games/shared/ui.css', 'utf8'), bundle(`games/${name}/${name === 'horizon' ? 'game' : 'main'}.js`),
     ]);
-    const html = page.replace('/*CSS*/', () => css).replace('/*SCRIPT*/', () => `${notice}\n${code.includes('wbindgen') ? `${physics}\n` : ''}${code.replace(/<\/script/gi, '<\\/script')}`);
+    const html = page.replace('/*CSS*/', () => css).replace('/*SCRIPT*/', () => `${name === 'horizon' ? '' : `${notice}\n`}${code.includes('wbindgen') && name !== 'horizon' ? `${physics}\n` : ''}${code.replace(/<\/script/gi, '<\\/script')}`);
     await writeFile(`src/demos/${file}`, html);
     console.log(file, Math.round(html.length / 1024), 'KB');
   }
