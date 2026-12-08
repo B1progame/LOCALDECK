@@ -35485,8 +35485,8 @@ void main() {
 		const chromeRing = l(new Tc(.185, .012, 8, 36), chromeMat, .36, .368, .27);
 		const chromeRing2 = l(new Tc(.115, .01, 8, 28), chromeMat, -.13, .34, .285);
 		const carbonStrip = l(new xx(1.4, .04, .16, 2, .01), carbon, 0, .895, .12), shiftLights = [0, 1, 2, 3, 4, 5, 6, 7].map((q) => l(new Vo(.028, .016, .012), new Xi({ color: q < 3 ? 3014488 : q < 6 ? 16762912 : 16724016 }), .36 + (q - 3.5) * .04, .445, .27));
-		const hud = f(512, 256), hudMat = new Xi({ map: hud.texture, transparent: !0, depthWrite: !1, blending: 2, toneMapped: !1 }), hudMesh = l(new yc(.62, .31), hudMat, .36, 1.02, .62);
-		hudMesh.rotation.set(-.12, Math.PI, 0), hudMesh.renderOrder = 5;
+		const hud = f(512, 256), hudMat = new Xi({ map: hud.texture, transparent: !0, depthWrite: !1, blending: 2, toneMapped: !1 }), hudMesh = l(new yc(.5, .25), hudMat, .36, .82, .76);
+		hudMesh.rotation.set(-.05, Math.PI, 0), hudMesh.renderOrder = 5;
 		let mode = `modern`, hudLast = 0;
 		const setStyle = (name) => {
 			mode = name;
@@ -38747,7 +38747,7 @@ void main() {
 						let a = i.userData.home.distanceTo(e);
 						if (a < r && i.parent === c) {
 							let e = (1 - a / r) ** 1.5;
-							i.position.addScaledVector(t, n * e), i.rotation.x += (ib(a * 997, 1) - .5) * e * n * 1.5, i.rotation.z += (ib(a * 991, 2) - .5) * e * n * 2;
+							i.position.addScaledVector(t, n * e), i.rotation.x += (ib(a * 997, 1) - .5) * e * n * 1.5, i.rotation.z += (ib(a * 991, 2) - .5) * e * n * 2, i.rotation.x = Math.max(-.5, Math.min(.5, i.rotation.x)), i.rotation.z = Math.max(-.5, Math.min(.5, i.rotation.z)); { const dv = i.position.clone().sub(i.userData.home), dl = dv.length(); dl > .38 && i.position.copy(i.userData.home).addScaledVector(dv, .38 / dl); }
 						}
 						continue;
 					}
@@ -38910,7 +38910,7 @@ void main() {
 		e.add(g);
 		let _ = new cu(16762250, 2.5);
 		_.castShadow = !0;
-		let v = i ? 1024 : 4096;
+		let v = i ? 1024 : 2048;
 		_.shadow.mapSize.set(v, v), Object.assign(_.shadow.camera, {
 			left: -55,
 			right: 55,
@@ -41415,7 +41415,7 @@ void main() {
 			antialias: !1,
 			powerPreference: `default`
 		});
-		npMainRenderer = n, n.setPixelRatio(Math.min(devicePixelRatio || 1, zC ? .85 : 1.5)), n.shadowMap.enabled = !0, n.shadowMap.type = 2, n.toneMapping = 4, n.toneMappingExposure = .58, document.body.prepend(n.domElement);
+		npMainRenderer = n, n.setPixelRatio(Math.min(devicePixelRatio || 1, zC ? .85 : 1.5)), n.shadowMap.enabled = !0, n.shadowMap.type = 1, n.toneMapping = 4, n.toneMappingExposure = .58, document.body.prepend(n.domElement);
 		let r = new dr(), i = new tu(58, 1, .35, 12e3);
 		i.layers.enable(1), $(`loadingText`).textContent = `Generating the city...`;
 		let a = fC({
@@ -41463,7 +41463,11 @@ void main() {
 		} catch (e) {
 			console.warn(`[Safari test] Post-processing initialization failed`, e), p();
 		}
+		let npLastDraw = 0, npDrawN = 0, npPRmax = 1, npFast = 0;
 		function m() {
+			const nowT = performance.now(), dtT = nowT - npLastDraw;
+			npLastDraw = nowT;
+			n.shadowMap.autoUpdate = dtT < 15 ? !0 : (npDrawN++ & 1) === 0, dtT >= 15 && (n.shadowMap.needsUpdate = n.shadowMap.autoUpdate);
 			if (c && Me.graphics !== `low`) try {
 				c.render();
 				return;
@@ -41821,7 +41825,7 @@ void main() {
 					low: .85,
 					medium: 1.2,
 					high: 1.6
-				}[Me.graphics])), l && (l.enabled = Me.graphics !== `low`);
+				}[Me.graphics])), npPRmax = n.getPixelRatio(), l && (l.enabled = Me.graphics !== `low`);
 				let e = Me.graphics !== `low`;
 				n.shadowMap.enabled !== e && (n.shadowMap.enabled = e, r.traverse((e) => {
 					if (e.material) for (let t of [e.material].flat()) t.needsUpdate = !0;
@@ -44989,7 +44993,7 @@ void main() {
 				for (N.mode === `play` && (i.camera && (npFree.on = !1, N.cam = (N.cam + 1) % Vt.length), i.radio && An(), i.lights && (N.lights = !N.lights), i.enter && Et(), i.fire && (shadowActive() && N.gadget === `shadowPulse` ? shadowFire() : N.gadget !== `blaster` && ft()), i.gadget && st(), i.gearbox && (je.set(`manual`, !M.vehicle.state.manual), Re(M.vehicle.state.manual ? Q(`Handschaltung (Q / E)`, `Manual gears (Q / E)`) : Q(`Automatik`, `Automatic`))), i.gearUp && M.vehicle.state.manual && (M.vehicle.shiftGear(1), g.shift()), i.gearDown && M.vehicle.state.manual && (M.vehicle.shiftGear(-1), g.shift()), i.reset && Mn()), N.horn = i.horn, Fn = Math.min(Fn + r, VC * 4); Fn >= VC;) N.mode === `play` && jt(VC, i), Fn -= VC;
 				At = `draw: scene and vehicles`, Gt(r, N.mode === `play` ? Fn / VC : 1, N.mode === `play` ? i : Ln), At = `audio`, Kt(r), At = `HUD and navigation`, N.mode === `play` && pn(r), At = `WebGL rendering`, m();
 			}
-			In = t > .034 && t < .5 ? In + 1 : Math.max(0, In - 1), In > 80 && (N.mode === `play` || N.mode === `menu`) && (In = 0, l?.enabled ? l.enabled = !1 : n.getPixelRatio() > .8 && (n.setPixelRatio(Math.max(.8, n.getPixelRatio() - .25)), Nn()));
+			In = t > .021 && t < .5 ? In + 1 : Math.max(0, In - 1), npFast = t < .0135 ? npFast + 1 : 0, In > 45 && (N.mode === `play` || N.mode === `menu`) ? (In = 0, l?.enabled ? l.enabled = !1 : n.getPixelRatio() > .7 && (n.setPixelRatio(Math.max(.7, n.getPixelRatio() - .15)), Nn())) : npFast > 400 && n.getPixelRatio() < npPRmax - .01 && (npFast = 0, n.setPixelRatio(Math.min(npPRmax, n.getPixelRatio() + .15)), Nn());
 		}
 		function zn(e) {
 			At = `input and frame setup`;

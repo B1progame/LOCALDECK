@@ -836,13 +836,13 @@ html.np-compact .np-gear{bottom:calc(var(--safe-b) + 7px);min-height:32px;font-s
 .tile button:not(:disabled):hover{transform:translateY(-1px);filter:brightness(1.12)}
 /* Shadow X control cluster */
 #shadowWing,#shadowRepair,#shadowCloak{display:none !important}
-.npsx{position:absolute;pointer-events:auto;right:14px;bottom:245px;width:158px;padding:8px;border-radius:14px;background:linear-gradient(160deg,rgba(14,16,38,.93),rgba(8,10,24,.9));border:1px solid rgba(138,120,255,.55);box-shadow:0 0 0 1px rgba(47,212,255,.18) inset,0 10px 30px rgba(0,0,0,.45),0 0 22px rgba(120,90,255,.22);display:grid;gap:5px;z-index:6}
+.npsx{position:absolute;pointer-events:auto;right:14px;bottom:245px;width:180px;padding:8px;grid-template-columns:minmax(0,1fr);border-radius:14px;background:linear-gradient(160deg,rgba(14,16,38,.93),rgba(8,10,24,.9));border:1px solid rgba(138,120,255,.55);box-shadow:0 0 0 1px rgba(47,212,255,.18) inset,0 10px 30px rgba(0,0,0,.45),0 0 22px rgba(120,90,255,.22);display:grid;gap:5px;z-index:6}
 .npsx[hidden]{display:none}
 .npsx-h{display:flex;justify-content:space-between;align-items:center;font-size:10px;letter-spacing:.2em;color:#9fb4ff;padding:0 2px 3px;border-bottom:1px solid rgba(255,255,255,.08)}
 .npsx-h b{color:#c9bcff}.npsx-h span{color:#5be3ff;font-weight:800;letter-spacing:.12em}
 .npsx-b{display:flex;align-items:center;gap:8px;min-height:32px;padding:4px 8px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#cfd6ff;font:800 11px/1 inherit;letter-spacing:.1em;cursor:pointer;touch-action:manipulation;text-align:left}
 .npsx-b[hidden]{display:none}
-.npsx-b .t{flex:1}
+.npsx,.npsx *{box-sizing:border-box}.npsx-b{width:100%;min-width:0;overflow:hidden;letter-spacing:.06em}.npsx-b .t{flex:1}
 .npsx-b kbd{font:700 9px/1 inherit;padding:2px 4px;border-radius:4px;background:rgba(255,255,255,.1);color:#9fb4ff}
 .npsx-b .sw{position:relative;width:30px;height:16px;border-radius:9px;background:#2a2f4d;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);flex:none;transition:background .18s}
 .npsx-b .sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#8b93c4;transition:transform .18s,background .18s,box-shadow .18s}
