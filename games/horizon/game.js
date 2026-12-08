@@ -35316,6 +35316,39 @@ void main() {
 		};
 	}
 	let Jx = new R(.36, .6, -.32);
+	// vertex-clustering mesh simplifier used for distance LOD of static chunks
+	function npSimplify(src, cell) {
+		const pos = src.attributes.position, nrm = src.attributes.normal, uvs = src.attributes.uv, col = src.attributes.color, idx = src.index, n = pos.count;
+		const map = new Map(), rep = new Int32Array(n), sx = [], sy = [], sz = [], cnt = [], first = [];
+		for (let i = 0; i < n; i++) {
+			const x = pos.getX(i), y = pos.getY(i), z0 = pos.getZ(i);
+			let nb = 0;
+			if (nrm) nb = (nrm.getX(i) > .3 ? 1 : nrm.getX(i) < -.3 ? 2 : 0) + (nrm.getY(i) > .3 ? 3 : nrm.getY(i) < -.3 ? 6 : 0) + (nrm.getZ(i) > .3 ? 9 : nrm.getZ(i) < -.3 ? 18 : 0);
+			const key = ((Math.round(x / cell) + 32768) + (Math.round(y / cell) + 32768) * 65536 + (Math.round(z0 / cell) + 32768) * 4294967296) * 32 + nb;
+			let c = map.get(key);
+			if (c === void 0) { c = sx.length, map.set(key, c), sx.push(0), sy.push(0), sz.push(0), cnt.push(0), first.push(i); }
+			sx[c] += x, sy[c] += y, sz[c] += z0, cnt[c]++, rep[i] = c;
+		}
+		const m = sx.length, P = new Float32Array(m * 3), Nn = nrm ? new Float32Array(m * 3) : null, U = uvs ? new Float32Array(m * 2) : null, C = col ? new Float32Array(m * col.itemSize) : null;
+		for (let c = 0; c < m; c++) {
+			P[c * 3] = sx[c] / cnt[c], P[c * 3 + 1] = sy[c] / cnt[c], P[c * 3 + 2] = sz[c] / cnt[c];
+			const f = first[c];
+			Nn && (Nn[c * 3] = nrm.getX(f), Nn[c * 3 + 1] = nrm.getY(f), Nn[c * 3 + 2] = nrm.getZ(f));
+			U && (U[c * 2] = uvs.getX(f), U[c * 2 + 1] = uvs.getY(f));
+			if (C) for (let k = 0; k < col.itemSize; k++) C[c * col.itemSize + k] = col.getComponent(f, k);
+		}
+		const tc = idx ? idx.count : n, out = [];
+		for (let t = 0; t < tc; t += 3) {
+			const a = rep[idx ? idx.getX(t) : t], b = rep[idx ? idx.getX(t + 1) : t + 1], c = rep[idx ? idx.getX(t + 2) : t + 2];
+			a !== b && b !== c && a !== c && out.push(a, b, c);
+		}
+		if (out.length > tc * .8 || out.length < 6) return null;
+		const geo = new hi();
+		geo.setAttribute(`position`, new Yr(P, 3)), Nn && geo.setAttribute(`normal`, new Yr(Nn, 3)), U && geo.setAttribute(`uv`, new Yr(U, 2)), C && geo.setAttribute(`color`, new Yr(C, col.itemSize));
+		geo.setIndex(new Yr(m > 65535 ? new Uint32Array(out) : new Uint16Array(out), 1)), geo.computeBoundingSphere();
+		return geo;
+	}
+	window.npSimplify = npSimplify;
 	const npCol = z, npEdges = Qo, npLineSeg = bo, npLineMat = so, npDirLight = cu, npHemiLight = Ul, npPerspCam = tu, npScene = dr, npRing = bc, npBasicMat = Xi, npMesh = ca;
 	// real 3D turntable preview of a car model, drawn by the main renderer into an offscreen target and copied to a canvas
 	let npMainRenderer = null;
@@ -41464,7 +41497,99 @@ void main() {
 			console.warn(`[Safari test] Post-processing initialization failed`, e), p();
 		}
 		let npLastDraw = 0, npDrawN = 0, npPRmax = 1, npFast = 0;
+		// distance culling of static scene meshes: far chunks are hidden by fog anyway, so skip drawing them (and their shadows)
+		let npCullT0 = 0, npCullList = null, npCullSnap = null, npCullFrame = 0, npCullAt = 0, npCullTick = 0;
+		const npCullV = new R();
+		function npDistCull() {
+			npCullFrame++;
+			if (!npCullList) {
+				if (N.mode !== `play`) return;
+				npCullT0 ||= performance.now();
+				if (performance.now() - npCullT0 < 6000) return;
+				if (!npCullSnap) {
+					npCullSnap = new Map();
+					for (const o of r.children) if (o.isMesh && o.visible && o.geometry) npCullSnap.set(o, o.matrixWorld.elements.join());
+					npCullAt = performance.now();
+					return;
+				}
+				if (performance.now() - npCullAt < 3000) return;
+				npCullList = [];
+				for (const [o, key] of npCullSnap) {
+					if (!o.parent || !o.visible || o.matrixWorld.elements.join() !== key) continue;
+					let sph = null;
+					try {
+						if (o.isInstancedMesh) { o.boundingSphere || o.computeBoundingSphere(), sph = o.boundingSphere; } else { o.geometry.boundingSphere || o.geometry.computeBoundingSphere(), sph = o.geometry.boundingSphere; }
+					} catch (err) { continue; }
+					if (!sph || !Number.isFinite(sph.radius)) continue;
+					const c = sph.center.clone();
+					o.isInstancedMesh || c.applyMatrix4(o.matrixWorld);
+					const rad = sph.radius * (o.isInstancedMesh ? 1 : o.matrixWorld.getMaxScaleOnAxis());
+					if (rad > 900) continue;
+					let lod = null, inst = null;
+					const geo = o.geometry, tri = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+					if (!geo.isInstancedBufferGeometry && geo.attributes.position && (o.isInstancedMesh ? tri >= 100 : tri >= 4000)) {
+						geo.boundingBox || geo.computeBoundingBox();
+						const diag = geo.boundingBox.min.distanceTo(geo.boundingBox.max);
+						o.isInstancedMesh || (lod = { full: geo, low: void 0, cell: 1, near: rad * .75 });
+						if (o.isInstancedMesh && !o.instanceColor && o.count > 3 && !o.userData.npNoLod && Math.abs(o.matrixWorld.elements[12]) + Math.abs(o.matrixWorld.elements[14]) < .01) inst = { N: o.count, master: o.instanceMatrix.array.slice(0, o.count * 16), cell: Math.max(.18, diag / 9), lowGeo: void 0, far: null, lx: 1e9, lz: 1e9 };
+					}
+					npCullList.push({ o, x: c.x, z: c.z, rad, hid: !1, lod, inst });
+				}
+				npCullSnap = null;
+				// animated crowds (hundreds of instances, never frustum culled) are drawn with a much lighter copy of their parts
+				for (const o of r.children) {
+					if (!o.isInstancedMesh || o.frustumCulled || o.userData.npLow) continue;
+					const geo = o.geometry, tri = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+					if (tri < 250 || geo.isInstancedBufferGeometry) continue;
+					try {
+						geo.boundingBox || geo.computeBoundingBox();
+						const lowGeo = npSimplify(geo, Math.max(.015, geo.boundingBox.min.distanceTo(geo.boundingBox.max) / 14));
+						o.userData.npLow = !0, lowGeo && (o.geometry = lowGeo);
+					} catch (err) {}
+				}
+				return;
+			}
+			if ((++npCullTick & 3) !== 0) return;
+			const dens = r.fog?.density || 85e-5, lim = Math.min(5200, Math.max(1400, 2.5 / dens)), cx = i.position.x, cz = i.position.z;
+			let budget = 2, partBudget = 3;
+			for (const e of npCullList) {
+				const dd = Math.hypot(e.x - cx, e.z - cz), near = dd - e.rad < lim;
+				if (!near && e.o.visible) e.o.visible = !1, e.hid = !0;
+				else if (near && e.hid) e.o.visible = !0, e.hid = !1;
+				if (e.inst && e.inst.far) e.inst.far.visible = e.o.visible;
+				const I = e.inst;
+				if (I && near && !I.off) {
+					if (I.lowGeo === void 0 && budget > 0) {
+						budget--;
+						try { I.lowGeo = npSimplify(e.o.geometry, I.cell); } catch (err) { I.lowGeo = null; }
+						if (I.lowGeo) {
+							const far = new e.o.constructor(I.lowGeo, e.o.material, I.N);
+							far.castShadow = !1, far.receiveShadow = e.o.receiveShadow, far.frustumCulled = !1, far.count = 0, far.renderOrder = e.o.renderOrder, r.add(far), I.far = far;
+							far.instanceMatrix.setUsage && far.instanceMatrix.setUsage(35048), e.o.instanceMatrix.setUsage && e.o.instanceMatrix.setUsage(35048);
+						} else I.off = !0;
+					}
+					if (I.far && partBudget > 0 && Math.abs(cx - I.lx) + Math.abs(cz - I.lz) > 16) {
+						partBudget--;
+						const m = I.master, oa = e.o.instanceMatrix.array, fa = I.far.instanceMatrix.array;
+						let a = 0, b = 0;
+						for (let k = 0; k < I.N; k++) {
+							const dx = m[k * 16 + 12] - cx, dz = m[k * 16 + 14] - cz;
+							if (dx * dx + dz * dz < 14400) oa.set(m.subarray(k * 16, k * 16 + 16), a++ * 16); else fa.set(m.subarray(k * 16, k * 16 + 16), b++ * 16);
+						}
+						e.o.count = a, I.far.count = b, e.o.instanceMatrix.needsUpdate = !0, I.far.instanceMatrix.needsUpdate = !0, I.lx = cx, I.lz = cz;
+					}
+				}
+				const L = e.lod;
+				if (L && near) {
+					if (dd > L.near) {
+						if (L.low === void 0 && budget > 0) { budget--; try { L.low = npSimplify(L.full, L.cell); } catch (err) { L.low = null; } }
+						L.low && e.o.geometry !== L.low && (e.o.geometry = L.low);
+					} else e.o.geometry !== L.full && (e.o.geometry = L.full);
+				}
+			}
+		}
 		function m() {
+			npDistCull();
 			const nowT = performance.now(), dtT = nowT - npLastDraw;
 			npLastDraw = nowT;
 			n.shadowMap.autoUpdate = dtT < 15 ? !0 : (npDrawN++ & 1) === 0, dtT >= 15 && (n.shadowMap.needsUpdate = n.shadowMap.autoUpdate);
