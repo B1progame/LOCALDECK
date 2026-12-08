@@ -2074,3 +2074,13 @@ a.profile-row:hover .avatar { box-shadow: 0 0 0 2px var(--accent); }
 .demo-buttons { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
 .demo-added { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; opacity: .7; }
 @media (max-width: 720px) { .demo-grid { grid-template-columns: 1fr; gap: 14px; } .demo-actions .button { flex: 1; } }
+
+/* Phone held sideways: give the project the whole screen, keep one slim bar */
+@media (orientation: landscape) and (max-height: 520px) {
+  .player-top { flex-direction: row; align-items: center; min-height: 40px; gap: 8px; padding: env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); }
+  .player-top .button, .player-top .icon-button { min-height: 32px; padding-block: 4px; }
+  .player-top small { display: none; }
+  .player-footer { display: none; }
+  .player-stage { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  .player-stage iframe { border-radius: 0; border-left: 0; border-right: 0; }
+}

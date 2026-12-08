@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <title>Rocket Lander</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Rocket Lander","type":"game","genre":"Physics","description":"Land a rocket softly with real thrust, gravity and fuel on the Moon, Mars and a stormy Earth-like world. Ten generated landscapes, wind, a flight recorder graph, star ratings, an autopilot and an AI that learns to land by evolution. Keyboard or touch.","tags":["demo","physics","space","keyboard","touch"],"controls":["keyboard","touch"]}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"preferredOrientation":"landscape","title":"Rocket Lander","type":"game","genre":"Physics","description":"Land a rocket softly with real thrust, gravity and fuel on the Moon, Mars and a stormy Earth-like world. Ten generated landscapes, wind, a flight recorder graph, star ratings, an autopilot and an AI that learns to land by evolution. Keyboard or touch.","tags":["demo","physics","space","keyboard","touch"],"controls":["keyboard","touch"]}</script>
 <style>
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; overflow: hidden; background: #02040c; color: #e5ecff; font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: none; user-select: none; }
@@ -18,6 +18,7 @@
   .lab { position: fixed; left: 12px; bottom: 12px; width: 284px; padding: 10px 12px; border-radius: 14px; background: #0a1226e6; border: 1px solid #ffffff1a; font-size: 12px; color: #c7d4f5; }
   .lab .lh { display: flex; justify-content: space-between; align-items: center; } .lab .lh button { padding: 2px 10px; } .lab canvas { width: 100%; height: 70px; border-radius: 8px; margin: 6px 0; } .lab .lr { display: flex; gap: 6px; margin-top: 6px; } .lab.min .lb { display: none; }
   @media (pointer: coarse) { .lab { bottom: 104px; } }
+  @media (max-width: 640px) { .top { left: 8px; right: 8px; top: 8px; flex-wrap: wrap; justify-content: center; } .top button, .top select { padding: 7px 10px; font-size: 11px; } .hud { top: 92px; left: 8px; min-width: 0; padding: 6px 10px; font-size: 12px; } .lab { left: 8px; right: 8px; width: auto; bottom: 100px; } }
   .pad { position: fixed; bottom: 18px; display: none; gap: 10px; } .pad.l { left: 14px; } .pad.r { right: 14px; }
   .pad button { width: 74px; height: 74px; border-radius: 22px; font-size: 24px; } @media (pointer: coarse) { .pad { display: flex; } }
 </style>
@@ -139,6 +140,7 @@
   $('train').onclick = () => { brain.training = !brain.training; $('train').textContent = brain.training ? 'Stop training' : 'Train'; if (brain.training) { if (!aiMode) setMode(2); trainLoop(); } else { clearTimeout(trainTimer); saveBrain(); labDraw(); } };
   $('forget').onclick = () => { brain.pop = []; brain.gen = 0; brain.rate = 0; brain.history = []; brain.best = randomNet(); brain.champ = null; brain.champRate = -1; try { localStorage.removeItem('lander-brain'); } catch { } labDraw(); };
   $('labtoggle').onclick = () => $('lab').classList.toggle('min');
+  if (innerWidth < 640) $('lab').classList.add('min');
 
   /** Autopilot: aims for a safe sink speed over the pad, steering the tilt from the sideways speed it still needs. */
   function pilot(w, tm) {

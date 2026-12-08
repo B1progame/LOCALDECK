@@ -148,7 +148,7 @@ function aiPlay() {
   }
   if (best) { cur.cells = best.cells; cur.x = best.px; hard(); }
 }
-const aiBtn = document.createElement('button'); aiBtn.className = 'btn'; aiBtn.textContent = 'AI play: off'; aiBtn.style.cssText = 'position:fixed;right:10px;top:10px;z-index:5'; document.body.append(aiBtn);
+const aiBtn = document.createElement('button'); aiBtn.className = 'btn'; aiBtn.textContent = 'AI play: off'; aiBtn.style.cssText = 'position:fixed;right:10px;top:10px;z-index:5;width:auto;height:32px;padding:0 12px;font-size:12px'; document.body.append(aiBtn);
 aiBtn.onclick = () => { aiOn = !aiOn; aiBtn.textContent = 'AI play: ' + (aiOn ? 'on' : 'off'); if (aiOn && over) { $('msg').hidden = true; reset(); } };
 addEventListener('keydown', e => { if (e.code === 'KeyI') aiBtn.click(); });
 setInterval(() => { if (aiOn && !over && !paused && started && cur) aiPlay(); else if (aiOn && over && !$('msg').hidden === false) { /* waits on the start screen */ } }, 140);

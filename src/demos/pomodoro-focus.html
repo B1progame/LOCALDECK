@@ -10,7 +10,7 @@
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 30% 20%, #312e81, #0b0b1a 70%); color: #eef2ff; font: 16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; transition: background .8s; }
   body.break { background: radial-gradient(circle at 30% 20%, #065f46, #04130e 70%); }
   .app { width: min(420px, 100%); text-align: center; }
-  .modes { display: inline-flex; gap: 4px; padding: 4px; border-radius: 99px; background: #ffffff14; }
+  .modes { display: inline-flex; gap: 4px; padding: 4px; border-radius: 99px; background: #ffffff14;  flex-wrap: wrap; justify-content: center; max-width: 100%; border-radius: 22px; }
   .modes button { padding: 8px 16px; border: 0; border-radius: 99px; background: transparent; color: #c7d2fe; font: 600 14px system-ui; cursor: pointer; }
   .modes button.on { background: #fff; color: #1e1b4b; }
   .ring { position: relative; width: 280px; height: 280px; margin: 30px auto; }

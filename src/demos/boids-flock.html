@@ -72,6 +72,7 @@
   document.getElementById('trail').onclick = e => { trails = !trails; e.target.setAttribute('aria-pressed', trails); };
   document.getElementById('debug').onclick = e => { debug = !debug; e.target.setAttribute('aria-pressed', debug); };
   document.getElementById('tg').onclick = () => document.getElementById('panel').classList.toggle('hide');
+  if (innerWidth < 640) document.getElementById('panel').classList.add('hide');
   function apply(x, y, first) {
     if (tool === 'food') foods.push({ x, y, life: 1 });
     else if (tool === 'predator' && first) preds.push({ x, y, vx: rnd(-1, 1), vy: rnd(-1, 1) });

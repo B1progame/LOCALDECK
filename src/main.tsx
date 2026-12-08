@@ -753,7 +753,7 @@ function Player({item,close,onOpened}:{item:LibraryItem;close:()=>void;onOpened:
   const frameState=source.state==='unavailable'?'unavailable':needsGameReady&&source.runtimeError?'error':source.url&&loadedUrl===source.url&&(!needsGameReady||source.gameReady)?'ready':'loading';
   const pdf=isPdfPath(item.entryFile);
   useEffect(()=>{let active=true;recordOpenSession(item.id).then(row=>{if(active){sessionId.current=row.id;onOpened();}});return()=>{active=false;if(sessionId.current)void finishOpenSession(sessionId.current,Date.now()-sessionStart.current);};},[item.id,onOpened]);
-  useEffect(()=>{const syncFullscreen=()=>setBrowserFullscreen(document.fullscreenElement===frame.current);document.addEventListener('fullscreenchange',syncFullscreen);return()=>document.removeEventListener('fullscreenchange',syncFullscreen);},[]);
+  useEffect(()=>{const syncFullscreen=()=>{setBrowserFullscreen(document.fullscreenElement===frame.current);if(!document.fullscreenElement){try{(screen.orientation as unknown as {unlock?:()=>void}).unlock?.();}catch{/* nothing to unlock */}}};document.addEventListener('fullscreenchange',syncFullscreen);return()=>document.removeEventListener('fullscreenchange',syncFullscreen);},[]);
   // Keys pressed inside the project never reach this handler, so Escape cannot close a game by accident while playing.
   useEffect(()=>{const onKey=(event:KeyboardEvent)=>{if(event.key!=='Escape'||document.fullscreenElement===frame.current)return;if(viewPromptOpen)setViewPromptOpen(false);else if(immersive)setImmersive(false);else close();};window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);},[immersive,viewPromptOpen,close]);
   const backButton=useRef<HTMLButtonElement>(null);
@@ -770,6 +770,9 @@ function Player({item,close,onOpened}:{item:LibraryItem;close:()=>void;onOpened:
       if(document.fullscreenElement)await document.exitFullscreen();
       if(!frame.current?.requestFullscreen)throw new Error('unsupported');
       await frame.current.requestFullscreen();
+      // a game made for landscape turns the phone sideways by itself (only browsers that allow it)
+      const want=item.runtimeSettings?.preferredOrientation;
+      try{const so=(screen as unknown as {orientation?:{lock?:(o:string)=>Promise<void>}}).orientation;if(so?.lock&&(want==='landscape'||want==='portrait'))await so.lock(want);}catch{/* not allowed here */}
     } catch {
       setFullscreenNotice(t('This browser does not allow full HTML fullscreen here. Immersive fills the page without entering browser fullscreen.'));
       setViewPromptOpen(true);
