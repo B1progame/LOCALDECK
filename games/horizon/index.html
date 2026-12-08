@@ -667,6 +667,27 @@ html.np-compact .np-gear{bottom:calc(var(--safe-b) + 7px);min-height:32px;font-s
   html.np-compact .hud .gadget:not(:empty) { right: calc(var(--np-right) + var(--pad-stack) + 10px); width: min(230px, 28vw); }
 }
 </style>
+<style id="np-remap-ui">
+.npc-tabs { flex-wrap: wrap; }
+.npr-keys { display: flex; flex-wrap: wrap; gap: 6px; min-height: 36px; align-items: center; margin: 8px 0; }
+.npr-keys kbd.on { background: linear-gradient(180deg, #ff9a4a, #e0440c); border-color: #ffd0a6; font-size: 15px; padding: 5px 12px; box-shadow: 0 0 14px rgba(255,106,31,.6); }
+.npr-empty { opacity: .5; font-size: 12px; }
+.npr-pad { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; margin: 10px 0; }
+.npr-pad span { text-align: center; padding: 7px 4px; border-radius: 9px; font-size: 11px; font-weight: 800; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); transition: background .05s, transform .05s; }
+.npr-pad span.on { background: linear-gradient(180deg, #6fe6ff, #0d7ca8); border-color: #c8f4ff; transform: scale(1.08); box-shadow: 0 0 14px rgba(80,200,255,.65); }
+.npr-axes { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin-top: 6px; }
+.npr-axes > div > span { display: block; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; opacity: .65; margin-bottom: 4px; }
+.npr-stick { position: relative; width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); background: rgba(255,255,255,.05); }
+.npr-stick i { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #6fd4ff; box-shadow: 0 0 10px #6fd4ff; }
+.npr-bar { width: 110px; height: 8px; border-radius: 5px; background: rgba(255,255,255,.12); overflow: hidden; margin-bottom: 8px; }
+.npr-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff9a4a, #ff3d6e); }
+.npr-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 7px; margin-top: 8px; }
+.npr-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 11px; background: linear-gradient(180deg, rgba(48,62,88,.8), rgba(24,32,48,.85)); border: 1px solid rgba(255,255,255,.14); text-align: left; font-weight: 700; font-size: 13px; }
+.npr-row kbd { min-width: 54px; text-align: center; background: rgba(0,0,0,.35); }
+.npr-row.wait { border-color: #ff9a4a; background: linear-gradient(180deg, rgba(120,60,20,.7), rgba(50,24,10,.8)); animation: nprPulse 1s infinite; }
+@keyframes nprPulse { 50% { box-shadow: 0 0 16px rgba(255,140,60,.55); } }
+.npr-actions { display: flex; justify-content: center; margin: 14px 0 4px; }
+</style>
 <style id="np-gear-ui">
 #menuReset, #menuResetStatus { display: none !important; }
 .np-gear { background: linear-gradient(180deg, rgba(34,44,66,.92), rgba(10,15,26,.94)); border: 1px solid rgba(120,200,255,.45); color: #d9f3ff; letter-spacing: .12em; box-shadow: 0 6px 18px rgba(0,0,0,.45), 0 0 14px rgba(70,170,255,.2); }

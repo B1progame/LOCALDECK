@@ -31336,6 +31336,15 @@ void main() {
 		fire: [`KeyX`, `KeyJ`],
 		gadget: [`KeyG`]
 	};
+	// player-editable bindings (saved in localStorage), edited live in the Controls panel
+	const npPadDefaults = { throttle: 7, brake: 6, jump: 0, boost: 1, reset: 3, camera: 2, pause: 9, horn: 10, back: 11, map: 8, enter: 4, fire: 5, prev: 14, next: 15, up: 12, down: 13 };
+	const npKeyDefaults = JSON.parse(JSON.stringify(Xy));
+	const npGp = { ...npPadDefaults };
+	try {
+		Object.assign(npGp, JSON.parse(localStorage.getItem(`np-pad`) || `{}`));
+		const saved = JSON.parse(localStorage.getItem(`np-keys`) || `{}`);
+		for (const k of Object.keys(saved)) if (Xy[k] && Array.isArray(saved[k]) && saved[k].every((c) => typeof c === `string`)) Xy[k] = saved[k];
+	} catch {}
 	function Zy({ buttons: e = [] } = {}) {
 		let t = /* @__PURE__ */ new Set(), n = /* @__PURE__ */ new Set(), r = /* @__PURE__ */ new Set(), i = matchMedia(`(pointer: coarse)`).matches || `ontouchstart` in window || navigator.maxTouchPoints > 0 || document.documentElement.classList.contains(`np-compact`), a = null, o = 0, s = 0, c = null, l = null, u = null, d = gh();
 		addEventListener(`keydown`, (e) => {
@@ -31399,7 +31408,7 @@ void main() {
 					gpConnected = true;
 					Math.abs(te.axes[0]) > .15 && (e = te.axes[0]);
 					let n = (e) => te.buttons[e]?.pressed, a = (e) => n(e) && u !== null && !u[e];
-					t = Math.max(t, te.buttons[7]?.value ?? 0), r = Math.max(r, te.buttons[6]?.value ?? 0), i ||= a(0), h ||= n(0), l ||= n(1), f ||= a(3), p ||= a(2), m ||= a(9), g ||= n(10), y ||= n(11), x ||= a(8), gpPrev = a(14), gpNext = a(15), gpUp = a(12), gpDown = a(13), gpStick = a(11), Math.abs(te.axes[3] ?? 0) > .3 && (A = -te.axes[3]), ee = Math.max(ee, te.buttons[4]?.value ?? 0), E ||= a(4), D ||= a(5), k ||= n(5), u = te.buttons.map((e) => e.pressed);
+					t = Math.max(t, te.buttons[npGp.throttle]?.value ?? 0), r = Math.max(r, te.buttons[npGp.brake]?.value ?? 0), i ||= a(npGp.jump), h ||= n(npGp.jump), l ||= n(npGp.boost), f ||= a(npGp.reset), p ||= a(npGp.camera), m ||= a(npGp.pause), g ||= n(npGp.horn), y ||= n(npGp.back), x ||= a(npGp.map), gpPrev = a(npGp.prev), gpNext = a(npGp.next), gpUp = a(npGp.up), gpDown = a(npGp.down), gpStick = a(npGp.back), Math.abs(te.axes[3] ?? 0) > .3 && (A = -te.axes[3]), ee = Math.max(ee, te.buttons[npGp.enter]?.value ?? 0), E ||= a(npGp.enter), D ||= a(npGp.fire), k ||= n(npGp.fire), u = te.buttons.map((e) => e.pressed);
 				} else u = null;
 				let ne = {
 					lean: A,
@@ -33250,7 +33259,7 @@ void main() {
 	function Yb(e, t) {
 		let n = Bb(e, t, 4);
 		if (n.edge) return n;
-		let r = Jb(e, t), i = r.links[0];
+		let r = Jb(e, t), i = r.links[0] ?? Fb.find((n) => n.links.length)?.links[0];
 		return {
 			edge: i.edge,
 			i: i.forward ? 0 : i.edge.points.length - 1,
@@ -35403,7 +35412,7 @@ void main() {
 		},
 		{
 			id: `shadow`,
-			name: `Shadow X-1000`,
+			name: `Specter S-1000`,
 			shape: `super`,
 			price: 1e6,
 			mass: 1650,
@@ -35417,7 +35426,7 @@ void main() {
 		},
 		{
 			id: `shadowUltra`,
-			name: `Shadow X-10000`,
+			name: `Shadow X`,
 			shape: `super`,
 			price: 5e6,
 			mass: 1680,
@@ -36614,7 +36623,7 @@ void main() {
 						z: t
 					})), t = [];
 					for (let n = 1; n < e.length; n++) t.push(...Zb(e[n - 1].x, e[n - 1].z, e[n].x, e[n].z).slice(+(n > 1), -1));
-					let r = cS(t), [i, a] = r[0], [o, s] = r[4], c = Math.atan2(o - i, s - a), l = (e, t) => ({
+					let r = cS(t), [i, a] = r[0], [o, s] = r[Math.min(4, r.length - 1)], c = Math.atan2(o - i, s - a), l = (e, t) => ({
 						x: i - Math.sin(c) * e + Math.cos(c) * t,
 						z: a - Math.cos(c) * e - Math.sin(c) * t,
 						yaw: c
@@ -41082,6 +41091,7 @@ void main() {
 						vec2 stepv = (sunUV - vUv) / 26.0 * 0.9;
 						vec2 uv = vUv; float w = 1.0; vec3 acc = vec3(0.0);
 						for (int i = 0; i < 26; i++) {
+							if (sunAmt < 0.002) break;
 							uv += stepv;
 							vec3 s = texture2D(tDiffuse, clamp(uv, 0.0, 1.0)).rgb;
 							acc += s * smoothstep(1.0, 2.8, dot(s, vec3(0.3, 0.59, 0.11))) * w;
@@ -41920,7 +41930,7 @@ void main() {
 			c.textAlign = `center`;
 			c.fillStyle = `#b6a4ff`;
 			c.font = `bold 13px system-ui`;
-			c.fillText(ultra ? `SHADOW X-10000` : `SHADOW X`, w / 2, 15);
+			c.fillText(ultra ? `SHADOW X` : `SPECTER S-1000`, w / 2, 15);
 			c.fillStyle = `white`;
 			c.font = ultra ? `bold 30px system-ui` : `bold 38px system-ui`;
 			c.fillText(Math.round(v), w / 2, ultra ? 45 : 59);
@@ -41968,7 +41978,7 @@ void main() {
 			if (!Number.isFinite(restoreScroll)) content.scrollTop = 0;
 			let card = document.createElement(`div`);
 			card.className = `tile`;
-			card.innerHTML = `<div class="shadow-title">${Q(`GEHEIMPROJEKT · X-1000`, `CLASSIFIED · X-1000`)}</div><h3>Shadow X-1000</h3><p>${Q(`Magnet-Grip, ausfahrbare Flügel, automatisches Schlauchboot, unbegrenzte EMP-Raketen und zwei Geschwindigkeitsbereiche. 600 km/h ab Werk, mit drei Motorstufen bis 1.000 km/h.`, `Magnetic grip, retractable wings, automatic inflatable boat, unlimited EMP charges and dual speed ranges. 600 km/h stock; three engine upgrades reach 1,000 km/h.`)}</p><p class="price">${shadowOwned() ? Q(`In deinem Besitz`, `Owned`) : BC(1e6)}</p>`;
+			card.innerHTML = `<div class="shadow-title">${Q(`GEHEIMPROJEKT · Specter S-1000`, `CLASSIFIED · Specter S-1000`)}</div><h3>Specter S-1000</h3><p>${Q(`Magnet-Grip, ausfahrbare Flügel, automatisches Schlauchboot, unbegrenzte EMP-Raketen und zwei Geschwindigkeitsbereiche. 600 km/h ab Werk, mit drei Motorstufen bis 1.000 km/h.`, `Magnetic grip, retractable wings, automatic inflatable boat, unlimited EMP charges and dual speed ranges. 600 km/h stock; three engine upgrades reach 1,000 km/h.`)}</p><p class="price">${shadowOwned() ? Q(`In deinem Besitz`, `Owned`) : BC(1e6)}</p>`;
 			content.append(card);
 			const button = (parent, label, fn, disabled = false) => {
 				let b = document.createElement(`button`);
@@ -42079,7 +42089,7 @@ void main() {
 			if (!Number.isFinite(restoreScroll)) content.scrollTop = 0;
 			const card = document.createElement(`div`);
 			card.className = `tile`;
-			card.innerHTML = `<div class="shadow-title">${Q(`STRENG GEHEIM · PROJEKT X-10000`, `CLASSIFIED · PROJECT X-10000`)}</div><h3>Shadow X-10000</h3><p>${Q(`10.000 km/h auf Land und in der Luft · 1.000 km/h auf Wasser · fünf Geschwindigkeitsleisten · Koenigsegg-inspiriertes Design · Tarnmodus · Flügel · Selbstreparatur`, `10,000 km/h land and air · 1,000 km/h water · five speed bars · Koenigsegg-inspired design · cloak · wings · self-repair`)}</p><p class="price">${de.save.owned.includes(`shadowUltra`) ? Q(`In deinem Besitz`, `Owned`) : BC(5e6)}</p>`;
+			card.innerHTML = `<div class="shadow-title">${Q(`STRENG GEHEIM · PROJEKT Shadow X`, `CLASSIFIED · PROJECT Shadow X`)}</div><h3>Shadow X</h3><p>${Q(`10.000 km/h auf Land und in der Luft · 1.000 km/h auf Wasser · fünf Geschwindigkeitsleisten · Koenigsegg-inspiriertes Design · Tarnmodus · Flügel · Selbstreparatur`, `10,000 km/h land and air · 1,000 km/h water · five speed bars · Koenigsegg-inspired design · cloak · wings · self-repair`)}</p><p class="price">${de.save.owned.includes(`shadowUltra`) ? Q(`In deinem Besitz`, `Owned`) : BC(5e6)}</p>`;
 			content.append(card);
 			const button = (parent, label, fn, disabled = false) => {
 				const b = document.createElement(`button`);
@@ -42119,7 +42129,7 @@ void main() {
 					const lv = de.save.upgrades.shadowUltra?.[key] || 0;
 					for (let i = lv; i < 3; i++) remaining += npUltraUpgradeCost(i);
 				}
-				tuning.innerHTML = `<h3>${Q(`X-10000 Tuning`, `X-10000 tuning`)}</h3><p>${Q(`Alle 12 Stufen: `, `All 12 levels: `)}${BC(4e6)} · ${Q(`Noch offen: `, `Remaining: `)}${BC(remaining)}</p>`;
+				tuning.innerHTML = `<h3>${Q(`Shadow X Tuning`, `Shadow X tuning`)}</h3><p>${Q(`Alle 12 Stufen: `, `All 12 levels: `)}${BC(4e6)} · ${Q(`Noch offen: `, `Remaining: `)}${BC(remaining)}</p>`;
 				content.append(tuning);
 				for (const [key, label] of keys) {
 					let lv = de.save.upgrades.shadowUltra?.[key] || 0, cost = npUltraUpgradeCost(lv);
@@ -43662,6 +43672,87 @@ void main() {
 			settings: Q(`Einstellungen`, `Settings`),
 			help: Q(`Steuerung`, `Controls`)
 		};
+		function npBuildRemap(page, L) {
+			const keyRows = [
+				[[`up`], L(`Gas`, `Accelerate`)], [[`down`], L(`Bremse / rückwärts`, `Brake / reverse`)], [[`left`], L(`Links lenken`, `Steer left`)], [[`right`], L(`Rechts lenken`, `Steer right`)],
+				[[`jump`], L(`Handbremse / steigen`, `Handbrake / climb`)], [[`boost`], L(`Nitro / sinken`, `Nitro / descend`)], [[`reset`], L(`Fahrzeug aufrichten`, `Recover vehicle`)],
+				[[`camera`], L(`Kamera`, `Camera`)], [[`pause`], L(`Pause`, `Pause`)], [[`horn`], L(`Hupe`, `Horn`)], [[`lights`], L(`Licht`, `Lights`)], [[`back`], L(`Nach hinten sehen / Flügel`, `Look back / wings`)],
+				[[`map`], L(`Karte`, `Map`)], [[`radio`], L(`Radio`, `Radio`)], [[`gearbox`], L(`Automatik / manuell`, `Auto / manual`)], [[`gearUp`, `leanFwd`], L(`Gang hoch`, `Gear up`)], [[`gearDown`, `leanBack`], L(`Gang runter`, `Gear down`)],
+				[[`enter`, `frontBrake`], L(`Ein- / aussteigen`, `Enter / exit`)], [[`fire`], L(`Ausrüstung benutzen`, `Use equipment`)], [[`gadget`], L(`Ausrüstung wechseln`, `Switch equipment`)]
+			];
+			const padRows = [
+				[`throttle`, L(`Gas`, `Accelerate`)], [`brake`, L(`Bremse / rückwärts`, `Brake / reverse`)], [`jump`, L(`Handbremse / steigen`, `Handbrake / climb`)], [`boost`, L(`Nitro / sinken`, `Nitro / descend`)],
+				[`reset`, L(`Fahrzeug aufrichten`, `Recover vehicle`)], [`camera`, L(`Kamera`, `Camera`)], [`pause`, L(`Pause`, `Pause`)], [`horn`, L(`Hupe`, `Horn`)], [`back`, L(`Nach hinten sehen`, `Look back`)],
+				[`map`, L(`Karte`, `Map`)], [`enter`, L(`Ein- / aussteigen`, `Enter / exit`)], [`fire`, L(`Ausrüstung benutzen`, `Use equipment`)], [`prev`, L(`Ausrüstung zurück`, `Previous equipment`)], [`next`, L(`Ausrüstung weiter`, `Next equipment`)]
+			];
+			const padNames = [`× / A`, `○ / B`, `□ / X`, `△ / Y`, `L1 / LB`, `R1 / RB`, `L2 / LT`, `R2 / RT`, `View`, `Menu`, `L3`, `R3`, `D-pad ↑`, `D-pad ↓`, `D-pad ←`, `D-pad →`, `Home`];
+			const niceKey = (c) => c.replace(/^Key/, ``).replace(/^Digit/, ``).replace(/^Arrow/, `↔`.length ? `` : ``).replace(`Left`, c.startsWith(`Arrow`) ? `←` : `Left`).replace(`Right`, c.startsWith(`Arrow`) ? `→` : `Right`).replace(/^Up$/, `↑`).replace(/^Down$/, `↓`).replace(`Space`, L(`Leertaste`, `Space`)).replace(`Escape`, `Esc`);
+			const keyName = (c) => c === `ArrowUp` ? `↑` : c === `ArrowDown` ? `↓` : c === `ArrowLeft` ? `←` : c === `ArrowRight` ? `→` : niceKey(c);
+			page.innerHTML = `<section class="npc-card npc-live"><h4>${L(`Live-Eingabe`, `Live input`)}</h4><p class="npc-sub">${L(`Drücke Tasten oder Controller-Knöpfe: sie leuchten hier sofort auf.`, `Press keys or controller buttons: they light up here instantly.`)}</p><div class="npr-keys" id="nprKeys"><span class="npr-empty">${L(`Noch keine Taste gedrückt`, `No key pressed yet`)}</span></div><div class="npr-pad" id="nprPad"></div><div class="npr-axes"><div><span>${L(`Linker Stick`, `Left stick`)}</span><div class="npr-stick"><i id="nprL"></i></div></div><div><span>${L(`Rechter Stick`, `Right stick`)}</span><div class="npr-stick"><i id="nprR"></i></div></div><div><span>L2 / LT</span><div class="npr-bar"><i id="nprLT"></i></div><span>R2 / RT</span><div class="npr-bar"><i id="nprRT"></i></div></div></div><p class="npc-sub" id="nprName"></p></section><section class="npc-card"><h4>${L(`Tastatur umbelegen`, `Remap keyboard`)}</h4><p class="npc-sub">${L(`Klicke auf eine Taste und drücke dann die neue. Esc bricht ab.`, `Click a key, then press the new one. Esc cancels.`)}</p><div class="npr-list" id="nprKeyList"></div></section><section class="npc-card"><h4>${L(`Controller umbelegen`, `Remap controller`)}</h4><p class="npc-sub">${L(`Klicke auf eine Aktion und drücke dann einen Controller-Knopf.`, `Click an action, then press a controller button.`)}</p><div class="npr-list" id="nprPadList"></div></section><div class="npr-actions"><button type="button" class="ghost" id="nprReset">${L(`Alles auf Standard`, `Reset all to default`)}</button></div>`;
+			const q = (id) => page.querySelector(`#${id}`);
+			let waiting = null;
+			const saveKeys = () => { try { localStorage.setItem(`np-keys`, JSON.stringify(Xy)); localStorage.setItem(`np-pad`, JSON.stringify(npGp)); } catch {} };
+			const render = () => {
+				q(`nprKeyList`).innerHTML = ``;
+				for (const [ids, label] of keyRows) {
+					const b = document.createElement(`button`);
+					b.type = `button`, b.className = `npr-row` + (waiting?.kind === `key` && waiting.ids === ids ? ` wait` : ``);
+					b.innerHTML = `<span>${label}</span><kbd>${waiting?.kind === `key` && waiting.ids === ids ? L(`Taste drücken …`, `Press a key …`) : Xy[ids[0]].map(keyName).join(` / `)}</kbd>`;
+					b.onclick = () => { waiting = { kind: `key`, ids }, render(); };
+					q(`nprKeyList`).append(b);
+				}
+				q(`nprPadList`).innerHTML = ``;
+				for (const [id, label] of padRows) {
+					const b = document.createElement(`button`);
+					b.type = `button`, b.className = `npr-row` + (waiting?.kind === `pad` && waiting.id === id ? ` wait` : ``);
+					b.innerHTML = `<span>${label}</span><kbd>${waiting?.kind === `pad` && waiting.id === id ? L(`Knopf drücken …`, `Press a button …`) : padNames[npGp[id]] ?? npGp[id]}</kbd>`;
+					b.onclick = () => { waiting = { kind: `pad`, id }, render(); };
+					q(`nprPadList`).append(b);
+				}
+			};
+			q(`nprPad`).innerHTML = padNames.slice(0, 16).map((n, i) => `<span data-b="${i}">${n}</span>`).join(``);
+			const recent = new Map();
+			const onKey = (e) => {
+				if (!page.isConnected) return removeEventListener(`keydown`, onKey, !0);
+				if (page.hidden) return;
+				if (waiting?.kind === `key`) {
+					e.preventDefault(), e.stopImmediatePropagation();
+					if (e.code !== `Escape`) for (const id of waiting.ids) Xy[id] = [e.code];
+					waiting = null, saveKeys(), render();
+					return;
+				}
+				recent.set(e.code, performance.now());
+			};
+			addEventListener(`keydown`, onKey, !0);
+			q(`nprReset`).onclick = () => {
+				for (const k of Object.keys(npKeyDefaults)) Xy[k] = [...npKeyDefaults[k]];
+				Object.assign(npGp, npPadDefaults), waiting = null, saveKeys(), render();
+			};
+			let was = [];
+			const tick = () => {
+				if (!page.isConnected) return;
+				requestAnimationFrame(tick);
+				if (page.closest(`[hidden]`) || page.hidden) return;
+				const now = performance.now();
+				for (const [c, t] of recent) if (now - t > 900) recent.delete(c);
+				const kEl = q(`nprKeys`), list = [...recent.keys()];
+				kEl.innerHTML = list.length ? list.map((c) => `<kbd class="on">${keyName(c)}</kbd>`).join(``) : `<span class="npr-empty">${L(`Noch keine Taste gedrückt`, `No key pressed yet`)}</span>`;
+				const gp = (navigator.getGamepads?.() ?? []).find((g) => g?.connected);
+				q(`nprName`).textContent = gp ? gp.id : L(`Kein Controller erkannt: drücke einen Knopf am Controller.`, `No controller detected: press any button on it.`);
+				const pressed = gp ? gp.buttons.map((b) => b.pressed) : [];
+				for (const el of q(`nprPad`).children) el.classList.toggle(`on`, !!pressed[+el.dataset.b]);
+				if (waiting?.kind === `pad`) {
+					const hit = pressed.findIndex((p, i) => p && !was[i] && i < 16);
+					if (hit >= 0) npGp[waiting.id] = hit, waiting = null, saveKeys(), render();
+				}
+				was = pressed;
+				const ax = gp?.axes ?? [];
+				q(`nprL`).style.transform = `translate(${(ax[0] ?? 0) * 26}px, ${(ax[1] ?? 0) * 26}px)`;
+				q(`nprR`).style.transform = `translate(${(ax[2] ?? 0) * 26}px, ${(ax[3] ?? 0) * 26}px)`;
+				q(`nprLT`).style.width = `${(gp?.buttons[6]?.value ?? 0) * 100}%`, q(`nprRT`).style.width = `${(gp?.buttons[7]?.value ?? 0) * 100}%`;
+			};
+			render(), requestAnimationFrame(tick);
+		}
 		function npControlsGuide(host) {
 			const L = (a, b) => Q(a, b), root = document.createElement(`div`);
 			root.className = `npc`;
@@ -43669,7 +43760,8 @@ void main() {
 				pad: `<path d="M7 6h10c3 0 5 3 6 8l1 3c1 4-2 5-4 3l-4-4H8l-4 4c-2 2-5 1-4-3l1-3c1-5 3-8 6-8Z"/><path d="M6 9v6m-3-3h6m8-1h.1m3 3h.1"/>`,
 				keys: `<rect x="1" y="5" width="22" height="15" rx="3"/><path d="M5 10h2m3 0h2m3 0h2m3 0h1M5 14h2m3 0h2m3 0h2m3 0h1M7 17h10"/>`,
 				phone: `<rect x="5" y="1" width="14" height="22" rx="3"/><path d="M10 19h4"/>`,
-				shadow: `<path d="m13 2-9 12h7l-1 8 10-13h-8z"/>`
+				shadow: `<path d="m13 2-9 12h7l-1 8 10-13h-8z"/>`,
+				remap: `<circle cx="12" cy="12" r="3"/><path d="M19 12h3M2 12h3M12 2v3M12 19v3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>`
 			};
 			const svgicon = (id) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[id]}</svg>`;
 			const card = (title, sub, rows, special = false) => `<section class="npc-card${special ? ` npc-special` : ``}"><h4>${title}</h4>${sub ? `<p class="npc-sub">${sub}</p>` : ``}${rows.map(([keys, desc]) => `<div class="npc-binding"><div class="npc-keys">${keys.map((k) => `<kbd>${k}</kbd>`).join(``)}</div><span>${desc}</span></div>`).join(``)}</section>`;
@@ -43697,7 +43789,7 @@ void main() {
 			const special = [
 				[[`D-pad ↑`], L(`Flügel ein- / ausfahren`, `Deploy / retract wings`)],
 				[[`D-pad ↓`], L(`Kostenlos reparieren`, `Free repair`)],
-				[[`R3 / RS`], L(`Tarnmodus (nur X-10000)`, `Cloak (X-10000 only)`)]
+				[[`R3 / RS`], L(`Tarnmodus (nur Shadow X)`, `Cloak (Shadow X only)`)]
 			];
 			const diagram = `<svg viewBox="0 0 480 250" role="img" aria-label="${L(`Controller mit farbigen Tasten`, `Controller with color-coded buttons`)}"><defs><linearGradient id="npc-shell" x2="0" y2="1"><stop stop-color="#e4edf7"/><stop offset="1" stop-color="#8d9db3"/></linearGradient></defs><g stroke="#6c7f97" stroke-width="2"><rect x="85" y="15" width="95" height="24" rx="8" fill="#465b73"/><rect x="300" y="15" width="95" height="24" rx="8" fill="#465b73"/><path d="M115 33H365Q417 33 432 94L462 196Q472 238 438 239Q418 239 398 210L353 168H127L82 210Q62 239 42 239Q8 238 18 196L48 94Q63 33 115 33Z" fill="url(#npc-shell)"/><path d="M176 34H304L328 147 280 187H200L152 147Z" fill="#172433" stroke="#34485e"/><rect x="189" y="48" width="102" height="55" rx="9" fill="#34485e"/><rect x="79" y="40" width="89" height="23" rx="7" fill="#23374b"/><rect x="312" y="40" width="89" height="23" rx="7" fill="#23374b"/></g><g fill="#d9ecf8" font-family="system-ui" font-weight="800" font-size="12" text-anchor="middle"><text x="132" y="31">L2 / LT</text><text x="348" y="31" fill="#ffc19c">R2 / RT</text><text x="123" y="56">L1 / LB</text><text x="356" y="56" fill="#85dcff">R1 / RB</text><text x="240" y="79" fill="#a4b8cb">TOUCHPAD</text></g><g fill="#23374b" stroke="#60748e"><circle cx="169" cy="150" r="29"/><circle cx="311" cy="150" r="29"/><circle cx="169" cy="150" r="20" fill="#3e536a"/><circle cx="311" cy="150" r="20" fill="#3e536a"/><rect x="100" y="76" width="26" height="29" rx="6"/><rect x="100" y="122" width="26" height="29" rx="6"/><rect x="76" y="101" width="28" height="25" rx="6"/><rect x="122" y="101" width="28" height="25" rx="6"/><circle cx="367" cy="89" r="15"/><circle cx="342" cy="114" r="15"/><circle cx="392" cy="114" r="15"/><circle cx="367" cy="139" r="15"/></g><g font-family="system-ui" font-weight="850" text-anchor="middle" font-size="15"><text x="113" y="96" fill="#c3a9ff">↑</text><text x="113" y="142" fill="#c3a9ff">↓</text><text x="90" y="119" fill="#83d9ff">←</text><text x="136" y="119" fill="#83d9ff">→</text><text x="367" y="94" fill="#e0edfa">△</text><text x="342" y="119" fill="#e0edfa">□</text><text x="392" y="119" fill="#ffb189">○</text><text x="367" y="144" fill="#ffb189">×</text><text x="169" y="155" fill="#ffb189" font-size="11">L3</text><text x="311" y="155" fill="#c3a9ff" font-size="11">R3</text></g><g fill="#263a50" font-family="system-ui" font-size="10" font-weight="800" text-anchor="middle"><text x="170" y="23"> </text><text x="169" y="114">VIEW</text><text x="311" y="114">MENU</text></g></svg>`;
 			const legend = `<div class="npc-legend"><div><i style="background:#ff9a66"></i>${L(`Fahren & Flugsteuerung`, `Driving & flight controls`)}</div><div><i style="background:#83d9ff"></i>${L(`Ausrüstung auswählen und benutzen`, `Select and use equipment`)}</div><div><i style="background:#c3a9ff"></i>${L(`Shadow-Spezialfunktionen`, `Shadow special abilities`)}</div><div><i style="background:#b4c3d6"></i>${L(`Kamera, Fahrzeug und Menü`, `Camera, vehicle and menu`)}</div></div>`;
@@ -43726,9 +43818,10 @@ void main() {
 				[`pad`, L(`Controller`, `Controller`)],
 				[`keys`, L(`Tastatur`, `Keyboard`)],
 				[`phone`, L(`Touch`, `Touch`)],
-				[`shadow`, `Shadow`]
+				[`shadow`, `Shadow`],
+				[`remap`, L(`Belegung`, `Remap`)]
 			];
-			root.innerHTML = `<header class="npc-hero"><div><div class="npc-kicker">NIGHT PURSUIT / HORIZON</div><h3>${L(`DEINE STEUERUNG`, `TAKE CONTROL`)}</h3><p>${L(`Alle Eingaben auf einen Blick. Wähle dein Gerät oder die Shadow-Fähigkeiten.`, `Every input at a glance. Choose your device or explore Shadow abilities.`)}</p></div><div class="npc-number">04</div></header><nav class="npc-tabs" role="tablist" aria-label="${L(`Eingabegerät`, `Input device`)}">${tabs.map(([id, label], i) => `<button class="npc-tab" type="button" role="tab" id="npc-tab-${id}" aria-controls="npc-page-${id}" aria-selected="${i === 0}" data-controls="${id}">${svgicon(id)}<span>${label}</span></button>`).join(``)}</nav><div class="npc-page" id="npc-page-pad" role="tabpanel" aria-labelledby="npc-tab-pad"><section class="npc-card npc-diagram"><div>${diagram}</div><div><h4>PlayStation / Xbox</h4><p class="npc-sub">${L(`Standard-Gamepad-Belegung · automatisch erkannt`, `Standard gamepad mapping · automatic detection`)}</p>${legend}</div></section><div class="npc-grid">${card(L(`Fahren`, `Driving`), ``, drive)}${card(L(`Ausrüstung`, `Equipment`), L(`Leere Plätze werden beim Wechsel übersprungen.`, `Empty slots are skipped while cycling.`), equip)}${card(L(`Shadow-Fähigkeiten`, `Shadow abilities`), L(`Nur in den Shadow-Fahrzeugen.`, `Only in Shadow vehicles.`), special, true)}${card(L(`Allgemein`, `General`), ``, general)}</div><div class="npc-note">${L(`Normale Fahrzeuge: Steuerkreuz ↑ = Radio, ↓ = Licht. R3 halten = nach hinten sehen (außer X-10000).`, `Standard vehicles: D-pad ↑ = radio, ↓ = lights. Hold R3 to look back (except X-10000).`)}</div></div><div class="npc-page" id="npc-page-keys" role="tabpanel" aria-labelledby="npc-tab-keys" hidden><div class="npc-grid">${keyboard}</div></div><div class="npc-page" id="npc-page-phone" role="tabpanel" aria-labelledby="npc-tab-phone" hidden><section class="npc-card npc-diagram">${phone}<div><h4>${L(`Mobiles HUD`, `Mobile HUD`)}</h4><p class="npc-sub">${L(`Schematische Ansicht · Querformat`, `Schematic view · landscape`)}</p><p class="npc-sub">${L(`Ziehe links zum Lenken. Rechts befinden sich die Fahr- und Sondertasten.`, `Drag on the left to steer. Driving and ability buttons are on the right.`)}</p></div></section><div class="npc-grid">${card(L(`Fahrsteuerung`, `Driving controls`), ``, [
+			root.innerHTML = `<header class="npc-hero"><div><div class="npc-kicker">NIGHT PURSUIT / HORIZON</div><h3>${L(`DEINE STEUERUNG`, `TAKE CONTROL`)}</h3><p>${L(`Alle Eingaben auf einen Blick. Wähle dein Gerät oder die Shadow-Fähigkeiten.`, `Every input at a glance. Choose your device or explore Shadow abilities.`)}</p></div><div class="npc-number">04</div></header><nav class="npc-tabs" role="tablist" aria-label="${L(`Eingabegerät`, `Input device`)}">${tabs.map(([id, label], i) => `<button class="npc-tab" type="button" role="tab" id="npc-tab-${id}" aria-controls="npc-page-${id}" aria-selected="${i === 0}" data-controls="${id}">${svgicon(id)}<span>${label}</span></button>`).join(``)}</nav><div class="npc-page" id="npc-page-pad" role="tabpanel" aria-labelledby="npc-tab-pad"><section class="npc-card npc-diagram"><div>${diagram}</div><div><h4>PlayStation / Xbox</h4><p class="npc-sub">${L(`Standard-Gamepad-Belegung · automatisch erkannt`, `Standard gamepad mapping · automatic detection`)}</p>${legend}</div></section><div class="npc-grid">${card(L(`Fahren`, `Driving`), ``, drive)}${card(L(`Ausrüstung`, `Equipment`), L(`Leere Plätze werden beim Wechsel übersprungen.`, `Empty slots are skipped while cycling.`), equip)}${card(L(`Shadow-Fähigkeiten`, `Shadow abilities`), L(`Nur in den Shadow-Fahrzeugen.`, `Only in Shadow vehicles.`), special, true)}${card(L(`Allgemein`, `General`), ``, general)}</div><div class="npc-note">${L(`Normale Fahrzeuge: Steuerkreuz ↑ = Radio, ↓ = Licht. R3 halten = nach hinten sehen (außer Shadow X).`, `Standard vehicles: D-pad ↑ = radio, ↓ = lights. Hold R3 to look back (except Shadow X).`)}</div></div><div class="npc-page" id="npc-page-keys" role="tabpanel" aria-labelledby="npc-tab-keys" hidden><div class="npc-grid">${keyboard}</div></div><div class="npc-page" id="npc-page-phone" role="tabpanel" aria-labelledby="npc-tab-phone" hidden><section class="npc-card npc-diagram">${phone}<div><h4>${L(`Mobiles HUD`, `Mobile HUD`)}</h4><p class="npc-sub">${L(`Schematische Ansicht · Querformat`, `Schematic view · landscape`)}</p><p class="npc-sub">${L(`Ziehe links zum Lenken. Rechts befinden sich die Fahr- und Sondertasten.`, `Drag on the left to steer. Driving and ability buttons are on the right.`)}</p></div></section><div class="npc-grid">${card(L(`Fahrsteuerung`, `Driving controls`), ``, [
 				[[L(`Links ziehen`, `Drag left area`)], L(`Lenken`, `Steer`)],
 				[[L(`Gas`, `Gas`)], L(`Beschleunigen`, `Accelerate`)],
 				[[L(`Bremse`, `Brake`)], L(`Bremsen / rückwärts`, `Brake / reverse`)],
@@ -43740,8 +43833,8 @@ void main() {
 				[[L(`Minimap`, `Minimap`)], L(`Große Karte öffnen`, `Open full map`)],
 				[[L(`Kamera / Pause`, `Camera / pause`)], L(`Ansicht wechseln / pausieren`, `Change view / pause`)],
 				[[L(`Flügel / Reparieren`, `Wings / repair`)], L(`Shadow-Sonderfunktionen`, `Shadow special functions`)],
-				[[L(`Tarnung`, `Cloak`)], L(`Nur beim X-10000`, `X-10000 only`)]
-			], true)}</div><div class="npc-note">${L(`Optional: Neigesteuerung im Pausenmenü aktivieren, sofern dein Gerät sie unterstützt.`, `Optional: enable tilt steering in the pause menu if your device supports it.`)}</div></div><div class="npc-page" id="npc-page-shadow" role="tabpanel" aria-labelledby="npc-tab-shadow" hidden><div class="npc-grid">${card(L(`Flugmodus`, `Flight mode`), L(`X-1000 und X-10000`, `X-1000 and X-10000`), [
+				[[L(`Tarnung`, `Cloak`)], L(`Nur beim Shadow X`, `Shadow X only`)]
+			], true)}</div><div class="npc-note">${L(`Optional: Neigesteuerung im Pausenmenü aktivieren, sofern dein Gerät sie unterstützt.`, `Optional: enable tilt steering in the pause menu if your device supports it.`)}</div></div><div class="npc-page" id="npc-page-shadow" role="tabpanel" aria-labelledby="npc-tab-shadow" hidden><div class="npc-grid">${card(L(`Flugmodus`, `Flight mode`), L(`Specter S-1000 und Shadow X`, `Specter S-1000 and Shadow X`), [
 				[[
 					`V`,
 					`D-pad ↑`,
@@ -43763,13 +43856,14 @@ void main() {
 					`L2 / LT`,
 					L(`Bremse`, `Brake`)
 				], L(`Sinken`, `Descend`)]
-			], true)}${card(L(`Spezialfunktionen`, `Special abilities`), L(`Tarnung exklusiv für X-10000`, `Cloak exclusive to X-10000`), [
+			], true)}${card(L(`Spezialfunktionen`, `Special abilities`), L(`Tarnung exklusiv für Shadow X`, `Cloak exclusive to Shadow X`), [
 				[[`D-pad ↓`, L(`Reparieren`, `Repair`)], L(`Fahrzeug kostenlos reparieren`, `Repair vehicle for free`)],
 				[[`R3 / RS`, L(`Tarnung`, `Cloak`)], L(`Tarnmodus umschalten`, `Toggle cloak`)],
 				[[L(`Automatisch`, `Automatic`)], L(`Schlauchboot beim Absetzen auf Wasser`, `Inflatable boat on water landing`)],
 				[[`G`, `D-pad ← / →`], L(`Ausrüstung wechseln`, `Cycle equipment`)]
-			], true)}</div><div class="npc-note"><strong>${L(`Hinweis`, `Note`)}:</strong> ${L(`Bei Tastatursteuerung kannst du Reparatur und Tarnung über die HUD-Schaltflächen bedienen.`, `With keyboard controls, use the HUD buttons for repair and cloak.`)}</div></div>`;
+			], true)}</div><div class="npc-note"><strong>${L(`Hinweis`, `Note`)}:</strong> ${L(`Bei Tastatursteuerung kannst du Reparatur und Tarnung über die HUD-Schaltflächen bedienen.`, `With keyboard controls, use the HUD buttons for repair and cloak.`)}</div></div><div class="npc-page" id="npc-page-remap" role="tabpanel" aria-labelledby="npc-tab-remap" hidden></div>`;
 			host.append(root);
+			npBuildRemap(root.querySelector(`#npc-page-remap`), L);
 			const select = (id) => {
 				for (const b of root.querySelectorAll(`.npc-tab`)) b.setAttribute(`aria-selected`, String(b.dataset.controls === id));
 				for (const p of root.querySelectorAll(`.npc-page`)) p.hidden = p.id !== `npc-page-` + id;
