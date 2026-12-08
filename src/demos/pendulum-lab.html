@@ -42,6 +42,7 @@
   <div class="tabs" id="modes"></div>
   <div class="status" id="status" hidden><i></i><b id="doing"></b><span id="since"></span></div>
   <div class="actions" id="actions"></div>
+  <button id="snapPng" type="button" style="position:absolute;right:12px;top:12px;padding:7px 12px;border-radius:99px;border:1px solid #ffffff33;background:#0008;color:#fff;font:700 12px system-ui;cursor:pointer">Save PNG</button>
 </main>
 <aside>
   <h1>Pendulum Lab</h1>
@@ -704,6 +705,7 @@ choose('ai1');
 requestAnimationFrame(frame);
 // for tests: run the simulation without the clock
 window.__lab = { choose, get state() { return s; }, get brain() { return brain; }, run(seconds) { brain?.think(20000); for (let i = 0; i < seconds / H; i++) simulate(); draw(); return { mode: brain?.mode, angle: s[2], x: s[0] }; } };
+document.getElementById('snapPng').onclick = () => { const a = document.createElement('a'); a.download = 'pendulum.png'; a.href = document.getElementById('c').toDataURL('image/png'); a.click(); };
 </script>
 </body>
 </html>

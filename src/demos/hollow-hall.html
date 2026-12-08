@@ -50,6 +50,7 @@
   <h1>HOLLOW HALL</h1>
   <p>You wake up on the cold floor of a house you do not know. The front door is chained shut. Three keys are hidden in the rooms. Something tall walks the halls. It cannot see well, but it hears everything.</p>
   <div id="levels"><button type="button" data-d="0">Gentle</button><button type="button" data-d="1" aria-pressed="true">Nightmare</button><button type="button" data-d="2">Hollow</button></div>
+  <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:10px 0;font-size:13px;opacity:.9"><label>Mouse speed <input id="sens" type="range" min="0.4" max="2.5" step="0.1" value="1"></label><label>Brightness <input id="bright" type="range" min="0.7" max="1.8" step="0.05" value="1"></label></div>
   <button id="go" type="button">Enter the house</button>
   <p class="keys">W A S D move, mouse looks (click the picture), Shift run, F flashlight, E use / read / hide / close doors, Esc pause. On touch: left thumb moves, right thumb looks, buttons for the rest. Headphones recommended. Contains frightening scenes.</p>
   <p class="keys" id="best"></p>
@@ -204,7 +205,11 @@ const mv = { x: 0, y: 0 }; let runBtn = false;
 addEventListener('keydown', e => { keyDown.add(e.code); if (e.code === 'KeyF' && mode === 'play') toggleLamp(); if (e.code === 'KeyE') useAction(); if (e.code === 'Escape' && (mode === 'play' || mode === 'pause')) setPause(mode === 'play'); if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); });
 addEventListener('keyup', e => keyDown.delete(e.code));
 cvs.addEventListener('click', () => { if (mode === 'play' && !touch) lockPointer(); });
-addEventListener('mousemove', e => { if (mode === 'play' && document.pointerLockElement && !P.hidden && !reading) P.a += e.movementX * .0026; });
+let sens = +(localStorage.getItem('hollow-sens') || 1);
+$('sens').value = sens; $('sens').oninput = e => { sens = +e.target.value; try { localStorage.setItem('hollow-sens', sens); } catch { } };
+const setBright = v => { cvs.style.filter = `brightness(${v})`; try { localStorage.setItem('hollow-bright', v); } catch { } };
+$('bright').value = localStorage.getItem('hollow-bright') || 1; setBright($('bright').value); $('bright').oninput = e => setBright(e.target.value);
+addEventListener('mousemove', e => { if (mode === 'play' && document.pointerLockElement && !P.hidden && !reading) P.a += e.movementX * .0026 * sens; });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'play') setPause(true); });
 let stick = null, lookId = null, lookX = 0;
 $('stick').addEventListener('pointerdown', e => { stick = { id: e.pointerId, x: e.clientX, y: e.clientY }; $('stick').setPointerCapture(e.pointerId); });

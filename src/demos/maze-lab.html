@@ -27,13 +27,13 @@
 <body>
 <header><h1>MAZE LAB</h1>
 <select id="gen" aria-label="Maze algorithm"><option value="dfs">Depth first (long corridors)</option><option value="prim">Randomized Prim (branches)</option><option value="kruskal">Kruskal (even texture)</option><option value="wilson">Wilson (unbiased)</option><option value="binary">Binary tree (diagonal bias)</option></select>
-<select id="size" aria-label="Size"><option value="11">Tiny</option><option value="15">Small</option><option value="25" selected>Medium</option><option value="41">Large</option><option value="61">Huge</option></select>
+<select id="size" aria-label="Size"><option value="11">Tiny</option><option value="15">Small</option><option value="25" selected>Medium</option><option value="41">Large</option><option value="61">Huge</option><option value="91">Giant</option></select>
 <label>Loops <input id="braid" type="range" min="0" max="100" value="0"></label>
 <button id="build" class="primary" type="button">Build maze</button>
 <select id="solver" aria-label="Solver"><option value="bfs">Breadth first</option><option value="astar">A star</option><option value="greedy">Greedy best first</option><option value="dfs">Depth first</option><option value="wall">Wall follower</option><option value="fill">Dead end filling</option></select>
 <button id="solve" type="button">Solve</button><button id="all" type="button">Compare all</button>
 <label>Speed <input id="speed" type="range" min="1" max="60" value="25"></label>
-<button id="play" type="button" aria-pressed="false">Play yourself</button><button id="fog" type="button" aria-pressed="false">Fog</button><button id="hint" type="button">Hint</button></header>
+<button id="play" type="button" aria-pressed="false">Play yourself</button><button id="fog" type="button" aria-pressed="false">Fog</button><button id="hint" type="button">Hint</button><button id="shot" type="button">Save PNG</button></header>
 <main><div id="stage"><canvas id="c" width="820" height="820" aria-label="Maze; arrow keys or swipe walk the ball"></canvas></div>
 <aside><h2>Solver comparison</h2><table id="tbl"><tr><th>Solver</th><th>Visited</th><th>Path</th><th>Steps</th></tr></table><p style="margin-top:8px;opacity:.7">Visited counts every cell the solver touched. Steps are the moves it needed. A star and greedy use a distance guess; the wall follower needs no memory; dead end filling erases every dead end. Add loops: then the shortest path is no longer unique and depth first stops being optimal.</p><h2>Your runs</h2><div id="mine">No run yet.</div></aside></main>
 <footer><span><span class="dot" style="background:#7c3aed"></span>Visited<b id="vis">0</b></span><span><span class="dot" style="background:#facc15"></span>Path length<b id="len">0</b></span><span>Cells<b id="cells">0</b></span><span>Moves<b id="mv">0</b></span><span>Time<b id="tm">0.0</b></span><span id="msg"></span></footer>
@@ -103,6 +103,7 @@ function setPlayOff() { playing = false; $('play').setAttribute('aria-pressed', 
 $('all').onclick = () => { if (!built) return; setPlayOff(); runId++; for (const k of Object.keys(SOLVER_NAME)) { const it = solve(k, true); it.next(); } visited = new Map(); path = []; filled = new Set(); frontier = []; $('msg').textContent = 'All solvers compared in the table.'; draw(); };
 function fit() { const s = Math.min(innerWidth > 800 ? innerWidth - 300 : innerWidth - 24, innerHeight - 150); cv.style.width = cv.style.height = Math.max(240, s) + 'px'; } fit(); addEventListener('resize', fit);
 build(); window.__maze = { build, get built() { return built; }, get results() { return results; }, solveAll() { $('all').click(); }, walk, get player() { return player; }, get goal() { return goal; }, setPlay, get n() { return n; } };
+document.getElementById('shot').onclick = () => { const a = document.createElement('a'); a.download = 'maze.png'; a.href = cv.toDataURL('image/png'); a.click(); };
 })();
 </script>
 </body>

@@ -104,7 +104,17 @@ const Q = [
   ['Warum erscheinen Blätter grün?', ['Sie absorbieren grünes Licht', 'Sie reflektieren grünes Licht', 'Sie enthalten grünes Wasser', 'Wegen der Zellwand'], 1, 'Grünes Licht wird von Chlorophyll kaum absorbiert und daher reflektiert.'],
   ['Welches Produkt dient der Pflanze als Energiespeicher?', ['Glucose', 'Sauerstoff', 'Wasser', 'Chlorophyll'], 0, 'Glucose wird oft zu Stärke umgebaut und gespeichert.'],
   ['Durch welche Öffnungen gelangt CO₂ ins Blatt?', ['Wurzelhaare', 'Spaltöffnungen (Stomata)', 'Leitbündel', 'Kutikula'], 1, 'Die Stomata auf der Blattunterseite regeln den Gasaustausch.'],
+  ['Wie heißt der lichtabhängige Teil der Photosynthese?', ['Primärreaktion an den Thylakoiden', 'Calvin-Zyklus im Stroma', 'Gärung im Cytoplasma', 'Zellteilung'], 0, 'An den Thylakoidmembranen entstehen ATP, NADPH und Sauerstoff.'],
+  ['Wie heißt das grüne Blattpigment?', ['Carotin', 'Chlorophyll', 'Anthocyan', 'Hämoglobin'], 1, 'Chlorophyll a und b absorbieren rotes und blaues Licht.'],
+  ['Was passiert bei sehr hoher Temperatur mit der Photosynthese?', ['Sie wird immer schneller', 'Die Enzyme werden gestört, die Rate sinkt', 'Nichts', 'Sie stoppt nur nachts'], 1, 'Enzyme haben ein Temperaturoptimum; bei zu hoher Temperatur denaturieren sie.'],
+  ['Was begrenzt die Photosynthese bei viel Licht und wenig CO₂?', ['Der Sauerstoff', 'Die Kohlenstoffdioxid-Menge', 'Das Chlorophyll', 'Die Zellwand'], 1, 'Der Faktor im Minimum bestimmt die Rate (Gesetz des Minimums).'],
+  ['Wie heißt die Gegenreaktion zur Photosynthese, die Glucose abbaut?', ['Zellatmung', 'Photolyse', 'Verdauung', 'Osmose'], 0, 'Die Zellatmung setzt die in Glucose gespeicherte Energie wieder frei.'],
+  ['Woher stammt der Sauerstoff, der bei der Photosynthese frei wird?', ['Aus CO₂', 'Aus Wasser', 'Aus Glucose', 'Aus der Luft im Boden'], 1, 'Wasser wird durch Licht gespalten (Photolyse); der Sauerstoff entweicht.'],
+  ['Welche Zellorganellen haben eine eigene Erbinformation und stammen vermutlich von Bakterien?', ['Chloroplasten und Mitochondrien', 'Nur der Zellkern', 'Ribosomen', 'Vakuolen'], 0, 'Endosymbiontentheorie: Chloroplasten gehen auf Cyanobakterien zurück.'],
+  ['Wie nennt man Pflanzen, die ihre Nahrung selbst aufbauen?', ['Heterotroph', 'Autotroph', 'Parasitisch', 'Saprophytisch'], 1, 'Autotrophe Lebewesen bauen organische Stoffe aus anorganischen auf.'],
 ];
+for (const q of Q) { const right = q[1][q[2]]; q[1].sort(() => Math.random() - .5); q[2] = q[1].indexOf(right); }
+Q.sort(() => Math.random() - .5);
 let i = 0, score = 0, streak = 0, ac;
 function notes(list) {
   ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
