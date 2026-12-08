@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <title>Tile Merge</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Tile Merge","type":"game","genre":"Puzzle","description":"Slide and merge numbered tiles to reach 2048 and beyond. Board sizes from 3x3 to 6x6, undo, an auto-play hint AI, smooth animations, best scores and swipe or arrow key control.","tags":["demo","puzzle","keyboard","touch"],"controls":["keyboard","touch"]}</script>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Tile Merge","type":"game","genre":"Puzzle","description":"Slide and merge numbered tiles to reach 2048 and beyond. Board sizes from 3x3 to 6x6, undo, a speed-adjustable auto-play AI with live move analysis, smooth animations, best scores and swipe or arrow key control.","tags":["demo","puzzle","keyboard","touch"],"controls":["keyboard","touch"]}</script>
 <style>
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; background: radial-gradient(circle at 50% 0, #2a2150, #0e0a1f 70%); color: #f3efff; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; touch-action: none; overflow: hidden; }
@@ -25,31 +25,84 @@
   .over { position: absolute; inset: 0; border-radius: 18px; display: none; place-items: center; text-align: center; background: #0e0a1fcc; backdrop-filter: blur(3px); }
   .over.on { display: grid; } .over h2 { font-size: 34px; margin-bottom: 10px; }
   .hint { color: #b9aee0; font-size: 12px; }
+  html, body { min-height: 100%; height: auto; overflow: auto; touch-action: auto; }
+  .wrap { min-height: 100dvh; height: auto; padding: 18px 12px; gap: 12px; }
+  .playarea { --board-size: min(92vw, 520px, max(240px, calc(100dvh - 220px))); display: flex; align-items: flex-start; justify-content: center; gap: 16px; width: 100%; }
+  .gamecol { width: var(--board-size); max-width: 100%; flex: 0 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  header, .board { width: 100%; } .board { touch-action: none; isolation: isolate; }
+  .tools { width: 100%; }
+  .botcontrols { width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid #ffffff20; background: #ffffff09; border-radius: 15px; flex-wrap: wrap; }
+  .speedgroup { flex: 1 1 220px; min-width: 0; }
+  .speedhead { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; color:#c9bde9; }
+  #speedValue { font-size:14px; color:#f3efff; font-variant-numeric:tabular-nums; }
+  #speed { display:block; width:100%; margin:8px 0 3px; accent-color:#c4b5fd; cursor:pointer; touch-action:pan-y; }
+  .speedlabels {display:flex;justify-content:space-between;font-size:10px;color:#b9aee0;}
+  #overlayToggle[aria-pressed=true] {border-color:#a78bfa; background:#3a2a63;}
+  #auto[aria-pressed=true] {background:#52408c; border-color:#c4b5fd;}
+  .analysis { flex: 0 1 310px; width:310px; min-width: 0; border-radius:18px; border:1px solid #ffffff20; background:linear-gradient(145deg,#241a43,#18132e); padding:15px; box-shadow:0 12px 38px #0005; }
+  .analysis[hidden] {display:none;} .analysishead {display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .analysishead h2 {font-size:15px;letter-spacing:.01em;} .engine-status {font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#c4b5fd;white-space:nowrap;}
+  .engine-status.live {color:#86efac;} .selection {display:flex;align-items:center;gap:10px;margin:12px 0;}
+  .arrowbadge {width:48px;height:48px;display:grid;place-items:center;flex:none;border-radius:12px;background:#a78bfa22;color:#e9ddff;font-size:32px;line-height:1;}
+  .selection strong {display:block;font-size:17px;} .selection small {color:#b9aee0;font-size:11px;}
+  .stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:12px;}
+  .stat {background:#ffffff09;border-radius:8px;padding:7px 5px;text-align:center;min-width:0;}
+  .stat b {display:block;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;} .stat small {font-size:9px;color:#b9aee0;text-transform:uppercase;letter-spacing:.04em;}
+  .candidates-title {font-size:10px;color:#b9aee0;letter-spacing:.12em;text-transform:uppercase;margin-bottom:6px;}
+  .candidate {position:relative;overflow:hidden;padding:7px 8px;margin:4px 0;border-radius:8px;background:#ffffff08;border:1px solid transparent;}
+  .candidate.chosen {border-color:#a78bfa80;background:#a78bfa13;} .candidate.illegal {opacity:.45;}
+  .candidate .bar {position:absolute;inset:auto auto 0 0;height:3px;background:#a78bfa80;pointer-events:none;}
+  .candidate.chosen .bar {background:#86efac;} .candline {display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;font-size:12px;}
+  .candline b:last-child {font-variant-numeric:tabular-nums;} .canddetail {font-size:10px;color:#b9aee0;margin-top:3px;position:relative;}
+  .reason {margin-top:11px;padding-top:10px;border-top:1px solid #ffffff15;color:#d9d0ef;font-size:11px;line-height:1.55;}
+  .enginefoot {font-size:10px;color:#a89bc9;margin-top:7px;line-height:1.4;}
+  .board-arrow {position:absolute;inset:0;z-index:2;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .12s;}
+  .board-arrow.on {opacity:1;} .board-arrow span {font-size:clamp(54px,13vw,120px);line-height:1;color:#e9ddff;text-shadow:0 0 4px #251747,0 0 20px #000,0 3px 12px #000;opacity:.72;}
+  .board-arrow small {position:absolute;top:8px;left:8px;padding:4px 8px;background:#17112ee8;border:1px solid #ffffff25;border-radius:8px;color:#eee6ff;font-size:10px;}
+  .over {z-index:3;}
+  .board.fast .tile {transition:none!important;animation:none!important;will-change:auto;}
+  .hint {text-align:center;}
+  @media(max-width:760px){.playarea {flex-direction:column;align-items:center;--board-size:min(92vw,520px,max(240px,calc(100dvh - 210px)));gap:12px;} .analysis {width:var(--board-size);flex:auto;} .wrap {justify-content:flex-start;} .botcontrols {width:100%;} }
+  @media(max-width:370px){h1{font-size:23px}.score{min-width:62px;padding:5px 8px}.tools{gap:5px}button,select{padding:8px 12px}}
+  @media(prefers-reduced-motion:reduce){.tile,.board-arrow{transition:none!important;animation:none!important;}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header><h1>Tile Merge</h1><div class="scores"><div class="score"><small>Score</small><b id="score">0</b></div><div class="score"><small>Best</small><b id="best">0</b></div></div></header>
-  <div class="board" id="board"><div class="cells" id="cells"></div><div class="tiles" id="tiles"></div><div class="over" id="over"><div><h2 id="overT">Game over</h2><button id="again">Play again</button></div></div></div>
+  <div class="playarea"><div class="gamecol"><header><h1>Tile Merge</h1><div class="scores"><div class="score"><small>Score</small><b id="score">0</b></div><div class="score"><small>Best</small><b id="best">0</b></div></div></header>
+  <div class="board" id="board"><div class="cells" id="cells"></div><div class="tiles" id="tiles"></div><div class="board-arrow" id="boardArrow" aria-hidden="true"><span id="boardArrowGlyph"></span><small id="boardArrowLabel">Last bot move</small></div><div class="over" id="over"><div><h2 id="overT">Game over</h2><button id="again">Play again</button></div></div></div>
   <div class="tools">
     <select id="size"><option value="3">3 × 3</option><option value="4" selected>4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option></select><select id="mode"><option value="classic">Classic</option><option value="blitz">Blitz 90 s</option></select>
     <button id="undo">Undo</button><button id="hint">Hint</button><button id="auto">Auto-play</button><button id="new">New game</button>
   </div>
   <div class="hint" id="hint2">Arrow keys / WASD or swipe. Merge equal tiles.</div>
+  <div class="botcontrols"><div class="speedgroup"><div class="speedhead"><label for="speed">Bot speed</label><b id="speedValue">25 moves/s</b></div><input id="speed" type="range" min="0" max="13" step="1" value="5" aria-label="Bot speed in moves per second"><div class="speedlabels"><span>1 · Slow</span><span>60 · Fast</span><span>MAX · Uncapped</span></div></div><button id="overlayToggle" aria-pressed="true">Analysis: On</button></div>
+  </div>
+  <aside class="analysis" id="analysis" aria-label="Bot analysis">
+    <div class="analysishead"><h2>Engine analysis</h2><span class="engine-status" id="engineStatus">Ready</span></div>
+    <div class="selection"><div class="arrowbadge" id="chosenArrow">—</div><div><strong id="chosenText">Waiting for a move</strong><small id="positionText">Start auto-play or use Hint</small></div></div>
+    <div class="stats"><div class="stat"><b id="actualRate">—</b><small>Moves/s</small></div><div class="stat"><b id="searchNodes">—</b><small>Probes</small></div><div class="stat"><b id="searchTime">—</b><small>Search</small></div></div>
+    <div class="candidates-title">Candidate moves · engine evaluation</div>
+    <div id="candidates"></div>
+    <div class="reason" id="reason">The bot compares legal directions, board structure, and possible next moves.</div>
+    <div class="enginefoot">Higher evaluation is better. These are heuristic scores, not game points or win probabilities. Lookahead samples up to 8 spawn locations for a tile of value 2 per move.</div>
+  </aside></div>
+
 </div>
 <script>
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
   const COL = { 2: ['#eee4da', '#5b4f3d'], 4: ['#ede0c8', '#5b4f3d'], 8: ['#f2b179', '#fff'], 16: ['#f59563', '#fff'], 32: ['#f67c5f', '#fff'], 64: ['#f65e3b', '#fff'], 128: ['#edcf72', '#fff'], 256: ['#edcc61', '#fff'], 512: ['#edc850', '#fff'], 1024: ['#edc53f', '#fff'], 2048: ['#edc22e', '#fff'], 4096: ['#a78bfa', '#fff'], 8192: ['#8b5cf6', '#fff'] };
-  let blitz = 0, blitzT = 0, N = 4, grid, score = 0, hist = [], tiles = new Map(), uid = 0, won = false, auto = null, over = false;
+  let blitz = 0, blitzT = 0, N = 4, grid, score = 0, hist = [], tiles = new Map(), uid = 0, won = false, auto = null, over = false, running = false, speed = 25, showAnalysis = true, lastAnalysis = null, moveTimes = [], botMoves = 0, hintTimer = null, arrowTimer = null;
   const bestKey = n => 'tilemerge-best-' + n, store = { get(k) { try { return +localStorage.getItem(k) || 0; } catch { return 0; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
   function init() {
+    stopAuto(); clearAnalysis();
     N = +$('size').value; grid = Array.from({ length: N }, () => Array(N).fill(null)); score = 0; hist = []; won = false; over = false; tiles.forEach(t => t.el.remove()); tiles.clear();
     $('over').classList.remove('on'); $('cells').innerHTML = '';
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const c = document.createElement('div'); c.className = 'cell'; place(c, x, y); $('cells').append(c); }
     blitz = $('mode').value === 'blitz' ? 90 : 0; clearInterval(blitzT); if (blitz) blitzT = setInterval(() => { if (over || $('over').classList.contains('on') && won) return; blitz--; $('hint2').textContent = `Blitz: ${blitz} s left`; if (blitz <= 0) { clearInterval(blitzT); over = true; stopAuto(); $('overT').textContent = `Time! Score ${score}`; $('again').textContent = 'Play again'; $('over').classList.add('on'); } }, 1000); $('hint2').textContent = blitz ? `Blitz: ${blitz} s left` : 'Arrow keys / WASD or swipe. Merge equal tiles.';
-    spawn(); spawn(); render(); stopAuto();
+    spawn(); spawn(); render();
   }
   const gap = () => 1.6, cellSize = () => (100 - gap() * (N - 1)) / N;
   function place(el, x, y) { const s = cellSize(); el.style.width = el.style.height = s + '%'; el.style.left = x * (s + gap()) + '%'; el.style.top = y * (s + gap()) + '%'; }
@@ -59,13 +112,13 @@
     grid.forEach((row, y) => row.forEach((t, x) => {
       if (!t) return; alive.add(t.id); let r = tiles.get(t.id);
       if (!r) { const el = document.createElement('div'); el.className = 'tile'; el.innerHTML = '<span></span>'; $('tiles').append(el); r = { el, v: 0 }; tiles.set(t.id, r); if (t.fresh) { el.classList.add('new'); } }
-      if (r.v !== t.v) { r.v = t.v; r.el.firstChild.textContent = t.v; const [bg, fg] = COL[t.v] || ['#7c3aed', '#fff']; r.el.style.background = bg; r.el.style.color = fg; r.el.firstChild.style.fontSize = (t.v > 9999 ? 26 : t.v > 999 ? 32 : t.v > 99 ? 40 : 52) + 'cqmin'; if (t.merged) { r.el.classList.remove('merge'); void r.el.offsetWidth; r.el.classList.add('merge'); } }
+      if (r.v !== t.v) { r.v = t.v; r.el.firstChild.textContent = t.v; const [bg, fg] = COL[t.v] || ['#7c3aed', '#fff']; r.el.style.background = bg; r.el.style.color = fg; r.el.firstChild.style.fontSize = (t.v > 9999 ? 26 : t.v > 999 ? 32 : t.v > 99 ? 40 : 52) + 'cqmin'; if (t.merged && !$('board').classList.contains('fast')) { r.el.classList.remove('merge'); void r.el.offsetWidth; r.el.classList.add('merge'); } }
       place(r.el, x, y); t.fresh = t.merged = false;
     }));
-    for (const [id, r] of tiles) if (!alive.has(id)) { tiles.delete(id); setTimeout(() => r.el.remove(), 140); }
+    for (const [id, r] of tiles) if (!alive.has(id)) { tiles.delete(id); if ($('board').classList.contains('fast')) r.el.remove(); else setTimeout(() => r.el.remove(), 140); }
     $('score').textContent = score; const best = Math.max(store.get(bestKey(N)), score); store.set(bestKey(N), best); $('best').textContent = best; $('undo').disabled = !hist.length;
   }
-  const clone = () => ({ g: grid.map(r => r.map(t => t && { ...t })), s: score });
+  const clone = () => ({ g: grid.map(r => r.map(t => t && { ...t })), s: score, won });
   function slide(line) { // returns [newLine, gained, moved]
     const items = line.filter(Boolean), out = []; let gained = 0;
     for (let i = 0; i < items.length; i++) {
@@ -74,57 +127,146 @@
     while (out.length < N) out.push(null);
     return [out, gained, out.some((t, i) => (t && t.id) !== (line[i] && line[i].id) || (t && line[i] && t.v !== line[i].v))];
   }
-  function move(dir, dry) {
+  function move(dir, dry, source = grid, deferRender = false) {
     if (!dry && over) return false; // dir 0 left,1 up,2 right,3 down
-    let moved = false, gained = 0; const ng = grid.map(r => r.slice());
+    let moved = false, gained = 0; const ng = source.map(r => r.slice());
     for (let k = 0; k < N; k++) {
       const coords = Array.from({ length: N }, (_, i) => dir === 0 ? [i, k] : dir === 2 ? [N - 1 - i, k] : dir === 1 ? [k, i] : [k, N - 1 - i]);
-      const [out, g2, m] = slide(coords.map(([x, y]) => grid[y][x])); gained += g2; moved = moved || m;
+      const [out, g2, m] = slide(coords.map(([x, y]) => source[y][x])); gained += g2; moved = moved || m;
       coords.forEach(([x, y], i) => ng[y][x] = out[i]);
     }
     if (dry) return { moved, gained, grid: ng };
     if (!moved) return false;
     hist.push(clone()); if (hist.length > 60) hist.shift();
-    grid = ng; score += gained; spawn(); render();
+    grid = ng; score += gained; spawn(); if(!deferRender) render();
     if (!won && grid.some(r => r.some(t => t && t.v >= 2048))) { won = true; $('overT').textContent = 'You made 2048!'; $('over').classList.add('on'); $('again').textContent = 'Keep going'; stopAuto(); }
     if (!canMove()) { over = true; $('overT').textContent = 'Game over'; $('again').textContent = 'Play again'; $('over').classList.add('on'); stopAuto(); }
     return true;
   }
   const canMove = () => grid.some(r => r.some(t => !t)) || [0, 1].some(d => move(d, true).moved) || [2, 3].some(d => move(d, true).moved);
   // hint AI: expectimax-lite using a heuristic over two plies
-  function heur(g) {
+  function features(g) {
     let empty = 0, smooth = 0, mono = 0, max = 0;
     const v = (x, y) => g[y][x] ? Math.log2(g[y][x].v) : 0;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = v(x, y); if (!a) empty++; max = Math.max(max, a); if (x < N - 1) smooth -= Math.abs(a - v(x + 1, y)); if (y < N - 1) smooth -= Math.abs(a - v(x, y + 1)); }
     for (let k = 0; k < N; k++) { let l = 0, r = 0, u = 0, d = 0; for (let i = 0; i < N - 1; i++) { const a = v(i, k), b = v(i + 1, k), c = v(k, i), e = v(k, i + 1); if (a > b) l += b - a; else r += a - b; if (c > e) u += e - c; else d += c - e; } mono += Math.max(l, r) + Math.max(u, d); }
     const corner = [v(0, 0), v(N - 1, 0), v(0, N - 1), v(N - 1, N - 1)].includes(max) ? max * 2 : 0;
-    return empty * 2.7 + smooth * 0.5 + mono * 1.0 + corner;
+    return { empty, smooth, mono, max, corner: corner > 0, value: empty * 2.7 + smooth * 0.5 + mono + corner };
   }
-  function best() {
-    let bd = -1, bs = -1e9;
+  const heur = g => features(g).value;
+  const ARROWS = ['←', '↑', '→', '↓'], NAMES = ['Left', 'Up', 'Right', 'Down'];
+  // Same conservative two-ply heuristic as the original engine. All search boards
+  // are local copies; candidate data is collected from the actual decision loop.
+  function analyze(source = grid) {
+    const started = performance.now(), candidates = []; let probes = 0;
     for (let d = 0; d < 4; d++) {
-      const r = move(d, true); if (!r.moved) continue;
-      let s = heur(r.grid) + r.gained * 0.05;
-      const save = grid; grid = r.grid; let worst = 1e9, tried = 0;
-      for (let y = 0; y < N && tried < 8; y++) for (let x = 0; x < N && tried < 8; x++) if (!grid[y][x]) { tried++; grid[y][x] = { v: 2, id: -1 }; let m2 = -1e9; for (let d2 = 0; d2 < 4; d2++) { const r2 = move(d2, true); if (r2.moved) m2 = Math.max(m2, heur(r2.grid)); } grid[y][x] = null; worst = Math.min(worst, m2 === -1e9 ? -1e4 : m2); }
-      grid = save; if (worst < 1e9) s = s * 0.3 + worst * 0.7;
-      if (s > bs) { bs = s; bd = d; }
+      const r = move(d, true, source); probes++;
+      if (!r.moved) { candidates.push({ d, legal: false }); continue; }
+      const f = features(r.grid); const immediate = f.value + r.gained * 0.05;
+      let worst = Infinity, tried = 0, worstNext = -1;
+      for (let y = 0; y < N && tried < 8; y++) for (let x = 0; x < N && tried < 8; x++) if (!r.grid[y][x]) {
+        tried++; const spawned = r.grid.map(row => row.slice()); spawned[y][x] = {v:2,id:-1};
+        let m2 = -Infinity, next = -1;
+        for (let d2 = 0; d2 < 4; d2++) { const r2 = move(d2, true, spawned); probes++; if (r2.moved) { const val = heur(r2.grid); if (val > m2) { m2 = val; next = d2; } } }
+        if (m2 === -Infinity) m2 = -1e4;
+        if (m2 < worst) {worst = m2; worstNext = next;}
+      }
+      const evaluation = tried ? immediate * 0.3 + worst * 0.7 : immediate;
+      candidates.push({d,legal:true,evaluation,immediate,worst:tried?worst:null,worstNext,tried,gained:r.gained,...f});
     }
-    return bd;
+    candidates.sort((a,b) => Number(b.legal)-Number(a.legal) || (b.evaluation ?? -Infinity)-(a.evaluation ?? -Infinity) || a.d-b.d);
+    return {direction:candidates.find(c=>c.legal)?.d ?? -1,candidates,probes,ms:performance.now()-started};
   }
-  const ARROWS = ['←', '↑', '→', '↓'];
-  function stopAuto() { if (auto) { clearInterval(auto); auto = null; } $('auto').textContent = 'Auto-play'; }
-  $('auto').onclick = () => { if (auto) return stopAuto(); $('auto').textContent = 'Stop'; auto = setInterval(() => { const d = best(); if (d < 0 || over) return stopAuto(); move(d); }, 110); };
-  $('hint').onclick = () => { const d = best(); if (d >= 0) { $('hint').textContent = 'Try ' + ARROWS[d]; setTimeout(() => $('hint').textContent = 'Hint', 1200); } };
-  $('undo').onclick = () => { const h = hist.pop(); if (!h) return; grid = h.g; score = h.s; over = false; $('over').classList.remove('on'); render(); };
+  function best() {return analyze().direction;}
+  const fmt = n => Number.isFinite(n) ? (n >= 0 ? '+' : '') + n.toFixed(1) : '—';
+  function clearAnalysis() {
+    lastAnalysis = null; moveTimes = []; botMoves = 0; clearTimeout(arrowTimer); clearTimeout(hintTimer); $('hint').textContent='Hint';
+    $('boardArrow').classList.remove('on'); paintAnalysis();
+  }
+  function paintAnalysis() {
+    $('engineStatus').textContent = running ? '● Running' : lastAnalysis ? 'Paused' : 'Ready';
+    $('engineStatus').classList.toggle('live',running);
+    $('actualRate').textContent = running && moveTimes.length > 1 ? ((moveTimes.length-1)*1000/Math.max(1,moveTimes.at(-1)-moveTimes[0])).toFixed(1) : '—';
+    if (!showAnalysis) return;
+    const a=lastAnalysis, chosen=a?.candidates.find(c=>c.legal);
+    $('chosenArrow').textContent = chosen ? ARROWS[chosen.d] : '—';
+    $('chosenText').textContent = chosen ? NAMES[chosen.d] : a ? 'No legal moves' : 'Waiting for a move';
+    $('positionText').textContent = a ? a.label : 'Start auto-play or use Hint';
+    $('searchNodes').textContent = a ? a.probes : '—'; $('searchTime').textContent = a ? a.ms.toFixed(1)+' ms' : '—';
+    const legal = a?.candidates.filter(c=>c.legal) || [], high=legal[0]?.evaluation ?? 0, low=legal.at(-1)?.evaluation ?? high;
+    $('candidates').innerHTML = (a?.candidates || [0,1,2,3].map(d=>({d,legal:false,placeholder:true}))).map(c=>{
+      const selected=c.legal&&c.d===a.direction, w=c.legal?(high===low?100:12+88*(c.evaluation-low)/(high-low)):0;
+      return `<div class="candidate ${selected?'chosen':''} ${!c.legal?'illegal':''}"><div class="bar" style="width:${w}%"></div><div class="candline"><b>${ARROWS[c.d]} ${NAMES[c.d]}${selected?' · Best':''}</b><b>${c.legal?fmt(c.evaluation):'—'}</b></div><div class="canddetail">${c.placeholder?'Not evaluated':c.legal?`${c.empty} free · +${c.gained} points · ${c.tried} spawns`:'Illegal · no tiles move'}</div></div>`;
+    }).join('');
+    if (!chosen) $('reason').textContent = a ? 'No direction changes the board.' : 'The bot compares legal directions, board structure, and possible next moves.';
+    else {
+      const second=legal[1]; const margin=second?(chosen.evaluation-second.evaluation<0.05?` Tied with ${NAMES[second.d]} at displayed precision.`:` Leads ${NAMES[second.d]} by ${(chosen.evaluation-second.evaluation).toFixed(1)}.`):' Only legal move.';
+      const follow=chosen.worstNext>=0?` In the least favorable sampled spawn, the best next move is ${NAMES[chosen.worstNext]}.`:'';
+      $('reason').textContent=`${NAMES[chosen.d]} leaves ${chosen.empty} free spaces, gains ${chosen.gained} points and ${chosen.corner?'keeps a largest tile in a corner':'does not place a largest tile in a corner'}. ${chosen.tried?`Immediate ${fmt(chosen.immediate)}; worst sampled follow-up ${fmt(chosen.worst)}.`:'No sampled spawn.'}${margin}${follow}`;
+    }
+  }
+  function showArrow(d, label) {
+    clearTimeout(arrowTimer); if(!showAnalysis||d<0)return;
+    $('boardArrowGlyph').textContent=ARROWS[d]; $('boardArrowLabel').textContent=label;
+    $('boardArrow').classList.add('on');
+    if(!running) arrowTimer=setTimeout(()=>$('boardArrow').classList.remove('on'),1500);
+  }
+  function stopAuto() {
+    running=false; if(auto!==null)clearTimeout(auto); auto=null;
+    $('auto').textContent='Auto-play'; $('auto').setAttribute('aria-pressed','false');
+    $('board').classList.remove('fast'); $('boardArrow').classList.remove('on');
+    moveTimes=[]; paintAnalysis();
+  }
+  const speedOptions = [1,3,5,10,15,25,40,60,100,150,250,500,1000,Infinity];
+  let nextMoveAt=0;
+  function schedule(delay) { if(running) { if(auto!==null)clearTimeout(auto); auto=setTimeout(tick,Math.max(0,delay)); } }
+  function tick() {
+    auto=null; if(!running||over||$('over').classList.contains('on'))return stopAuto();
+    const started=performance.now(), batched=speed>40;
+    let changed=false, lastDirection=-1;
+    do {
+      const a=analyze();
+      if(a.direction<0){lastAnalysis={...a,label:'Final position'};stopAuto();break;}
+      botMoves++; lastAnalysis={...a,label:`Bot move ${botMoves} · before spawn`};
+      const didMove=move(a.direction,false,grid,batched);
+      if(didMove){changed=true;lastDirection=a.direction; if(running)moveTimes.push(performance.now());}
+      if(Number.isFinite(speed))nextMoveAt+=1000/speed;
+      if(!batched||!didMove||!running)break;
+    } while(performance.now()-started<10 && (!Number.isFinite(speed)||performance.now()>=nextMoveAt));
+    if(batched&&changed)render();
+    if(running&&changed){const now=performance.now();moveTimes=moveTimes.filter(t=>now-t<=1500);showArrow(lastDirection,'Last bot move');}
+    paintAnalysis();
+    if(running){const now=performance.now(); if(Number.isFinite(speed))nextMoveAt=Math.max(nextMoveAt,now-30);schedule(Number.isFinite(speed)?Math.max(batched?0:1,nextMoveAt-now):0);}
+  }
+  function updateSpeed() {
+    speed=speedOptions[+$('speed').value]; $('speedValue').textContent=Number.isFinite(speed)?`${speed} move${speed===1?'':'s'}/s`:'MAX · Uncapped';
+    $('board').classList.toggle('fast',running&&speed>10);
+    nextMoveAt=performance.now(); moveTimes=[];
+    if(running)schedule(0);
+  }
+  $('speed').addEventListener('input',updateSpeed);
+  $('overlayToggle').onclick=()=>{
+    showAnalysis=!showAnalysis; $('overlayToggle').setAttribute('aria-pressed',String(showAnalysis)); $('overlayToggle').textContent=`Analysis: ${showAnalysis?'On':'Off'}`;
+    $('analysis').hidden=!showAnalysis; if(!showAnalysis)$('boardArrow').classList.remove('on'); else if(running&&lastAnalysis)showArrow(lastAnalysis.direction,'Last bot move'); paintAnalysis();
+  };
+  $('auto').onclick=()=>{
+    if(running)return stopAuto(); if(over||$('over').classList.contains('on'))return;
+    clearTimeout(hintTimer); $('hint').textContent='Hint'; running=true; moveTimes=[]; $('auto').textContent='Stop'; $('auto').setAttribute('aria-pressed','true'); updateSpeed(); paintAnalysis(); schedule(0);
+  };
+  $('hint').onclick=()=>{
+    stopAuto(); const a=analyze(); lastAnalysis={...a,label:'Current position · hint only'}; paintAnalysis();
+    if(a.direction>=0){$('hint').textContent='Try '+ARROWS[a.direction];showArrow(a.direction,'Suggested move');clearTimeout(hintTimer);hintTimer=setTimeout(()=>$('hint').textContent='Hint',1500);}
+  };
+  $('undo').onclick = () => { stopAuto(); clearAnalysis(); const h = hist.pop(); if (!h) return; grid = h.g; score = h.s; won = h.won; over = false; $('over').classList.remove('on'); render(); };
   $('new').onclick = init; $('size').onchange = init; $('mode').onchange = init;
   $('again').onclick = () => { if (over || !won) init(); else $('over').classList.remove('on'); };
-  addEventListener('keydown', e => { const d = { ArrowLeft: 0, a: 0, ArrowUp: 1, w: 1, ArrowRight: 2, d: 2, ArrowDown: 3, s: 3 }[e.key]; if (d !== undefined) { e.preventDefault(); stopAuto(); move(d); } else if (e.key === 'z') $('undo').click(); });
+  addEventListener('keydown', e => { if(e.target.closest('input,select,textarea')) return; const d = { ArrowLeft: 0, a: 0, ArrowUp: 1, w: 1, ArrowRight: 2, d: 2, ArrowDown: 3, s: 3 }[e.key]; if (d !== undefined) { e.preventDefault(); stopAuto(); clearAnalysis(); move(d); } else if (e.key === 'z') $('undo').click(); });
   let t0 = null;
-  addEventListener('pointerdown', e => { if (e.target.closest('button,select')) return; t0 = { x: e.clientX, y: e.clientY }; });
-  addEventListener('pointerup', e => { if (!t0) return; const dx = e.clientX - t0.x, dy = e.clientY - t0.y; t0 = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; stopAuto(); move(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 0 : 2) : (dy < 0 ? 1 : 3)); });
+  $('board').addEventListener('pointerdown', e => { if (e.target.closest('button,select,input') || $('over').classList.contains('on')) return; if(e.isPrimary===false)return; $('board').setPointerCapture(e.pointerId); t0 = { x: e.clientX, y: e.clientY }; });
+  $('board').addEventListener('pointercancel', () => {t0=null;});
+  $('board').addEventListener('pointerup', e => { if (!t0) return; const dx = e.clientX - t0.x, dy = e.clientY - t0.y; t0 = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; stopAuto(); clearAnalysis(); move(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 0 : 2) : (dy < 0 ? 1 : 3)); });
   init();
-  window.__tiles = { move, get grid() { return grid; }, best, get score() { return score; } };
+  window.__tiles = { move, get grid() { return grid; }, best, analyze, get score() { return score; }, get running(){return running;}, get speed(){return speed;} };
 })();
 </script>
 </body>

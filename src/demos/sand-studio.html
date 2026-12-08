@@ -3,33 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Sand Studio</title>
-<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Sand Studio","type":"game","genre":"Sandbox","description":"Pour sand, water, oil and lava, grow plants and set things on fire. Every grain follows its own rules.","tags":["demo","sandbox","physics","creative"],"controls":["mouse","touch","keyboard"]}</script>
+<title>Sand Studio 2</title>
+<script id="localdeck-manifest" type="application/json">{"schemaVersion":1,"title":"Sand Studio","type":"game","genre":"Sandbox","description":"An offline falling-sand playground with 29 materials, creative tools, interactive devices, scenes and world saving.","tags":["demo","sandbox","physics","creative","simulation"],"controls":["mouse","touch","keyboard"]}</script>
 <style>
-  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; overflow: hidden; background: #0c0b10; color: #f2efe9; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
-  body { display: flex; flex-direction: column; height: 100dvh; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; }
-  h1 { font-size: 18px; font-weight: 850; margin-right: auto; }
-  main { flex: 1; min-height: 0; position: relative; margin: 0 12px; border-radius: 16px; overflow: hidden; background: #131117; box-shadow: inset 0 0 0 1px #ffffff17; }
-  canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; cursor: crosshair; }
-  nav { display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px max(12px, env(safe-area-inset-bottom)); touch-action: pan-x; }
-  button { flex: none; display: flex; align-items: center; gap: 7px; padding: 8px 13px; border: 1px solid #ffffff1f; border-radius: 12px; background: #ffffff0c; color: inherit; font: 650 13px system-ui; cursor: pointer; }
-  button:hover { background: #ffffff1a; } button[aria-pressed="true"] { border-color: #fff; background: #ffffff24; }
-  button i { width: 13px; height: 13px; border-radius: 4px; background: var(--c); }
-  label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #b8b2a8; } input[type=range] { width: 90px; accent-color: #f2c14e; }
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent} :root{color-scheme:dark;--bg:#0e1016;--panel:#171a23;--line:#ffffff16;--muted:#a5a9b8;--accent:#f1c56d} html,body{height:100%;overflow:hidden;background:var(--bg);color:#f5f2ed;font:13px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;user-select:none} body{display:flex;flex-direction:column;height:100dvh;gap:8px;padding:10px 12px max(10px,env(safe-area-inset-bottom))} header,.toolbar,.palette-head,.status{display:flex;align-items:center;gap:7px;flex-wrap:wrap} header{justify-content:space-between} .brand{display:flex;align-items:center;gap:10px}.mark{width:32px;height:32px;border-radius:10px;background:linear-gradient(145deg,#f3ca78,#b97548);display:grid;place-items:center;color:#241b15;font-size:19px;font-weight:900}h1{font-size:18px;letter-spacing:-.4px}small,.muted{color:var(--muted);font-size:11px}.actions{display:flex;gap:5px;flex-wrap:wrap}button,select,input[type=search]{font:600 12px system-ui;color:inherit;background:#ffffff09;border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:32px}button{cursor:pointer;white-space:nowrap}button:hover{background:#ffffff17}button[aria-pressed=true]{border-color:#f1c56d99;background:#f1c56d19;color:#ffe1a0}button:disabled{opacity:.35;cursor:default}select option{background:#1b1e29}label{display:flex;align-items:center;gap:6px;color:var(--muted);white-space:nowrap}input[type=range]{width:75px;accent-color:var(--accent)}input[type=checkbox]{accent-color:var(--accent)}.toolbar{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:7px 9px}.group{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.sep{width:1px;height:23px;background:var(--line)}main{flex:1;min-height:90px;position:relative;border-radius:13px;overflow:hidden;background:#131117;border:1px solid var(--line);touch-action:none}canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:100%;height:100%;image-rendering:pixelated;cursor:crosshair;touch-action:none}#overlay{pointer-events:none;image-rendering:auto} .palette{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 9px;min-height:0}.palette-head{justify-content:space-between;margin-bottom:6px}.palette-head .group{flex:1}#search{width:125px;min-width:60px;user-select:text}nav{display:flex;flex-wrap:wrap;gap:5px;max-height:108px;overflow:auto;touch-action:pan-y}nav button{display:flex;align-items:center;gap:7px;padding:6px 9px;min-height:29px}button i{width:12px;height:12px;border-radius:3px;background:var(--c);box-shadow:inset 0 0 0 1px #ffffff20}.status{justify-content:space-between;color:var(--muted);font-size:11px;min-height:15px}.status span{white-space:nowrap}#message{color:var(--accent)}#help{max-width:min(500px,90vw);border:1px solid #ffffff24;background:#1a1d27;color:inherit;border-radius:14px;padding:20px;margin:auto}#help::backdrop{background:#0009}#help p{margin:10px 0;color:#c5c7d1}#help h2{font-size:18px}#help button{margin-top:8px} @media(max-width:650px){body{padding:7px;gap:5px}.brand small{display:none}.toolbar{gap:5px;padding:5px}.sep{display:none}header{gap:4px}h1{font-size:15px}.mark{width:25px;height:25px}button,select,input[type=search]{padding:5px 7px;min-height:29px}nav{max-height:83px}.palette-head{gap:4px}.status{font-size:10px}input[type=range]{width:60px}} @media(max-height:500px){nav{max-height:57px}.status{display:none}body{gap:4px;padding:5px}.toolbar{padding:4px}.palette{padding:4px}main{min-height:65px}}
 </style>
 </head>
 <body>
-<header>
-  <h1>Sand Studio</h1>
-  <label><span id="sizeName"></span><input id="size" type="range" min="1" max="12" value="4"></label>
-  <button id="pause" aria-pressed="false"></button>
-  <button id="scene"></button>
-  <button id="clear"></button>
-</header>
-<main><canvas id="c"></canvas></main>
-<nav id="materials"></nav>
+<header><div class="brand"><div class="mark">S</div><div><h1>Sand Studio <small>2.0</small></h1><small id="subtitle"></small></div></div><div class="actions"><button id="undo"></button><button id="redo"></button><button id="save"></button><button id="load"></button><button id="png">PNG</button><button id="helpBtn">?</button></div></header>
+<div class="toolbar"><div class="group"><button id="pause" aria-pressed="false"></button><button id="single"></button><label id="speedLabel"><span></span><select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label></div><div class="sep"></div><div class="group"><select id="mode"></select><label><span id="sizeName"></span><input id="size" type="range" min="1" max="24" value="4"><output id="sizeValue">4</output></label><label><input id="replace" type="checkbox"><span id="replaceName"></span></label></div><div class="sep"></div><div class="group"><select id="scene"></select><button id="clear"></button><label><span id="qualityName"></span><select id="quality"><option value="24000">Low</option><option value="52000" selected>Normal</option><option value="100000">High</option></select></label></div></div>
+<main><canvas id="c"></canvas><canvas id="overlay"></canvas></main>
+<div class="palette"><div class="palette-head"><div class="group" id="categories"></div><input id="search" type="search" autocomplete="off"></div><nav id="materials"></nav></div>
+<div class="status"><span id="stats"></span><span id="hover"></span><span id="message" role="status"></span></div><input id="file" type="file" accept=".json,application/json" hidden><dialog id="help"><h2 id="helpTitle"></h2><p id="helpText"></p><p id="helpKeys"></p><button id="closeHelp"></button></dialog>
 <script>
 const de = (navigator.language || '').toLowerCase().startsWith('de');
 const t = (a, b) => (de ? a : b);
@@ -43,28 +28,44 @@ const LIST = [
 const BASE = [[19, 17, 23], [227, 189, 106], [59, 142, 224], [128, 124, 134], [138, 90, 52], [255, 130, 30], [107, 74, 47], [255, 77, 18], [76, 174, 79], [200, 214, 228], [164, 240, 60], [74, 74, 85], [90, 86, 94], [170, 225, 245], [150, 200, 120], [235, 235, 240]];
 const DENSITY = [0, 9, 5, 99, 99, 0, 4, 8, 99, -2, 5.5, 8, -1, 99, -3, 8.5];
 const FLAMMABLE = { [WOOD]: .02, [OIL]: .25, [PLANT]: .12, [POWDER]: .9, [GAS]: .8 };
-let W = 0, H = 0, cell, life, shade, moved, image, tool = SAND, pointer = null, paused = false, tick = 0;
+const [DIRT,MUD,SNOW,GLASS,METAL,SEED,SPONGE,BRICK,RAIN,WATER_SOURCE,DRAIN,HEATER,COOLER,CLONER] = Array.from({length:14},(_,i)=>16+i);
+const extra = [
+[DIRT,t('Erde','Dirt'),'#75503b',[117,80,59],9],[MUD,t('Schlamm','Mud'),'#594334',[89,67,52],7],[SNOW,t('Schnee','Snow'),'#e5f4ff',[229,244,255],2],[GLASS,t('Glas','Glass'),'#77b6c4',[119,182,196],99],[METAL,t('Metall','Metal'),'#a3abbc',[163,171,188],99],[SEED,t('Samen','Seed'),'#b6a44c',[182,164,76],7],[SPONGE,t('Schwamm','Sponge'),'#e9c85d',[233,200,93],99],[BRICK,t('Ziegel','Brick'),'#b26858',[178,104,88],99],[RAIN,t('Wolke','Cloud'),'#b9c9df',[185,201,223],-2],[WATER_SOURCE,t('Wasserquelle','Water source'),'#2ce5dc',[44,229,220],99],[DRAIN,t('Abfluss','Drain'),'#a282f2',[162,130,242],99],[HEATER,t('Heizer','Heater'),'#ef7956',[239,121,86],99],[COOLER,t('Kühler','Cooler'),'#6aabf7',[106,171,247],99],[CLONER,t('Kopierer','Cloner'),'#e8a7ee',[232,167,238],99]];
+for(const [id,name,color,rgb,density] of extra){LIST.push([id,name,color]);BASE[id]=rgb;DENSITY[id]=density;}
+LIST.push([STEAM,t('Dampf','Steam'),'#c8d6e4'],[SMOKE,t('Rauch','Smoke'),'#5a565e']);
+const categories = [['all',t('Alle','All'),null],['powders',t('Körner','Powders'),[SAND,DIRT,SNOW,SEED,SALT,POWDER]],['liquids',t('Flüssig','Liquids'),[WATER,OIL,LAVA,ACID,MUD]],['solids',t('Fest','Solids'),[STONE,WOOD,PLANT,ICE,GLASS,METAL,SPONGE,BRICK]],['air',t('Luft','Air'),[FIRE,GAS,STEAM,SMOKE,RAIN]],['devices',t('Geräte','Devices'),[WATER_SOURCE,DRAIN,HEATER,COOLER,CLONER]]];
+let W=0,H=0,cell,life,shade,moved,image,tool=SAND,pointer=null,paused=false,tick=0,category='all',hover=null,undoStack=[],redoStack=[],carry=0,frameCount=0,lastStats=0,lastTime=0;
+const o=$('overlay'),og=o.getContext('2d');
+const MAX_HISTORY=24;
+const names=Object.fromEntries(LIST.map(([id,name])=>[id,name]));
+function status(msg){$('message').textContent=msg;}
+function snapshot(){return {w:W,h:H,cell:cell.slice(),life:life.slice(),shade:shade.slice()};}
+function buttons(){ $('undo').disabled=!undoStack.length; $('redo').disabled=!redoStack.length; }
+function remember(){undoStack.push(snapshot());if(undoStack.length>MAX_HISTORY)undoStack.shift();redoStack=[];buttons();}
+function restore(s){if(W!==s.w||H!==s.h)build(s.w,s.h);cell.set(s.cell);life.set(s.life);shade.set(s.shade);moved.fill(0);fitCanvas();}
+function history(from,to){if(!from.length)return;to.push(snapshot());restore(from.pop());setPaused(true);buttons();}
+function setPaused(value){paused=value; $('pause').setAttribute('aria-pressed',String(value));$('pause').textContent=value?t('▶ Weiter','▶ Play'):t('Ⅱ Pause','Ⅱ Pause');}
+
 
 function build(width, height) {
-  const old = cell, ow = W, oh = H;
+  const old = cell, oldLife=life, oldShade=shade, ow = W, oh = H;
   W = width; H = height;
   cell = new Uint8Array(W * H); life = new Uint8Array(W * H); shade = new Uint8Array(W * H); moved = new Uint8Array(W * H);
   for (let i = 0; i < shade.length; i++) shade[i] = Math.random() * 255;
-  c.width = W; c.height = H; image = g.createImageData(W, H);
-  if (old) for (let y = 0; y < Math.min(H, oh); y++) for (let x = 0; x < Math.min(W, ow); x++) cell[(H - 1 - y) * W + x] = old[(oh - 1 - y) * ow + x];
+  c.width = W; c.height = H; o.width=W; o.height=H; image = g.createImageData(W, H);
+  if (old) for (let y = 0; y < Math.min(H, oh); y++) for (let x = 0; x < Math.min(W, ow); x++) {const i=(H-1-y)*W+x,j=(oh-1-y)*ow+x;cell[i]=old[j];life[i]=oldLife[j];shade[i]=oldShade[j];}
 }
-function resize() {
-  const r = c.getBoundingClientRect(), s = Math.max(3, Math.sqrt(r.width * r.height / 52000));
-  const w = Math.max(40, Math.round(r.width / s)), h = Math.max(40, Math.round(r.height / s));
-  if (w !== W || h !== H) build(w, h);
-}
+function fitCanvas(){const r=c.parentElement.getBoundingClientRect(),scale=Math.min((r.width-2)/W,(r.height-2)/H);for(const canvas of [c,o]){canvas.style.width=Math.max(1,W*scale)+'px';canvas.style.height=Math.max(1,H*scale)+'px';}}
+let fitW=0,fitH=0;
+function resize(){if(!W){const r=c.parentElement.getBoundingClientRect(),s=Math.max(2,Math.sqrt(r.width*r.height/Number($('quality').value)));build(Math.max(40,Math.round(r.width/s)),Math.max(40,Math.round(r.height/s)));}const r=c.parentElement; if(r.clientWidth!==fitW||r.clientHeight!==fitH){fitW=r.clientWidth;fitH=r.clientHeight;fitCanvas();}}
+function changeQuality(){remember();const old=snapshot(),scale=Math.sqrt(Number($('quality').value)/(W*H)),w=Math.max(20,Math.round(W*scale)),h=Math.max(20,Math.round(H*scale));build(w,h);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,j=Math.min(old.h-1,Math.floor(y*old.h/H))*old.w+Math.min(old.w-1,Math.floor(x*old.w/W));cell[i]=old.cell[j];life[i]=old.life[j];shade[i]=old.shade[j];}fitCanvas();status(t('Raster neu skaliert','Grid resampled'));}
 
 const set = (i, type) => { cell[i] = type; life[i] = type === FIRE ? 40 + Math.random() * 50 : type === SMOKE ? 60 + Math.random() * 60 : type === STEAM ? 140 + Math.random() * 100 : 0; };
 function swap(a, b) {
   const type = cell[a], l = life[a], s = shade[a];
   cell[a] = cell[b]; life[a] = life[b]; shade[a] = shade[b];
   cell[b] = type; life[b] = l; shade[b] = s;
-  moved[b] = tick;
+  moved[b] = tick; moved[a]=tick;
 }
 /** Moves into the target if it is lighter (or heavier, for things that rise). */
 function go(i, j, type) {
@@ -84,16 +85,31 @@ function explode(x, y) {
 }
 
 function step() {
-  tick = tick % 250 + 1;
+  if (++tick > 250) {tick=1;moved.fill(0);}
   for (let y = H - 1; y >= 0; y--) {
     const flip = (tick + y) & 1;
     for (let n = 0; n < W; n++) {
       const x = flip ? n : W - 1 - n, i = y * W + x, type = cell[i];
-      if (type === EMPTY || type === STONE || type === WOOD || moved[i] === tick) continue;
+      if (type === EMPTY || type === STONE || type === WOOD || type===GLASS || type===METAL || type===BRICK || moved[i] === tick) continue;
       const side = Math.random() < .5 ? -1 : 1;
       const near = [y > 0 ? i - W : -1, y < H - 1 ? i + W : -1, x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1];
       const pick = near[Math.floor(Math.random() * 4)];
       const down = y < H - 1, up = y > 0, inside = d => x + d >= 0 && x + d < W;
+      if (type===WATER_SOURCE || type===DRAIN || type===HEATER || type===COOLER || type===CLONER || type===SPONGE) {
+        if(pick<0)continue;const other=cell[pick];
+        if(type===WATER_SOURCE && other===EMPTY && Math.random()<.16)set(pick,WATER);
+        if(type===DRAIN && other!==EMPTY && DENSITY[other]!==99 && Math.random()<.5)set(pick,EMPTY);
+        if(type===HEATER){if(other===ICE||other===SNOW)set(pick,WATER);else if(other===WATER && Math.random()<.12)set(pick,STEAM);}
+        if(type===COOLER){if(other===WATER && Math.random()<.15)set(pick,ICE);else if(other===STEAM)set(pick,WATER);else if(other===FIRE)set(pick,SMOKE);else if(other===LAVA)set(pick,STONE);}
+        if(type===SPONGE && (other===WATER||other===MUD) && life[i]<25 && Math.random()<.2){set(pick,EMPTY);life[i]++;}else if(type===SPONGE&&other===EMPTY&&life[i]>0&&pick===i+W&&Math.random()<.025){set(pick,WATER);life[i]--;}
+        if(type===CLONER){if(other!==EMPTY && DENSITY[other]!==99)life[i]=other;else if(other===EMPTY && life[i]>0 && life[i]<BASE.length && Math.random()<.12)set(pick,life[i]);}
+        continue;
+      }
+      if(type===RAIN){if(down && cell[i+W]===EMPTY && Math.random()<.015)set(i+W,WATER);if(inside(side)&&Math.random()<.35)go(i,i+side,type);continue;}
+      if(type===SNOW && pick>=0 && [WATER,FIRE,LAVA,HEATER].includes(cell[pick]) && Math.random()<.15){set(i,WATER);continue;}
+      if(type===DIRT && pick>=0 && cell[pick]===WATER && Math.random()<.09){set(i,MUD);set(pick,EMPTY);continue;}
+      if(type===MUD && pick>=0 && cell[pick]===EMPTY && Math.random()<.001){set(i,DIRT);continue;}
+      if(type===SEED && down && [DIRT,MUD,SAND].includes(cell[i+W]) && near.some(j=>j>=0 && [WATER,MUD].includes(cell[j])) && Math.random()<.06){set(i,PLANT);continue;}
       if (type === ICE) {
         if (pick >= 0) { const o = cell[pick]; if (o === WATER && Math.random() < .02) set(pick, ICE); else if ((o === FIRE || o === LAVA) && Math.random() < .5) { set(i, WATER); if (o === FIRE) set(pick, STEAM); } }
         continue;
@@ -140,8 +156,8 @@ function step() {
       if (down && go(i, i + W, type)) continue;
       if (down && inside(side) && go(i, i + W + side, type)) continue;
       if (down && inside(-side) && go(i, i + W - side, type)) continue;
-      if (type === WATER || type === OIL || type === ACID || type === LAVA) {
-        const reach = type === LAVA ? 1 : 5;
+      if (type === WATER || type === OIL || type === ACID || type === LAVA || type===MUD) {
+        const reach = type === LAVA || type===MUD ? 1 : 5;
         for (const d of [side, -side]) {
           let to = -1;
           for (let k = 1; k <= reach; k++) { if (!inside(d * k) || cell[i + d * k] !== EMPTY) break; to = i + d * k; }
@@ -161,31 +177,21 @@ function render() {
     if (type === EMPTY) v = 0;
     else if (type === FIRE) { r = 255; gr = 60 + life[i] * 2; b = 20; v = Math.random() * 30; }
     else if (type === LAVA) v = Math.sin((shade[i] + tick * 5) / 20) * 38;
+    else if(type===SPONGE) v-=life[i]*1.8;
     else if (type === WATER) v = Math.sin((i % W + tick) / 5 + shade[i] / 60) * 9;
     data[k] = r + v; data[k + 1] = gr + v; data[k + 2] = b + v; data[k + 3] = 255;
   }
   g.putImageData(image, 0, 0);
 }
 
-function pour() {
-  if (!pointer) return;
-  const size = +$('size').value, r = c.getBoundingClientRect();
-  const to = [(pointer.x - r.left) / r.width * W, (pointer.y - r.top) / r.height * H];
-  const from = pointer.last ?? to, steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 2));
-  for (let s = 1; s <= steps; s++) {
-    const cx = Math.round(from[0] + (to[0] - from[0]) * s / steps), cy = Math.round(from[1] + (to[1] - from[1]) * s / steps);
-    for (let dy = -size; dy <= size; dy++) for (let dx = -size; dx <= size; dx++) {
-      const x = cx + dx, y = cy + dy;
-      if (dx * dx + dy * dy > size * size || x < 0 || y < 0 || x >= W || y >= H) continue;
-      const i = y * W + x, solid = tool === STONE || tool === WOOD || tool === PLANT || tool === EMPTY || tool === ICE;
-      if (tool === EMPTY) set(i, EMPTY);
-      else if (cell[i] === EMPTY && (solid || Math.random() < .22)) { set(i, tool); shade[i] = Math.random() * 255; }
-      else if (tool === FIRE && FLAMMABLE[cell[i]]) set(i, FIRE);
-    }
-  }
-  pointer.last = to;
-}
-
+function pos(e){const r=c.getBoundingClientRect();return [Math.max(0,Math.min(W-1,Math.floor((e.clientX-r.left)/r.width*W))),Math.max(0,Math.min(H-1,Math.floor((e.clientY-r.top)/r.height*H)))];}
+function paint(x,y,id,solid=false){if(x<0||y<0||x>=W||y>=H)return;const i=y*W+x;if(cell[i]===id)return;if(id===EMPTY||$('replace').checked||cell[i]===EMPTY&&(solid||DENSITY[id]===99||Math.random()<.28)||id===FIRE&&FLAMMABLE[cell[i]]){set(i,id);shade[i]=Math.random()*255;}}
+function stamp(x,y,id,shape='brush',solid=false){const size=+$('size').value;for(let dy=-size;dy<=size;dy++)for(let dx=-size;dx<=size;dx++)if(shape==='square'||dx*dx+dy*dy<=size*size)paint(x+dx,y+dy,id,solid);}
+function line(a,b,id,shape='brush',solid=false){const steps=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])));for(let n=0;n<=steps;n++)stamp(Math.round(a[0]+(b[0]-a[0])*n/steps),Math.round(a[1]+(b[1]-a[1])*n/steps),id,shape,solid);}
+function fillAt(x,y,id){const old=cell[y*W+x];if(old===id)return;const q=new Int32Array(cell.length);let head=0,tail=0;const add=i=>{if(cell[i]!==old)return;set(i,id);q[tail++]=i;};add(y*W+x);while(head<tail){const i=q[head++];if(i%W>0)add(i-1);if(i%W<W-1)add(i+1);if(i>=W)add(i-W);if(i+W<cell.length)add(i+W);}}
+function pour(){if(!pointer||!['brush','square'].includes(pointer.mode))return;line(pointer.last,pointer.to,pointer.id,pointer.mode);pointer.last=pointer.to;}
+function finish(){if(!pointer)return;const {start,to,id,mode}=pointer;if(mode==='line')line(start,to,id,'brush',true);else if(mode==='rect'){const x=Math.min(start[0],to[0]),y=Math.min(start[1],to[1]);for(let j=y;j<=Math.max(start[1],to[1]);j++)for(let i=x;i<=Math.max(start[0],to[0]);i++)paint(i,j,id,true);}else pour();pointer=null;}
+function preview(){og.clearRect(0,0,W,H);const p=pointer?.to||hover;if(!p)return;og.strokeStyle='#ffffffb0';og.lineWidth=.6;og.setLineDash([2,2]);og.beginPath();const size=+$('size').value,mode=pointer?.mode||$('mode').value;if(pointer&&mode==='line'){og.moveTo(...pointer.start);og.lineTo(...p);}else if(pointer&&mode==='rect'){og.rect(pointer.start[0],pointer.start[1],p[0]-pointer.start[0],p[1]-pointer.start[1]);}else if(mode==='square'){og.rect(p[0]-size,p[1]-size,2*size+1,2*size+1);}else{og.arc(p[0],p[1],mode==='fill'||mode==='pick'?2:size,0,Math.PI*2);}og.stroke();}
 function rect(x, y, w, h, type) { for (let j = Math.max(0, y); j < Math.min(H, y + h); j++) for (let i = Math.max(0, x); i < Math.min(W, x + w); i++) set(j * W + i, type); }
 function landscape() {
   cell.fill(0);
@@ -198,29 +204,28 @@ function landscape() {
   rect(px(.42), py(.78), px(.1), 3, PLANT);
 }
 
-$('materials').innerHTML = LIST.map(([id, name, color], i) => `<button data-id="${id}" style="--c:${color}" aria-pressed="${id === tool}" title="${i < 9 ? i + 1 : ''}"><i></i>${name}</button>`).join('');
-function select(id) { tool = id; for (const b of $('materials').children) b.setAttribute('aria-pressed', String(+b.dataset.id === id)); }
-$('materials').onclick = e => { const b = e.target.closest('button'); if (b) select(+b.dataset.id); };
-$('sizeName').textContent = t('Pinsel', 'Brush');
-$('pause').textContent = t('Pause', 'Pause');
-$('scene').textContent = t('Landschaft', 'Landscape');
-$('clear').textContent = t('Leeren', 'Clear');
-$('pause').onclick = () => { paused = !paused; $('pause').setAttribute('aria-pressed', String(paused)); };
-$('scene').onclick = landscape;
-$('clear').onclick = () => cell.fill(0);
-addEventListener('keydown', e => { const n = Number(e.key); if (n >= 1 && n <= 9) select(LIST[n - 1][0]); if (e.key === ' ') { e.preventDefault(); $('pause').onclick(); } });
-c.addEventListener('pointerdown', e => { pointer = { x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); });
-c.addEventListener('pointermove', e => { if (pointer) { pointer.x = e.clientX; pointer.y = e.clientY; } });
-c.addEventListener('pointerup', () => { pointer = null; }); c.addEventListener('pointercancel', () => { pointer = null; });
-
-function frame() {
-  resize(); pour();
-  if (!paused) { step(); step(); }
-  render();
-  requestAnimationFrame(frame);
-}
-resize(); landscape();
-requestAnimationFrame(frame);
-</script>
-</body>
-</html>
+function drawPalette(){const filter=$('search').value.toLowerCase().trim(),ids=categories.find(c=>c[0]===category)[2];$('materials').innerHTML=LIST.filter(([id,name])=>(id===EMPTY||!ids||ids.includes(id))&&(!filter||name.toLowerCase().includes(filter))).map(([id,name,color])=>`<button data-id="${id}" style="--c:${color}" aria-pressed="${id===tool}"><i></i>${name}</button>`).join('');}
+function select(id){tool=id;for(const b of $('materials').children)b.setAttribute('aria-pressed',String(+b.dataset.id===id));status(names[id]);}
+$('materials').onclick=e=>{const b=e.target.closest('button');if(b)select(+b.dataset.id);};
+$('categories').innerHTML=categories.map(([id,name])=>`<button data-cat="${id}" aria-pressed="${id==='all'}">${name}</button>`).join('');
+$('categories').onclick=e=>{const b=e.target.closest('button');if(!b)return;category=b.dataset.cat;for(const item of $('categories').children)item.setAttribute('aria-pressed',String(item===b));drawPalette();};$('search').oninput=drawPalette;
+const modes=[['brush',t('Pinsel','Brush')],['square',t('Quadrat','Square')],['line',t('Linie','Line')],['rect',t('Rechteck','Rectangle')],['fill',t('Füllen','Fill')],['pick',t('Pipette','Eyedropper')]];
+$('mode').innerHTML=modes.map(([id,name])=>`<option value="${id}">${name}</option>`).join('');
+function clearWorld(){cell.fill(0);life.fill(0);moved.fill(0);}
+function preset(id){clearWorld();if(id==='blank')return;if(id==='landscape'){landscape();return;}const x=f=>Math.round(f*W),y=f=>Math.round(f*H);if(id==='garden'){for(let i=0;i<W;i++){const top=y(.67+Math.sin(i/W*13)*.045);rect(i,top,1,H-top,DIRT);}rect(x(.2),y(.15),x(.18),3,RAIN);rect(x(.65),y(.2),x(.2),3,RAIN);for(let i=0;i<8;i++)rect(x(.1+i*.11),y(.55),2,3,SEED);}else if(id==='water'){rect(x(.12),y(.15),5,5,WATER_SOURCE);rect(x(.1),y(.38),x(.4),3,BRICK);rect(x(.48),y(.56),x(.4),3,STONE);rect(x(.12),y(.83),x(.75),3,BRICK);rect(x(.12),y(.7),3,y(.13),BRICK);rect(x(.85),y(.7),3,y(.13),BRICK);rect(x(.6),y(.8),4,3,DRAIN);}else if(id==='winter'){rect(0,y(.82),W,H,STONE);rect(x(.1),y(.55),x(.32),y(.25),WATER);rect(x(.6),y(.62),x(.22),y(.17),ICE);rect(x(.1),y(.77),x(.32),4,COOLER);rect(x(.65),y(.15),x(.2),4,RAIN);rect(x(.62),y(.48),x(.23),3,SNOW);}else if(id==='layers'){rect(x(.15),y(.2),3,y(.7),GLASS);rect(x(.85),y(.2),3,y(.7),GLASS);rect(x(.15),y(.87),x(.7),3,GLASS);rect(x(.2),y(.3),x(.6),y(.1),SAND);rect(x(.2),y(.45),x(.6),y(.12),OIL);rect(x(.2),y(.62),x(.6),y(.2),WATER);}}
+const scenes=[['',t('Szenen…','Scenes…')],['blank',t('Leer','Blank')],['landscape',t('Landschaft','Landscape')],['garden',t('Garten','Garden')],['water',t('Wasserwerk','Waterworks')],['winter',t('Winter','Winter')],['layers',t('Schichten','Density tank')]];
+$('scene').innerHTML=scenes.map(([id,name])=>`<option value="${id}">${name}</option>`).join('');$('scene').onchange=()=>{const id=$('scene').value;if(!id)return;remember();preset(id);$('scene').value='';status(t('Szene geladen','Scene loaded'));};
+const labels={subtitle:t('Dein Pixel-Labor','Your pixel playground'),sizeName:t('Größe','Size'),replaceName:t('Ersetzen','Replace'),qualityName:t('Detail','Detail'),undo:t('↶ Rückgängig','↶ Undo'),redo:t('↷ Wiederholen','↷ Redo'),save:t('Speichern','Save'),load:t('Laden','Load'),single:t('Schritt','Step'),clear:t('Leeren','Clear'),helpTitle:t('Sand Studio – Hilfe','Sand Studio – Help'),closeHelp:t('Schließen','Close'),helpText:t('Wähle Material und Werkzeug. Geräte erzeugen Wasser, entfernen Partikel, erwärmen, kühlen oder kopieren benachbarte bewegliche Materialien. Samen wachsen auf feuchtem Boden; Erde und Wasser bilden Schlamm. Speichere deine Welt als JSON oder exportiere ein PNG.','Choose a material and drawing tool. Devices produce water, remove particles, heat, cool or copy adjacent mobile materials. Seeds grow on moist soil; dirt and water make mud. Save your world as JSON or export a PNG.'),helpKeys:t('Leertaste: Pause. 1–9: ursprüngliche Materialien. [ / ]: Pinselgröße. E: Radierer. Z / Y: Rückgängig / Wiederholen. N: Einzelschritt. Rechte Maustaste: Radierer.','Space: pause. 1–9: original materials. [ / ]: brush size. E: eraser. Z / Y: undo / redo. N: single step. Right mouse: erase.')};for(const [id,label] of Object.entries(labels))$(id).textContent=label;
+$('search').placeholder=t('Suchen…','Search…');$('speedLabel').firstElementChild.textContent=t('Tempo','Speed');if(de){const opts=$('quality').options;opts[0].textContent='Niedrig';opts[1].textContent='Normal';opts[2].textContent='Hoch';}
+$('size').oninput=()=>$('sizeValue').textContent=$('size').value;$('undo').onclick=()=>history(undoStack,redoStack);$('redo').onclick=()=>history(redoStack,undoStack);$('pause').onclick=()=>setPaused(!paused);$('single').onclick=()=>{setPaused(true);step();};$('clear').onclick=()=>{remember();clearWorld();};$('helpBtn').onclick=()=>$('help').showModal();$('closeHelp').onclick=()=>$('help').close();$('quality').onchange=changeQuality;
+function download(data,name,type){const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function encode(a){let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s);}
+function decode(s,n){if(typeof s!=='string'||s.length>Math.ceil(n/3)*4+4)throw Error('Invalid data');const a=Uint8Array.from(atob(s),c=>c.charCodeAt(0));if(a.length!==n)throw Error('Invalid size');return a;}
+$('save').onclick=()=>{const s=snapshot();download(JSON.stringify({format:'sand-studio',version:2,w:s.w,h:s.h,cell:encode(s.cell),life:encode(s.life),shade:encode(s.shade)}),'sand-studio-world.json','application/json');status(t('Welt exportiert','World exported'));};
+$('load').onclick=()=>$('file').click();$('file').onchange=async()=>{try{const f=$('file').files[0];if(!f)return;if(f.size>8000000)throw Error('Too large');const v=JSON.parse(await f.text());if(v.format!=='sand-studio'||v.version!==2||!Number.isInteger(v.w)||!Number.isInteger(v.h)||v.w<1||v.h<1||v.w>2000||v.h>2000||v.w*v.h>500000)throw Error('Invalid world');const n=v.w*v.h,s={w:v.w,h:v.h,cell:decode(v.cell,n),life:decode(v.life,n),shade:decode(v.shade,n)};if(s.cell.some(i=>i>=BASE.length)||s.cell.some((id,i)=>id===CLONER&&s.life[i]>=BASE.length))throw Error('Invalid material');remember();restore(s);setPaused(true);status(t('Welt geladen','World loaded'));}catch(e){status(t('Ungültige Weltdatei','Invalid world file'));}finally{$('file').value='';}};
+$('png').onclick=()=>{render();const out=document.createElement('canvas'),scale=Math.max(1,Math.min(4,Math.floor(2048/Math.max(W,H))));out.width=W*scale;out.height=H*scale;const ctx=out.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.drawImage(c,0,0,out.width,out.height);out.toBlob(blob=>{if(blob)download(blob,'sand-studio.png','image/png');});};
+addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea,dialog')||(e.key===' '&&e.target.closest('button')))return;const key=e.key.toLowerCase(),n=Number(key);if(n>=1&&n<=9)select(LIST[n-1][0]);else if(key===' '){e.preventDefault();setPaused(!paused);}else if(key==='z'){e.preventDefault();history(e.shiftKey?redoStack:undoStack,e.shiftKey?undoStack:redoStack);}else if(key==='y'){e.preventDefault();history(redoStack,undoStack);}else if(key==='e')select(EMPTY);else if(key==='n')$('single').click();else if(key==='['||key===']'){$('size').value=+ $('size').value+(key==='['?-1:1);$('size').oninput();}});
+c.oncontextmenu=e=>e.preventDefault();c.onpointerdown=e=>{if(pointer||e.button>2||e.button===1)return;e.preventDefault();const p=pos(e),id=e.button===2?EMPTY:tool,mode=e.button===2?'brush':$('mode').value;hover=p;if(mode==='pick'){select(cell[p[1]*W+p[0]]);$('mode').value='brush';return;}remember();if(mode==='fill'){fillAt(...p,id);return;}pointer={id,mode,start:p,to:p,last:p,pid:e.pointerId};c.setPointerCapture(e.pointerId);pour();};c.onpointermove=e=>{hover=pos(e);if(pointer&&pointer.pid===e.pointerId)pointer.to=hover;};c.onpointerup=e=>{if(pointer?.pid===e.pointerId){pointer.to=pos(e);finish();}if(e.pointerType!=='mouse')hover=null;};c.onpointercancel=e=>{if(pointer?.pid===e.pointerId)pointer=null;hover=null;};c.onlostpointercapture=()=>{pointer=null;};c.onpointerleave=()=>{if(!pointer)hover=null;};
+function frame(now){resize();pour();if(!paused){const dt=lastTime?Math.min(50,now-lastTime):16.67;carry=Math.min(8,carry+dt/16.67*2*Number($('speed').value));while(carry>=1){step();carry--;}}else carry=0;lastTime=now;render();preview();frameCount++;if(now-lastStats>500){const count=cell.reduce((n,id)=>n+(id!==EMPTY),0);$('stats').textContent=`${W} × ${H} · ${count.toLocaleString()} ${t('Partikel','particles')} · ${Math.round(frameCount*1000/(now-lastStats))} FPS`;lastStats=now;frameCount=0;}if(hover){const id=cell[hover[1]*W+hover[0]];$('hover').textContent=`${hover.join(', ')} · ${id===EMPTY?t('Leer','Empty'):names[id]}`;}else $('hover').textContent='';requestAnimationFrame(frame);}
+resize();preset('landscape');drawPalette();setPaused(false);buttons();requestAnimationFrame(frame);
+</script></body></html>
