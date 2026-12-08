@@ -22859,7 +22859,7 @@ void main() {
 			let r = J.rawcolliderset_coContactCollider(this.__wbg_ptr, e, t, n);
 			return r === 0 ? void 0 : ng.__wrap(r);
 		}
-		coContactForceEventThreshold(e) {
+		coContactForceEventThreshold(e2) {
 			return J.rawcolliderset_coContactForceEventThreshold(this.__wbg_ptr, e);
 		}
 		coContactShape(e, t, n, r, i) {
@@ -31228,7 +31228,9 @@ void main() {
 				if (!r) return;
 				e = new r();
 				let o = e.createDynamicsCompressor();
-				o.threshold.value = -14, o.ratio.value = 6, o.connect(e.destination), t = e.createGain(), t.gain.value = i ? 0 : .9 * a, t.connect(o), n = e.createBuffer(1, e.sampleRate * 2, e.sampleRate);
+				o.threshold.value = -16, o.knee.value = 8, o.ratio.value = 14, o.attack.value = .002, o.release.value = .18, o.connect(e.destination);
+				let hp = e.createBiquadFilter();
+				hp.type = "highpass", hp.frequency.value = 24, hp.connect(o), t = e.createGain(), t.gain.value = i ? 0 : .5 * a, t.connect(hp), n = e.createBuffer(1, e.sampleRate * 2, e.sampleRate);
 				let s = n.getChannelData(0);
 				for (let e = 0; e < s.length; e++) s[e] = Math.random() * 2 - 1;
 				p.onready?.();
@@ -31244,7 +31246,7 @@ void main() {
 			`keydown`,
 			`pointerup`
 		]) addEventListener(e, s, !0);
-		let c = () => e && e.state === `running`;
+		let c = () => e && e.state === `running`, ctxRef = () => e ? e.currentTime : 0;
 		function l(t, { length: n = .2, type: r = `sine`, gain: i = .2, to: a, delay: o = 0, attack: s = .005, pan: l = 0 } = {}) {
 			if (!c()) return;
 			let d = e.currentTime + o, f = e.createOscillator(), p = e.createGain();
@@ -31259,11 +31261,11 @@ void main() {
 		function d({ length: t = .2, gain: r = .3, freq: i = 800, type: a = `lowpass`, q: o = .8, delay: s = 0, to: l, pan: d = 0 } = {}) {
 			if (!c()) return;
 			let f = e.currentTime + s, p = e.createBufferSource(), m = e.createBiquadFilter(), h = e.createGain();
-			p.buffer = n, p.loop = !0, m.type = a, m.Q.value = o, m.frequency.setValueAtTime(i, f), l && m.frequency.exponentialRampToValueAtTime(l, f + t), h.gain.setValueAtTime(r, f), h.gain.exponentialRampToValueAtTime(1e-4, f + t), p.connect(m), m.connect(h), u(h, d), p.start(f, Math.random()), p.stop(f + t + .05);
+			p.buffer = n, p.loop = !0, m.type = a, m.Q.value = o, m.frequency.setValueAtTime(i, f), l && m.frequency.exponentialRampToValueAtTime(l, f + t), h.gain.setValueAtTime(1e-4, f), h.gain.linearRampToValueAtTime(r, f + .004), h.gain.exponentialRampToValueAtTime(1e-4, f + Math.max(.02, t)), p.connect(m), m.connect(h), u(h, d), p.start(f, Math.random()), p.stop(f + t + .05);
 		}
 		function f({ source: r = `noise`, filter: i = `lowpass`, freq: a = 500, q: o = .8, gain: s = 0 } = {}) {
 			let l = null, u = null, d = null, f = null, p = () => {
-				r === `noise` ? (l = e.createBufferSource(), l.buffer = n, l.loop = !0) : (l = e.createOscillator(), l.type = r, l.frequency.value = a), u = e.createBiquadFilter(), u.type = i, u.Q.value = o, u.frequency.value = a, d = e.createGain(), d.gain.value = s, l.connect(u), u.connect(d), e.createStereoPanner ? (f = e.createStereoPanner(), d.connect(f), f.connect(t)) : d.connect(t), l.start();
+				r === `noise` ? (l = e.createBufferSource(), l.buffer = n, l.loop = !0) : (l = e.createOscillator(), l.type = r, l.frequency.value = a), u = e.createBiquadFilter(), u.type = i, u.Q.value = o, u.frequency.value = a, d = e.createGain(), d.gain.value = 0, d.gain.setTargetAtTime(s, e.currentTime, .08), l.connect(u), u.connect(d), e.createStereoPanner ? (f = e.createStereoPanner(), d.connect(f), f.connect(t)) : d.connect(t), l.start();
 			};
 			return { set(t) {
 				if (!c()) return;
@@ -31300,13 +31302,13 @@ void main() {
 				try {
 					localStorage.setItem(`muted`, i ? `1` : `0`);
 				} catch {}
-				return t && (t.gain.value = i ? 0 : .9 * a), r && (i ? r.pause() : r.play().catch(() => {})), i;
+				return t && t.gain.setTargetAtTime(i ? 0 : .5 * a, e.currentTime, .03), r && (i ? r.pause() : r.play().catch(() => {})), i;
 			},
 			hold(e) {
-				t && (t.gain.value = e || i ? 0 : .9 * a);
+				t && t.gain.setTargetAtTime(e2 || i ? 0 : .5 * a, ctxRef(), .03);
 			},
 			set volume(e) {
-				a = e, t && !i && (t.gain.value = .9 * a);
+				a = e, t && !i && t.gain.setTargetAtTime(.5 * a, ctxRef(), .03);
 			}
 		};
 		return p;
@@ -31522,6 +31524,18 @@ void main() {
 			}
 		};
 	}
+	// Horizon Island coastline: a rounded main island with a headland in the west, a deep harbour bay in the south-east and a few smaller capes
+	function npOutline() {
+		const pts = [], cx = 4580, rx = 2380, rz = 1800;
+		for (let k = 0; k < 96; k++) {
+			const th = k / 96 * Math.PI * 2;
+			let m = 1 + .09 * Math.sin(2 * th + .8) + .06 * Math.sin(3 * th + 2.1) + .045 * Math.sin(5 * th + .4) + .025 * Math.sin(9 * th + 1.3);
+			m *= 1 - .36 * Math.exp(-(((th - 1.05) / .2) ** 2));
+			m *= 1 + .12 * Math.exp(-(((th - 3.95) / .16) ** 2)) + .09 * Math.exp(-(((th - 5.3) / .14) ** 2));
+			pts.push([Math.round(cx + Math.cos(th) * rx * m), Math.round(Math.sin(th) * rz * m)]);
+		}
+		return pts;
+	}
 	let lb = {
 		x0: -640,
 		x1: 7420,
@@ -31580,45 +31594,7 @@ void main() {
 			[-460, 960],
 			[-540, 830]
 		],
-		[
-			[2140, -1510],
-			[2380, -1840],
-			[2780, -2035],
-			[3400, -2120],
-			[4020, -2060],
-			[4480, -1930],
-			[4820, -1980],
-			[5200, -2100],
-			[5670, -2050],
-			[6280, -1910],
-			[6880, -1760],
-			[7240, -1460],
-			[7360, -980],
-			[7330, -420],
-			[7220, -120],
-			[7340, 280],
-			[7270, 760],
-			[7080, 1120],
-			[7250, 1500],
-			[7110, 1830],
-			[6740, 2030],
-			[6280, 2110],
-			[5820, 2060],
-			[5400, 1930],
-			[4970, 1985],
-			[4580, 2070],
-			[4160, 1990],
-			[3720, 2060],
-			[3260, 1940],
-			[2860, 1740],
-			[2540, 1420],
-			[2330, 1030],
-			[2240, 620],
-			[2050, 260],
-			[1960, -130],
-			[1980, -610],
-			[2050, -1060]
-		]
+		npOutline()
 	], db = [
 		{
 			de: `Cobalt Island`,
@@ -33068,6 +33044,7 @@ void main() {
 		}
 		return r ? i : -i;
 	}
+	const npLakes = [];
 	function Mb(e, t) {
 		let n = Ab(e, t) + ab(e * .03, t * .03) * 7, r = n < 0 ? Math.max(-9, n * .22) - .5 : -.5 + eb(0, 34, n) * 3.7, i = eb(10, 60, n);
 		for (let [n, a, o, s] of pb) r += eb(1, 0, Math.hypot(e - n, t - a) / o) * s * i;
@@ -33078,7 +33055,7 @@ void main() {
 			const hill = Math.max(0, ab(e * .0035 + 3, t * .0035) * 1.5 + .35), ridge = Math.max(0, ab(e * .0022 + 9, t * .0022 - 4) * 1.4 + .2);
 			r += hz * (hill * hill * 26 * calm + (ab(e * .011, t * .011 + 5) * 5.5 + ab(e * .045, t * .045) * 1.3) * calm);
 			r += hz * eb(-700, -1500, t) * (ridge * 150 + ab(e * .02, t * .02) * 12) * (.4 + .6 * eb(2300, 3000, e));
-			for (const [lx, lz] of [[3330, -260], [6430, 780]]) r = $y(r, -4, eb(250, 150, Math.hypot(e - lx, t - lz)));
+			for (const [lx, lz, lr] of npLakes) r = $y(r, -4, eb(lr + 100, lr, Math.hypot(e - lx, t - lz)));
 		}
 		return r;
 	}
@@ -33104,27 +33081,87 @@ void main() {
 	}
 	const npIslandNodes = [];
 	{
-		// Horizon Island is laid out like a real city: warped node positions, curved streets, dropped links, diagonal avenues
-		const rnd = rb(4177), wob = (x, z, ix, iz) => [
-			x + Math.sin(z * .0042 + ix * 1.7) * 150 + (rnd() - .5) * 170,
-			z + Math.sin(x * .0031 + iz * 2.3) * 120 + (rnd() - .5) * 120
-		];
-		for (let ix = 0; ix < 8; ix++) for (let iz = 0; iz < 7; iz++) {
-			let [x, z] = wob(2400 + ix * 620, -1560 + iz * 520, ix, iz);
-			if (iz === 3) z = Math.sin(ix * 1.1) * 70;
-			hb(`hz${ix}_${iz}`, x, z);
-			npIslandNodes.push(mb[`hz${ix}_${iz}`]);
-		}
-		const bend = (p, q, amp) => {
-			const dx = q.x - p.x, dz = q.z - p.z, len = Math.hypot(dx, dz) || 1, nx = -dz / len, nz = dx / len, s1 = (rnd() - .5) * 2 * amp, s2 = (rnd() - .5) * 2 * amp;
-			return [[p.x + dx * .3 + nx * s1, p.z + dz * .3 + nz * s1], [p.x + dx * .7 + nx * s2, p.z + dz * .7 + nz * s2]];
+		// Horizon Island is planned like a real city: a downtown hub, boulevard rings, radial avenues and one highway crossing the island
+		const rnd = rb(4177), CX = 4570, CZ = 0, TAU = Math.PI * 2;
+		const rayR = (th) => {
+			let r = 0;
+			for (; r < 5200; r += 25) if (Ab(CX + Math.cos(th) * r, CZ + Math.sin(th) * r) <= 14) break;
+			return r;
 		};
-		const link = (i0, j0, i1, j1, width, amp) => Sb.push([`hz${i0}_${j0}`, `hz${i1}_${j1}`, width, ...bend(mb[`hz${i0}_${j0}`], mb[`hz${i1}_${j1}`], amp)]);
-		for (let ix = 0; ix < 8; ix++) for (let iz = 0; iz < 7; iz++) {
-			if (ix) link(ix - 1, iz, ix, iz, iz === 3 ? 34 : iz === 2 || iz === 4 ? 22 : 17, iz === 3 ? 55 : 95);
-			if (iz && (ix === (iz * 3) % 8 || rnd() > .32)) link(ix, iz - 1, ix, iz, ix === 3 || ix === 4 ? 21 : 15, 95);
-			if (ix && iz && rnd() < .24) link(ix - 1, iz - 1, ix, iz, 13, 60);
-			if (ix < 7 && iz && rnd() < .14) link(ix + 1, iz - 1, ix, iz, 13, 60);
+		const rings = [[1, 0, 0], [8, .17, 22], [12, .38, 20], [16, .6, 18], [20, .83, 16]];
+		const nodes = [];
+		rings.forEach(([n, fr, width], k) => {
+			nodes[k] = [];
+			for (let i = 0; i < n; i++) {
+				const hw = n > 1 && (i === 0 || i === n / 2);
+				const th = k === 0 ? 0 : TAU * i / n + (hw ? 0 : (rnd() - .5) * TAU / n * .45);
+				const R = k === 0 ? 0 : rayR(th) * fr * (hw ? 1 : .94 + rnd() * .12);
+				let x = CX + Math.cos(th) * R, z = CZ + Math.sin(th) * R;
+				if (hw) z = 0;
+				nodes[k].push({ k, i, th, x, z, hw, width });
+			}
+		});
+		{
+			const outer = nodes[4];
+			let worst = -1, wa = 1e9;
+			outer.forEach((q, i) => { if (!q.hw && Ab(q.x, q.z) < wa) wa = Ab(q.x, q.z), worst = i; });
+			outer.splice(worst, 1);
+		}
+		const west = nodes[4].find((q) => q.hw && q.th > 3);
+		west.id = `hz0_3`;
+		const pool = [];
+		for (let ix = 0; ix < 8; ix++) for (let iz = 0; iz < 7; iz++) if (ix + iz * 8 !== 24 && !(ix === 0 && iz === 3)) pool.push(`hz${ix}_${iz}`);
+		for (const ring of nodes) for (const q of ring) if (!q.id) q.id = pool.shift();
+		for (const ring of nodes) for (const q of ring) hb(q.id, q.x, q.z), npIslandNodes.push(mb[q.id]);
+		const done = new Set();
+		const link = (p, q, width, sag = 0) => {
+			const key = p.id + `|` + q.id;
+			if (p === q || done.has(key) || done.has(q.id + `|` + p.id)) return;
+			done.add(key);
+			const dx = q.x - p.x, dz = q.z - p.z, len = Math.hypot(dx, dz) || 1;
+			let nx = -dz / len, nz = dx / len;
+			const mx = (p.x + q.x) / 2 - CX, mz = (p.z + q.z) / 2 - CZ;
+			if (nx * mx + nz * mz < 0) nx = -nx, nz = -nz;
+			const off = sag * len, wob = (rnd() - .5) * Math.min(40, len * .06);
+			Sb.push([p.id, q.id, width, [p.x + dx * .33 + nx * (off + wob), p.z + dz * .33 + nz * (off + wob)], [p.x + dx * .67 + nx * (off - wob), p.z + dz * .67 + nz * (off - wob)]]);
+		};
+		const angDiff = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+		const nearest = (ring, th) => ring.reduce((best, q) => angDiff(q.th, th) < angDiff(best.th, th) ? q : best, ring[0]);
+		for (const q of nodes[1]) link(nodes[0][0], q, q.hw ? 34 : 22);
+		for (let k = 1; k < 4; k++) {
+			for (const q of nodes[k + 1]) {
+				const p = nearest(nodes[k], q.th);
+				link(p, q, p.hw && q.hw ? 34 : nodes[k + 1][0].width + 2);
+			}
+			for (const p of nodes[k]) if (rnd() < .55) {
+				const q = nearest(nodes[k + 1], p.th + (rnd() - .5) * .3);
+				link(p, q, nodes[k + 1][0].width + 2);
+			}
+		}
+		for (let k = 1; k < 5; k++) {
+			const ring = nodes[k];
+			ring.sort((a, b) => a.th - b.th);
+			const skip = [0, 0, 0, .12, .3][k];
+			for (let i = 0; i < ring.length; i++) {
+				const p = ring[i], q = ring[(i + 1) % ring.length];
+				if (rnd() < skip && !(p.hw || q.hw)) continue;
+				link(p, q, rings[k][2], .1);
+			}
+		}
+		// lakes: three bodies of water in the gaps between the roads
+		const segs = Sb.filter((e) => mb[e[0]] && mb[e[1]] && e[0].startsWith(`hz`) && e[1].startsWith(`hz`));
+		const segDist = (x, z) => {
+			let d = 1e9;
+			for (const e of segs) {
+				const a = mb[e[0]], b = mb[e[1]], dx = b.x - a.x, dz = b.z - a.z, t = Qy(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1));
+				d = Math.min(d, Math.hypot(x - a.x - dx * t, z - a.z - dz * t));
+			}
+			return d;
+		};
+		for (let tries = 0; tries < 4000 && npLakes.length < 3; tries++) {
+			const th = rnd() * TAU, R = rayR(th) * (.35 + rnd() * .45), x = CX + Math.cos(th) * R, z = CZ + Math.sin(th) * R, lr = 120 + rnd() * 90;
+			if (Ab(x, z) < lr + 260 || segDist(x, z) < lr + 190 || npLakes.some(([ox, oz]) => Math.hypot(ox - x, oz - z) < 900)) continue;
+			npLakes.push([Math.round(x), Math.round(z), Math.round(lr)]);
 		}
 	}
 	Sb.push([
@@ -33132,7 +33169,7 @@ void main() {
 		`hz0_3`,
 		20,
 		[1690, 6],
-		[2030, 0]
+		[mb.hz0_3.x - 330, mb.hz0_3.z]
 	]);
 	{
 		const zoneName = (q) => {
@@ -35199,7 +35236,7 @@ void main() {
 		}, p = f(384, 128), m = f(256, 160);
 		l(new yc(.36, .12), new Xi({ map: p.texture }), .36, .368, .272).rotation.set(.12, Math.PI, 0), l(new xx(.34, .23, .03, 3, .012), n, -.13, .34, .3), l(new yc(.31, .2), new Xi({ map: m.texture }), -.13, .34, .282).rotation.y = Math.PI;
 		let h = new tr();
-		h.position.set(.36, .185, .16), h.rotation.x = .36;
+		h.position.set(.36, .17, .16), h.rotation.x = .36, h.scale.setScalar(.82);
 		let g = new tr();
 		h.add(g), l(new Tc(.17, .022, 14, 48), n, 0, 0, 0, g);
 		for (let e of [
@@ -35208,9 +35245,9 @@ void main() {
 			Math.PI
 		]) l(new xx(.036, .15, .022, 2, .008).translate(0, .085, 0), i, 0, 0, 0, g).rotation.z = e;
 		l(new Wo(.052, .056, .035, 24).rotateX(Math.PI / 2), r, 0, 0, -.005, g), l(new Vo(.014, .03, .05), s, 0, .17, 0, g);
-		for (let e of [-1, 1]) l(new xx(.075, .095, .07, 3, .03), a, e * .158, .07, -.012, g), l(new Wo(.036, .05, .4, 10), o, e * .2, -.06, -.18, g).rotation.set(1.05, 0, e * .3);
+		for (let e of [-1, 1]) l(new xx(.075, .095, .07, 3, .03), a, e * .158, .07, -.012, g);
 		e.add(h);
-		for (let e of [-1, 1]) l(new xx(.075, .66, .09, 2, .03), n, e * .76, .6, .36).rotation.set(-.72, 0, e * .2), l(new xx(.14, .16, 1.5, 3, .05), r, e * .85, .2, -.35), l(new xx(.1, .06, 1.2, 2, .025), n, e * .68, .86, -.4), l(new xx(.2, .12, .09, 3, .04), c, e * .98, .36, .52), l(new yc(.16, .085), i, e * .98, .36, .473).rotation.y = Math.PI;
+		for (let e of [-1, 1]) l(new xx(.045, .66, .06, 2, .02), n, e * .84, .6, .36).rotation.set(-.72, 0, e * .2), l(new xx(.14, .16, 1.5, 3, .05), r, e * .85, .2, -.35), l(new xx(.1, .06, 1.2, 2, .025), n, e * .68, .86, -.4), l(new xx(.2, .12, .09, 3, .04), c, e * .98, .36, .52), l(new yc(.16, .085), i, e * .98, .36, .473).rotation.y = Math.PI;
 		l(new xx(1.45, .07, .1, 2, .03), n, 0, .87, .13), l(new yc(1.4, 1.1).rotateX(Math.PI / 2), r, 0, .9, -.45), l(new xx(.24, .07, .03, 3, .012), n, 0, .8, .14), l(new yc(.215, .052), i, 0, .8, .122).rotation.y = Math.PI, l(new xx(.26, .12, .8, 3, .04), n, 0, 0, 0), l(new Wo(.018, .018, .12, 10), i, -.02, .11, .1), l(new Cc(.036, 14, 10), n, -.02, .18, .1);
 		let _ = 0;
 		function v(e, t, n, r, i) {
@@ -40227,7 +40264,7 @@ void main() {
 		let t = null, n = 0, r = 0, i = 0;
 		function a() {
 			let n = e.ctx, r = n.createGain();
-			r.gain.value = .55;
+			r.gain.value = .36;
 			let i = n.createDynamicsCompressor();
 			i.threshold.value = -18, i.ratio.value = 3, i.attack.value = .01, i.release.value = .25, r.connect(i), i.connect(e.out);
 			let a = n.createConvolver(), o = Math.floor(n.sampleRate * 2.6), s = n.createBuffer(2, o, n.sampleRate);
@@ -40237,9 +40274,9 @@ void main() {
 			}
 			a.buffer = s;
 			let c = n.createGain();
-			c.gain.value = .55, c.connect(a), a.connect(r);
+			c.gain.value = .4, c.connect(a), a.connect(r);
 			let l = n.createDelay(1), u = n.createGain(), d = n.createBiquadFilter(), f = n.createGain();
-			u.gain.value = .34, d.type = `lowpass`, d.frequency.value = 2400, f.gain.value = .3, f.connect(l), l.connect(d), d.connect(u), u.connect(l), d.connect(r), t = {
+			u.gain.value = .26, d.type = `lowpass`, d.frequency.value = 2400, f.gain.value = .3, f.connect(l), l.connect(d), d.connect(u), u.connect(l), d.connect(r), t = {
 				ctx: n,
 				out: r,
 				hall: c,
@@ -40830,10 +40867,14 @@ void main() {
 		n.fillStyle = `#10283d`, n.fillRect(0, 0, kC, AC), n.beginPath();
 		for (let e of ub) e.forEach(([e, t], a) => n[a ? `lineTo` : `moveTo`](r(e), i(t))), n.closePath();
 		n.strokeStyle = `#1c4a63`, n.lineWidth = 34, n.stroke(), n.strokeStyle = `#8d7c58`, n.lineWidth = 12, n.stroke(), n.fillStyle = `#2e4130`, n.fill(), n.save(), n.clip();
-		for (let e = lb.x0; e < lb.x1; e += 25) for (let t = lb.z0; t < lb.z1; t += 25) {
-			let a = qb(e + 12, t + 12);
-			a > 5 && (n.fillStyle = `rgba(190,180,140,${Math.min(.42, (a - 5) / 60)})`, n.fillRect(r(e + 25), i(t + 25), 25, 25));
-		}
+		for (let e = lb.x0; e < lb.x1; e += 14) for (let t = lb.z0; t < lb.z1; t += 14) {
+				const a = qb(e + 7, t + 7);
+				if (a < -.4) continue;
+				const sh = (qb(e - 7, t + 7) - qb(e + 21, t + 7)) * .55 + (qb(e + 7, t + 21) - qb(e + 7, t - 7)) * .3, k = Math.min(1, Math.max(0, a / 95));
+				const sand = a < 6 && Ab(e + 7, t + 7) < 48 ? 1 : 0, R = sand ? 196 : 44 + k * 125 + sh * 6, G = sand ? 180 : 82 + k * 78 + sh * 6, B = sand ? 130 : 54 + k * 58 + sh * 5;
+				n.fillStyle = `rgb(${Math.max(0, Math.min(255, R)) | 0},${Math.max(0, Math.min(255, G)) | 0},${Math.max(0, Math.min(255, B)) | 0})`, n.fillRect(r(e + 14), i(t + 14), 14.6, 14.6);
+			}
+			for (const [lx, lz, lr] of npLakes) n.fillStyle = `#1c4a63`, n.beginPath(), n.arc(r(lx), i(lz), lr + 20, 0, 7), n.fill();
 		n.restore();
 		for (let [, e, t, a, o] of wb) n.fillStyle = `#4a4f57`, n.fillRect(r(e + a / 2), i(t + o / 2), a, o);
 		n.lineCap = `round`, n.lineJoin = `round`, n.setLineDash([9, 7]), n.strokeStyle = `#a98a5c`, n.lineWidth = 5;
