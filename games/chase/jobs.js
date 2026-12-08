@@ -14,6 +14,11 @@ export const JOBS = [
   { id: 'race2', icon: 'flag', craft: 'car', de: ['Rennen: Neon-Nacht', 'Enge Blocks zwischen den Türmen.'], en: ['Race: Neon night', 'Tight blocks between the towers.'] },
   { id: 'race3', icon: 'flag', craft: 'car', de: ['Rennen: Dünenlauf', 'Küstenstraße und Staub in Sunset Beach.'], en: ['Race: Dune run', 'Coast road and dust at Sunset Beach.'] },
   { id: 'getaway', icon: 'shield', craft: 'car', de: ['Flucht mit vier Sternen', 'Überlebe zwei Minuten und häng sie ab.'], en: ['Four star getaway', 'Survive two minutes and shake them off.'] },
+  { id: 'bounty', icon: 'target', craft: 'car', de: ['Kopfgeld', 'Drei Sterne: Schalte fünf Streifenwagen aus, bevor die Zeit abläuft. Waffen im Autohaus kaufen.'], en: ['Bounty', 'Three stars: take out five patrol cars before time runs out. Buy weapons at the dealer.'] },
+  { id: 'warzone', icon: 'fire', craft: 'car', de: ['Straßenkrieg', 'Fünf Sterne. Überlebe 90 Sekunden und schalte drei Verfolger aus.'], en: ['Street war', 'Five stars. Survive 90 seconds and take out three pursuers.'] },
+  { id: 'heli', icon: 'heli', craft: 'car', de: ['Hubschrauberjagd', 'Vier Sterne: Schieß den Hubschrauber ab, bis er abdreht.'], en: ['Helicopter hunt', 'Four stars: shoot the helicopter until it backs off.'] },
+  { id: 'hotrun', icon: 'box', craft: 'car', de: ['Heiße Fracht', 'Vier Pakete mit zwei Sternen im Nacken.'], en: ['Hot cargo', 'Four parcels with a two star tail.'] },
+  { id: 'nightrun', icon: 'flag', craft: 'car', de: ['Nachtjagd', 'Zehn Checkpoints quer über die Insel in vier Minuten.'], en: ['Night run', 'Ten checkpoints across the island in four minutes.'] },
   { id: 'flight', icon: 'plane', craft: 'plane', de: ['Ringflug', 'Starte am Flugplatz und flieg durch alle Ringe.'], en: ['Ring flight', 'Take off at the airfield and fly through every ring.'] },
   { id: 'boat', icon: 'boat', craft: 'boat', de: ['Bojenkurs', 'Mit dem Schnellboot um die Bojen.'], en: ['Buoy course', 'Take the speedboat round the buoys.'] },
 ];
@@ -177,6 +182,80 @@ export function createJobs({ scene, world, hooks, de }) {
         job.timer -= dt;
         if (job.timer <= 0) { hooks.stars(0); return finish(true, t('ENTKOMMEN', 'YOU GOT AWAY'), 14000 * hooks.skill()); }
         return { title: t('Flucht', 'Getaway'), text: t('Lass dich nicht stellen', 'Do not get boxed in'), value: clock(job.timer) };
+      },
+    },
+    bounty: {
+      start() { Object.assign(job, { timer: 150, base: hooks.wrecks(), need: 5 }); hooks.stars(3); },
+      update(dt) {
+        job.timer -= dt;
+        const got = hooks.wrecks() - job.base;
+        if (got >= job.need) { hooks.stars(0); return finish(true, t('KOPFGELD KASSIERT', 'BOUNTY COLLECTED'), 11000 * hooks.skill(), `${got} / ${job.need}`); }
+        if (job.timer <= 0) { hooks.stars(0); return finish(false, t('ZEIT ABGELAUFEN', 'OUT OF TIME'), got * 600); }
+        return { title: t('Kopfgeld', 'Bounty'), text: `${t('Ausgeschaltet', 'Taken out')}: ${got} / ${job.need}`, value: clock(job.timer) };
+      },
+    },
+    warzone: {
+      start() { Object.assign(job, { timer: 90, base: hooks.wrecks(), need: 3 }); hooks.stars(5); },
+      update(dt) {
+        job.timer -= dt;
+        const got = hooks.wrecks() - job.base;
+        if (job.timer <= 0) {
+          hooks.stars(0);
+          return got >= job.need ? finish(true, t('KRIEG GEWONNEN', 'WAR WON'), 22000 * hooks.skill(), `${got} ${t('ausgeschaltet', 'taken out')}`) : finish(false, t('ZU WENIG ERLEDIGT', 'TOO FEW DOWN'), 2500, `${got} / ${job.need}`);
+        }
+        return { title: t('Straßenkrieg', 'Street war'), text: `${t('Ausgeschaltet', 'Taken out')}: ${got} / ${job.need}`, value: clock(job.timer) };
+      },
+    },
+    heli: {
+      start() { Object.assign(job, { timer: 150 }); hooks.stars(4); },
+      update(dt) {
+        job.timer -= dt;
+        if (hooks.heliDown()) { hooks.stars(0); return finish(true, t('HUBSCHRAUBER ABGEWEHRT', 'HELICOPTER DRIVEN OFF'), 16000 * hooks.skill()); }
+        if (job.timer <= 0) { hooks.stars(0); return finish(false, t('ZEIT ABGELAUFEN', 'OUT OF TIME')); }
+        return { title: t('Hubschrauberjagd', 'Helicopter hunt'), text: t('Zielen und mit dem Haubenwerfer oder Raketen schießen', 'Aim and fire the blaster or rockets'), value: clock(job.timer) };
+      },
+    },
+    hotrun: {
+      start(p) {
+        const list = []; let from = p;
+        for (let i = 0; i < 4; i++) { let to = destination(from, 160, 650); while (list.includes(to)) to = destination(from, 120, 1200); list.push(to); from = to; }
+        let total = away(p, list[0]); for (let i = 1; i < list.length; i++) total += away(list[i - 1], list[i]);
+        Object.assign(job, { list, at: 0, timer: total / 19 * hooks.slack() + 25, pay: 5500 + total * 2.2 });
+        hooks.waypoint(list[0]); hooks.stars(2);
+      },
+      update(dt, p) {
+        job.timer -= dt;
+        const goal = job.list[job.at];
+        show(marker, goal);
+        if (away(p, goal) < 9) {
+          job.at++; hooks.chime([72, 79]);
+          if (job.at === job.list.length) { hooks.stars(0); return finish(true, t('FRACHT ANGEKOMMEN', 'CARGO DELIVERED'), job.pay + job.timer * 30); }
+          hooks.waypoint(job.list[job.at]);
+        }
+        if (job.timer <= 0) { hooks.stars(0); return finish(false, t('ZEIT ABGELAUFEN', 'OUT OF TIME')); }
+        return { title: `${t('Fracht', 'Cargo')} ${job.at + 1} / ${job.list.length}`, text: de ? job.list[job.at].de : job.list[job.at].en, value: clock(job.timer) };
+      },
+    },
+    nightrun: {
+      start(p) {
+        const list = []; let from = p;
+        for (let i = 0; i < 10; i++) { let to = destination(from, 140, 900); let guard = 0; while (list.includes(to) && guard++ < 20) to = destination(from, 100, 1400); list.push(to); from = to; }
+        Object.assign(job, { list, at: 0, timer: 240 });
+        hooks.waypoint(list[0]);
+      },
+      update(dt, p) {
+        job.timer -= dt;
+        const goal = job.list[job.at];
+        show(marker, goal);
+        if (job.list[job.at + 1]) show(next, job.list[job.at + 1]); else next.visible = false;
+        if (away(p, goal) < 12) {
+          job.at++; hooks.chime([76, 83]);
+          job.timer += 12;
+          if (job.at === job.list.length) return finish(true, t('NACHTJAGD GESCHAFFT', 'NIGHT RUN DONE'), 9000 + job.timer * 25);
+          hooks.waypoint(job.list[job.at]);
+        }
+        if (job.timer <= 0) return finish(false, t('ZEIT ABGELAUFEN', 'OUT OF TIME'), job.at * 300);
+        return { title: `${t('Checkpoint', 'Checkpoint')} ${job.at + 1} / ${job.list.length}`, text: de ? job.list[job.at].de : job.list[job.at].en, value: clock(job.timer) };
       },
     },
     flight: {

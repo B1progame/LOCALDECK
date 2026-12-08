@@ -414,7 +414,7 @@ async function boot() {
 
   // ---------- police ----------
   // TEST: use event-based heat rather than recalculating it from cash every frame.
-  const stars = dt => advanceWanted(game, dt, Boolean(jobs.active), Boolean(game.seen) || cops.some(c => !c.dead && !c.brain.parked && Math.hypot(c.x - player.x, c.z - player.z) < 40));
+  const stars = dt => advanceWanted(game, dt, Boolean(jobs.active), !(game.smoke > 0) && (Boolean(game.seen) || cops.some(c => !c.dead && !c.brain.parked && Math.hypot(c.x - player.x, c.z - player.z) < 40)));
   const free = spot => [me(), player, ...cops, ...traffic].every(c => Math.hypot(c.x - spot.x, c.z - spot.z) > 14);
   function addCop(spot, parked = false) {
     // mostly the newest kind of unit, now and then an older one
@@ -531,8 +531,72 @@ async function boot() {
       scene.add(mesh); hazards.push({ type: 'emp', x: player.x, z: player.z, mesh, life: 0.55 });
       for (const cop of cops) if (Math.hypot(cop.x - player.x, cop.z - player.z) < 32) cop.stalled = 5;
       sound.chime([96, 84, 72, 60], 0.05, 0.16);
+    } else if (id === 'mines') {
+      const at = behindCar(5), mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.16, 14), spikeSteel);
+      mesh.position.set(at.x, at.y + 0.14, at.z);
+      scene.add(mesh); hazards.push({ type: 'mine', x: at.x, z: at.z, mesh, life: 60 });
+      sound.shift();
+    } else if (id === 'smoke') {
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), smokeMaterial);
+      mesh.position.set(player.x, player.y + 1, player.z);
+      scene.add(mesh); hazards.push({ type: 'smoke', x: player.x, z: player.z, mesh, life: 7 });
+      game.smoke = 7; game.known.age = 99;
+      sound.splash();
+    } else if (id === 'shotgun') {
+      if (game.reload > 0) return;
+      game.reload = 0.8;
+      worldPoint(player, 0, 0.5, 1.8, barrel);
+      sound.blast(6);
+      flames.emit(barrel.x, barrel.y, barrel.z, player.vx, 0, player.vz, 0.1, 0xffc060);
+      for (let k = 0; k < 7; k++) { aim.set(player.x + Math.sin(player.yaw + (k - 3) * 0.07) * 26, player.y + 0.5, player.z + Math.cos(player.yaw + (k - 3) * 0.07) * 26); tracers.fire(barrel, aim, at => sparks.emit(at.x, at.y, at.z, 0, 3, 0, 0.2, 0xffd890)); }
+      for (const cop of cops) {
+        if (cop.dead) continue;
+        const dx = cop.x - player.x, dz = cop.z - player.z, d = Math.hypot(dx, dz);
+        if (d > 30 || Math.abs(angleDiff(Math.atan2(dx, dz), player.yaw)) > 0.4) continue;
+        damage(cop, 38 * (1 - d / 45)); if (Math.random() < 0.55) popTyre(cop, Math.floor(Math.random() * 4)); game.rammed += 0.3;
+      }
+    } else if (id === 'rockets') {
+      if (game.reload > 0) return;
+      game.reload = 0.7;
+      let target = null, best = 1e9;
+      for (const cop of cops) { if (cop.dead) continue; const dx = cop.x - player.x, dz = cop.z - player.z, d = Math.hypot(dx, dz); if (d < 150 && Math.abs(angleDiff(Math.atan2(dx, dz), player.yaw)) < 0.6 && d < best) { best = d; target = cop; } }
+      worldPoint(player, 0, 0.9, 1.5, barrel);
+      const mesh = new THREE.Mesh(rocketGeometry, rocketMaterial);
+      mesh.position.copy(barrel);
+      scene.add(mesh);
+      rockets.push({ mesh, x: barrel.x, y: barrel.y, z: barrel.z, vx: Math.sin(player.yaw) * 55 + player.vx, vz: Math.cos(player.yaw) * 55 + player.vz, target, life: 4 });
+      sound.shot(6, 0);
     } else return;
     spend(id);
+  }
+  const smokeMaterial = new THREE.MeshBasicMaterial({ color: 0x9aa0a8, transparent: true, opacity: 0.55, depthWrite: false });
+  const rocketGeometry = new THREE.CylinderGeometry(0.1, 0.12, 1.2, 8).rotateX(Math.PI / 2), rocketMaterial = new THREE.MeshBasicMaterial({ color: 0xffb04a });
+  const rockets = [];
+  function explode(x, y, z, radius, hurt) {
+    sound.blast(Math.hypot(x - player.x, z - player.z));
+    for (let i = 0; i < 40; i++) flames.emit(x, y, z, (Math.random() - 0.5) * 14, Math.random() * 9, (Math.random() - 0.5) * 14, 0.7, Math.random() > 0.5 ? 0xff7a1a : 0xffd24a);
+    for (const cop of cops) {
+      if (cop.dead) continue;
+      const d = Math.hypot(cop.x - x, cop.z - z); if (d > radius) continue;
+      damage(cop, hurt * (1 - d / (radius * 1.4))); cop.stalled = Math.max(cop.stalled, 3); popTyre(cop, Math.floor(Math.random() * 4)); game.rammed += 0.5;
+      cop.vehicle.body.applyImpulse({ x: (cop.x - x) / (d + 1) * cop.vehicle.mass * 4, y: cop.vehicle.mass * 3, z: (cop.z - z) / (d + 1) * cop.vehicle.mass * 4 }, true);
+    }
+    game.shake = Math.max(game.shake, 0.4);
+  }
+  function stepRockets(dt) {
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const r = rockets[i]; r.life -= dt;
+      if (r.target && !r.target.dead) {
+        const dx = r.target.x - r.x, dz = r.target.z - r.z, d = Math.hypot(dx, dz) + 0.01, sp = 62;
+        r.vx += ((dx / d) * sp - r.vx) * Math.min(1, dt * 3.5); r.vz += ((dz / d) * sp - r.vz) * Math.min(1, dt * 3.5);
+        if (d < 5) r.life = 0;
+      }
+      r.x += r.vx * dt; r.z += r.vz * dt; r.y = Math.max(heightAt(r.x, r.z) + 0.8, r.y + ((r.target ? r.target.y + 0.5 : r.y) - r.y) * Math.min(1, dt * 4));
+      r.mesh.position.set(r.x, r.y, r.z); r.mesh.rotation.y = Math.atan2(r.vx, r.vz);
+      flames.emit(r.x - r.vx * 0.02, r.y, r.z - r.vz * 0.02, 0, 0.5, 0, 0.25, 0xff9a3a);
+      const hitCop = cops.some(c => !c.dead && Math.hypot(c.x - r.x, c.z - r.z) < 3.4);
+      if (hitCop || r.life <= 0) { explode(r.x, r.y, r.z, 11, 160); scene.remove(r.mesh); rockets.splice(i, 1); }
+    }
   }
   const barrel = new THREE.Vector3(), aim = new THREE.Vector3();
   /** The gun on your bonnet: aims a little by itself at what is roughly ahead. */
@@ -570,10 +634,14 @@ async function boot() {
   }
   function stepHazards(dt) {
     game.reload = Math.max(0, game.reload - dt);
+    game.smoke = Math.max(0, (game.smoke || 0) - dt);
+    stepRockets(dt);
     for (let i = hazards.length - 1; i >= 0; i--) {
       const h = hazards[i];
       h.life -= dt;
       if (h.type === 'emp') h.mesh.scale.setScalar(1 + (0.55 - h.life) * 55);
+      else if (h.type === 'smoke') { h.mesh.scale.setScalar(2 + (7 - h.life) * 3.2); h.mesh.material.opacity = Math.min(0.55, h.life / 3); }
+      else if (h.type === 'mine') { if (cops.some(c => !c.dead && Math.hypot(c.x - h.x, c.z - h.z) < 3.8)) { explode(h.x, heightAt(h.x, h.z) + 0.5, h.z, 10, 170); h.life = 0; } }
       else for (const cop of cops) {
         if (Math.hypot(cop.x - h.x, cop.z - h.z) > 3.6) continue;
         if (h.type === 'oil' && cop.slick <= 0) { cop.slick = 2.6; cop.vehicle.body.applyTorqueImpulse({ x: 0, y: (Math.random() < 0.5 ? -1 : 1) * cop.vehicle.mass * 2.2, z: 0 }, true); }
@@ -759,7 +827,7 @@ async function boot() {
     const playerView = { x: p.x, y: p.y, z: p.z, vx: p.vx, vz: p.vz, yaw: p.yaw };
 
     // who can see you?
-    game.seen = cops.some(c => !c.dead && c.brain.sees) || helis.some(h => h.state.active && Math.hypot(h.state.aimX - p.x, h.state.aimZ - p.z) < 14);
+    game.seen = !(game.smoke > 0) && cops.some(c => !c.dead && c.brain.sees) || helis.some(h => h.state.active && Math.hypot(h.state.aimX - p.x, h.state.aimZ - p.z) < 14);
     if (game.seen) Object.assign(game.known, { x: p.x, z: p.z, vx: p.vx, vz: p.vz, age: 0 }); else game.known.age += dt;
 
     // your car
@@ -1257,6 +1325,8 @@ async function boot() {
     const gadget = GADGETS.find(g => g.id === game.gadget), armed = inCar && stock(game.gadget) > 0;
     text('gadget', armed ? `${icon(gadget.icon, 18)}<span>${de ? gadget.de : gadget.en} · ${stock(game.gadget)}</span>${input.touch ? '' : '<kbd>X</kbd><kbd>G</kbd>'}` : '');
     $('gadget').hidden = !armed;
+    const owned = GADGETS.filter(g => stock(g.id) > 0);
+    text('weapons', inCar && owned.length > 1 ? owned.map((g, n) => `<button type="button" data-w="${g.id}" class="${g.id === game.gadget ? 'on' : ''}" aria-label="${de ? g.de : g.en}">${icon(g.icon, 16)}<span>${stock(g.id)}</span>${input.touch ? '' : `<i>${GADGETS.indexOf(g) + 1}</i>`}</button>`).join('') : '');
     $('cross').hidden = !(armed && game.cam === 2 && game.gadget === 'blaster');
     drawMini(mini, $('map').width, island, radarState(), game.cam === 3 ? 0.9 : 1.55 - clamp(Math.hypot(p.vx, p.vz) / 55) * 0.7);
     $('dash').hidden = game.on === 'foot';
@@ -1433,11 +1503,13 @@ async function boot() {
       chime: notes => sound.chime(notes, 0.09, 0.12),
       pay: amount => garage.earn(amount),
       waypoint: place => { game.picked = place ? { x: place.x, z: place.z, name: place.de ? (de ? place.de : place.en) : t('Ziel', 'Goal') } : null; game.routeIn = 0; },
+      wrecks: () => game.wrecks,
+      heliDown: () => game.heliGone > 0,
       slack: () => hard().slack,
       skill: () => hard().skill,
       stars: level => {
         game.forced = level;
-        if (level) { Object.assign(game.known, { x: player.x, z: player.z, age: 0 }); game.spawn = 2; return; }
+        if (level) { Object.assign(game.known, { x: player.x, z: player.z, age: 0 }); game.spawn = 2; game.heliGone = 0; return; }
         game.rammed = 0; game.loot = 0;
         for (const cop of cops) cop.brain.parked = true;
       },
@@ -1489,6 +1561,8 @@ async function boot() {
   $('lightButton').onclick = () => { game.lights = !game.lights; };
   $('recoverButton').onclick = () => recover();
   $('prompt').onclick = () => interact();
+  $('weapons').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) game.gadget = b.dataset.w; });
+  addEventListener('keydown', e => { const n = /^Digit([1-9])$/.exec(e.code); if (!n || game.mode !== 'play') return; const g = GADGETS[+n[1] - 1]; if (g && stock(g.id) > 0) { game.gadget = g.id; popup(de ? g.de : g.en, `${stock(g.id)}`); } });
   $('gadget').onclick = () => { if (game.gadget !== 'blaster') return useGadget(); for (let i = 0; i < 4; i++) setTimeout(fire, i * 160); };
   $('mapClose').onclick = () => show(null);
   $('map').onclick = () => show('bigmap');

@@ -22,10 +22,14 @@ export const GADGETS = [
   { id: 'oil', icon: 'waves', de: 'Ölspur', en: 'Oil slick', amount: 4, price: 1500, text: ['Verfolger verlieren die Haftung.', 'Pursuers lose their grip.'] },
   { id: 'nails', icon: 'bolt', de: 'Nagelteppich', en: 'Nail carpet', amount: 3, price: 2200, text: ['Zersticht Streifenreifen.', 'Shreds police tyres.'] },
   { id: 'emp', icon: 'light', de: 'EMP-Impuls', en: 'EMP pulse', amount: 2, price: 6000, text: ['Legt alle Motoren in der Nähe lahm.', 'Stalls every engine nearby.'] },
+  { id: 'shotgun', icon: 'target', de: 'Schrotflinte', en: 'Shotgun', amount: 12, price: 3200, text: ['Streuschuss auf kurze Distanz, sprengt Reifen.', 'Wide blast at close range, bursts tyres.'] },
+  { id: 'rockets', icon: 'fire', de: 'Zielsuchraketen', en: 'Homing rockets', amount: 4, price: 7500, text: ['Verfolgt Streifenwagen und sprengt sie.', 'Chases a patrol car and blows it up.'] },
+  { id: 'mines', icon: 'shield', de: 'Minen', en: 'Road mines', amount: 3, price: 4200, text: ['Explodieren, wenn ein Verfolger drüberfährt.', 'Explode when a pursuer drives over them.'] },
+  { id: 'smoke', icon: 'cloud', de: 'Rauchwand', en: 'Smoke screen', amount: 3, price: 3800, text: ['Verfolger verlieren dich aus den Augen.', 'Pursuers lose sight of you.'] },
 ];
 
 export function createGarage() {
-  const save = { cash: 8000, owned: ['falke'], car: 'falke', colors: {}, upgrades: {}, gadgets: { blaster: 40, oil: 2, nails: 0, emp: 0 }, best: 0, records: {} };
+  const save = { cash: 8000, owned: ['falke'], car: 'falke', colors: {}, upgrades: {}, gadgets: { blaster: 40, oil: 2, nails: 0, emp: 0, shotgun: 6, rockets: 2, mines: 1, smoke: 1 }, best: 0, records: {} };
   try {
     const stored = JSON.parse(localStorage.getItem('np-save') || '{}');
     for (const key of Object.keys(save)) if (typeof stored[key] === typeof save[key]) save[key] = stored[key];

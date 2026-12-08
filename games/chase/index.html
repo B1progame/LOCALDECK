@@ -40,6 +40,11 @@
 .prompt:empty { display: none; }
 .gadget { position: absolute; right: 190px; bottom: calc(16px + var(--safe-b)); background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 12px; font-weight: 800; display: flex; align-items: center; gap: 8px; pointer-events: auto; cursor: pointer; }
 .gadget:empty { display: none; }
+.weapons { position: absolute; right: 190px; bottom: calc(66px + var(--safe-b)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 360px; pointer-events: none; }
+.weapons:empty { display: none; }
+.weapons button { pointer-events: auto; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 5px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--glass); color: inherit; font: 700 12px system-ui; cursor: pointer; }
+.weapons button.on { border-color: #fbbf24; box-shadow: 0 0 0 1px #fbbf24 inset, 0 0 14px #fbbf2455; }
+.weapons button i { font-style: normal; opacity: .6; font-size: 10px; }
 .cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; color: rgba(255,255,255,.75); }
 .cross[hidden] { display: none; }
 .meter { position: absolute; left: 50%; top: 36%; transform: translateX(-50%); width: min(280px, 64vw); text-align: center; font-weight: 800; text-shadow: 0 2px 8px rgba(0,0,0,.85); }
@@ -116,6 +121,7 @@ body.playing .zone { bottom: 160px; top: 140px; }
   body.playing .touch .pads { right: 10px; }
   body.playing .zone { bottom: 0; }
   .gadget { right: 10px; bottom: calc(180px + var(--safe-b)); }
+  .weapons { right: 10px; bottom: calc(228px + var(--safe-b)); max-width: 70vw; }
   #menu { background: rgba(5,7,14,.72); justify-content: flex-start; }
   #panel.see-through { background: linear-gradient(180deg, rgba(5,8,16,.35) 0 20%, rgba(5,8,16,.94) 44%); }
   #panel.see-through #panelBody { max-width: 100%; padding-top: 22vh; }
@@ -123,7 +129,7 @@ body.playing .zone { bottom: 160px; top: 140px; }
 }
 @media (max-height: 520px) and (min-width: 600px) {
   #map { width: 118px; height: 118px; }
-  #dash { width: 120px; height: 126px; } body.playing .touch .pads { right: 140px; } .gadget { right: 140px; }
+  #dash { width: 120px; height: 126px; } body.playing .touch .pads { right: 140px; } .gadget { right: 140px; } .weapons { right: 140px; bottom: calc(62px + var(--safe-b)); max-width: 46vw; }
   #status { width: 66px; height: 92px; top: calc(140px + env(safe-area-inset-top, 0px)); bottom: auto; }
   #menu { flex-direction: row; flex-wrap: wrap; align-content: center; justify-content: flex-start; gap: 10px 34px; }
   .brand h1 { font-size: 46px; } .nav button { min-height: 36px; font-size: 13px; } .nav button.main { min-height: 42px; font-size: 15px; } .foot { width: 100%; }
@@ -144,6 +150,7 @@ body.playing .zone { bottom: 160px; top: 140px; }
   <div class="meter" id="heist" hidden><span id="heistName"></span><div class="bar"><i id="heistBar"></i></div></div>
   <div class="popup" id="popup"></div>
   <button class="prompt" id="prompt"></button>
+  <div class="weapons" id="weapons"></div>
   <button class="gadget" id="gadget"></button>
   <div class="corner">
     <button id="pauseButton" aria-label="Pause" data-icon="pause" data-size="18"></button>
