@@ -35208,6 +35208,18 @@ void main() {
 		};
 	}
 	let Jx = new R(.36, .6, -.32);
+	const npCol = z;
+	function npTuneRow(parent, label, lv, priceText, fn, disabled) {
+		const row = document.createElement(`div`); row.className = `tune-row`;
+		const name = document.createElement(`span`); name.className = `tune-name`, name.textContent = label;
+		const pips = document.createElement(`span`); pips.className = `tune-pips`, pips.innerHTML = [0, 1, 2].map((q) => `<i class="${q < lv ? `on` : ``}"></i>`).join(``);
+		const b = document.createElement(`button`); b.type = `button`, b.textContent = priceText, b.disabled = !!disabled, b.onclick = fn;
+		return row.append(name, pips, b), parent.append(row), b;
+	}
+	function npHero(kind) {
+		const c1 = kind === `vault` ? `#31d7ff` : `#b04dff`, c2 = kind === `vault` ? `#0b3a52` : `#2b0f4d`, title = kind === `vault` ? `SHADOW X` : `SPECTER S-1000`;
+		return `<svg class="np-hero" viewBox="0 0 600 170" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="hg${kind}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c2}"/><stop offset="1" stop-color="#05070d"/></linearGradient><radialGradient id="hr${kind}" cx=".5" cy=".9" r=".6"><stop offset="0" stop-color="${c1}" stop-opacity=".55"/><stop offset="1" stop-color="${c1}" stop-opacity="0"/></radialGradient></defs><rect width="600" height="170" fill="url(#hg${kind})"/><rect width="600" height="170" fill="url(#hr${kind})"/>${Array.from({ length: 12 }, (_, k) => `<line x1="${k * 54 - 20}" y1="170" x2="${300 + (k - 5.5) * 12}" y2="118" stroke="${c1}" stroke-opacity=".22"/>`).join(``)}<line x1="0" y1="118" x2="600" y2="118" stroke="${c1}" stroke-opacity=".5"/><ellipse cx="300" cy="136" rx="190" ry="10" fill="${c1}" opacity=".35"/><path d="M92 128 C108 128 116 106 152 100 L196 84 C222 70 262 66 298 68 L350 72 C384 76 408 92 438 100 L492 108 C514 112 528 118 530 128 Z" fill="#0b0f1a" stroke="${c1}" stroke-width="2.5"/><path d="M206 86 C232 74 266 72 296 74 L340 78 C364 82 380 92 398 98 L232 98 Z" fill="${c1}" opacity=".28"/><circle cx="170" cy="130" r="17" fill="#05070d" stroke="${c1}" stroke-width="3"/><circle cx="452" cy="130" r="17" fill="#05070d" stroke="${c1}" stroke-width="3"/><text x="22" y="34" fill="${c1}" font-size="13" font-weight="800" letter-spacing="3" font-family="system-ui">CLASSIFIED</text><text x="22" y="60" fill="#fff" font-size="26" font-weight="900" font-style="italic" font-family="system-ui">${title}</text></svg>`;
+	}
 	function npCockpitStyle(spec) {
 		if (!spec) return `modern`;
 		if (spec.id === `shadow` || spec.id === `shadowUltra`) return `shadow`;
@@ -35771,10 +35783,12 @@ void main() {
 			let t = JSON.parse(localStorage.getItem(`np-save`) || `{}`);
 			for (let n of Object.keys(e)) typeof t[n] == typeof e[n] && (e[n] = t[n]);
 		} catch {}
-		e.gadgets = {
-			...defaults().gadgets,
-			...e.gadgets
-		};
+		for (const k of [`upgrades`, `colors`, `gadgets`, `records`, `missionLevels`]) (!e[k] || typeof e[k] != `object` || Array.isArray(e[k])) && (e[k] = {});
+			Array.isArray(e.owned) && e.owned.length || (e.owned = [`falke`]), e.owned.includes(e.car) || (e.car = e.owned[0]), Number.isFinite(e.cash) || (e.cash = 8e3);
+			e.gadgets = {
+				...defaults().gadgets,
+				...e.gadgets
+			};
 		let t = () => {
 			try {
 				localStorage.setItem(`np-save`, JSON.stringify(e));
@@ -35797,8 +35811,8 @@ void main() {
 		let i = (n) => e.cash < n ? !1 : (e.cash -= n, t(), !0);
 		function a(o, s, c, l, u) {
 			let d = (e, t) => s ? e : t, f = () => {
-				l(), a(o, s, c, l);
-			}, p = o.scrollTop;
+					l(), a(o, s, c, l, u);
+				}, p = o.scrollTop;
 			o.textContent = ``;
 			let m = (e, t, n) => {
 				let r = document.createElement(e);
@@ -35814,7 +35828,8 @@ void main() {
 				r.style.background = `#${n.toString(16).padStart(6, `0`)}`, r.setAttribute(`aria-pressed`, String(n === _.color)), r.setAttribute(`aria-label`, d(`Lackfarbe`, `Paint colour`));
 			}
 			v.append(y);
-			for (let r of Qx) {
+				v.append(m(`div`, `np-stats`, [[d(`Tempo`, `Top speed`), _.top * 3.6, `${Math.round(_.top * 3.6)} km/h`, 620], [d(`Leistung`, `Power`), _.power / _.mass * 1e3, `${(_.power * 100).toFixed(0)} %`, 2.6], [d(`Haftung`, `Grip`), _.grip, _.grip.toFixed(2), 3.2], [d(`Panzerung`, `Armour`), _.armour, `x${_.armour.toFixed(1)}`, 8]].map(([lab, val, txt, max]) => `<div class="stat"><span>${lab}</span><div class="bar"><i style="width:${Math.round(Math.min(1, val / max) * 100)}%"></i></div><b>${txt}</b></div>`).join(``)));
+				for (let r of Qx) {
 				let a = n(_.id, r.id), o = _.id === `shadowUltra` ? [
 					`cooling`,
 					`stability`,
@@ -36092,6 +36107,8 @@ void main() {
 			let i = lS(r, e, Math.max(0, u), x);
 			[y, b] = i.aim, x = i.allowed;
 		}
+		const slope = (qb(e.x + Math.sin(e.yaw) * 9, e.z + Math.cos(e.yaw) * 9) - qb(e.x, e.z)) / 9, down = Math.max(0, Math.min(1, -slope / .16)), up = Math.max(0, Math.min(1, slope / .12));
+		x = Math.max(7, x * (1 - .38 * down)), down > .5 && (x = Math.min(x, 24 + (1 - down) * 40));
 		d < 7 && l < 90 && (x = Math.min(x, 3 + Math.sqrt(12 * Math.max(0, l - 8))));
 		let S = nS(Math.atan2(y - e.x, b - e.z), e.yaw), C = tS(-S * 2.1, -1, 1), w = 6 + Math.max(0, u) * .45;
 		if (v || u > 4) {
@@ -36114,7 +36131,7 @@ void main() {
 		let T = tS(1.25 - Math.max(0, u - 14) / 34, .4, 1);
 		C = tS(C, -T, T);
 		let E = 0, D = 0;
-		return u < x - 1 ? E = 1 : u < x + 1 ? E = .3 : u > x + 3 && u > 2 && (D = tS((u - x) / 12, .25, 1)), {
+		return u < x - 1 ? E = 1 : u < x + 1 ? E = up > .3 ? .85 : .3 : u > x + (down > .3 ? 1.5 : 3) && u > 2 && (D = tS((u - x) / (down > .3 ? 6 : 12), down > .3 ? .4 : .25, 1)), {
 			throttle: E,
 			brake: D,
 			steer: C,
@@ -41626,9 +41643,98 @@ void main() {
 			}
 			(t || e === `traffic`) && I(), (t || e === `people`) && Ce.density(Me.people), (t || e === `volume`) && (h.volume = Me.volume / 100), (t || e === `music`) && (g.radio.level = Me.music / 100), (t || e === `manual`) && (M.vehicle.state.manual = Me.manual);
 		}
+		const npSites = (() => {
+			const rnd = rb(7741), fall = { market: { x: 1320, z: -180 }, vault: { x: 1320, z: 174 } };
+			const flat = (x, z, rad, zlo, zhi) => {
+				let lo = 1e9, hi = -1e9;
+				for (let a = -rad; a <= rad; a += rad / 2) for (let b = zlo; b <= zhi; b += (zhi - zlo) / 4) { const h = qb(x + a, z + b); lo = Math.min(lo, h), hi = Math.max(hi, h); }
+				return hi - lo;
+			};
+			const ok = (x, z, tol, zlo, zhi, rings) => {
+				if (Ab(x, z) < 240 || Math.hypot(x - Tb.x, z - Tb.z) < 900) return !1;
+				const h = qb(x, z); if (h < 6 || h > 80) return !1;
+				const rd = Bb(x, z, 1); if (rd.distance < 110 + (rd.edge?.width ?? 0) / 2) return !1;
+				if (npLakes.some(([lx, lz, lr]) => Math.hypot(lx - x, lz - z) < lr + 320)) return !1;
+				for (const rad of rings) for (let k = 0; k < 12; k++) { const qx = x + Math.sin(k * .5236) * rad, qz = z + Math.cos(k * .5236) * rad; if (Vb(qx, qz, 14) || xe.some((b) => Math.abs(qx - b.x) < b.w / 2 + 16 && Math.abs(qz - b.z) < b.d / 2 + 16)) return !1; }
+				return flat(x, z, 22, zlo, zhi) <= tol;
+			};
+			const pick = (zlo, zhi, away, rings) => {
+				for (let tol = .8; tol <= 4.4; tol += .6) for (let i = 0; i < 5000; i++) {
+					const x = lb.x0 + 600 + rnd() * (lb.x1 - lb.x0 - 2e3), z = lb.z0 + 200 + rnd() * (lb.z1 - lb.z0 - 400);
+					if (away && Math.hypot(x - away.x, z - away.z) < 900) continue;
+					if (ok(x, z, tol, zlo, zhi, rings)) return { x: Math.round(x), z: Math.round(z) };
+				}
+				return null;
+			};
+			const market = pick(-26, 34, null, [20, 45, 75, 105]) || fall.market, vault = pick(-46, 10, market, [18, 40, 62]) || fall.vault;
+			return { market, vault };
+		})();
+		const npLabel = (text, sub, w, h, color, glow) => {
+			const cv = document.createElement(`canvas`); cv.width = w, cv.height = h;
+			const c2 = cv.getContext(`2d`); c2.fillStyle = `#05060c`, c2.fillRect(0, 0, w, h), c2.textAlign = `center`, c2.textBaseline = `middle`, c2.shadowColor = glow, c2.shadowBlur = 24, c2.fillStyle = color, c2.font = `italic 900 ${Math.round(h * .4)}px system-ui, sans-serif`, c2.fillText(text, w / 2, h * .42, w - 80), c2.shadowBlur = 8, c2.font = `700 ${Math.round(h * .17)}px system-ui, sans-serif`, c2.fillStyle = glow, c2.fillText(sub, w / 2, h * .82), c2.strokeStyle = glow, c2.lineWidth = 6, c2.strokeRect(6, 6, w - 12, h - 12);
+			const tex = new Io(cv); tex.colorSpace = `srgb`;
+			return new Xi({ map: tex, toneMapped: !1 });
+		};
+		const npBuildMarket = (x, z) => {
+			const grp = new tr(); r.add(grp);
+			const concrete = new Hc({ color: 2762300, roughness: .92 }), steel = new Hc({ color: 1579557, roughness: .5, metalness: .7 }), glowA = new Xi({ color: new npCol(2.4, .5, 3.2), toneMapped: !1 }), glowB = new Xi({ color: new npCol(.4, 2.4, 3), toneMapped: !1 }), warm = new Xi({ color: new npCol(3, 2.1, .9), toneMapped: !1 });
+			const put = (m, dx, dz, dy = 0, ry = 0) => (m.position.set(x + dx, qb(x + dx, z + dz) + dy, z + dz), m.rotation.y = ry, m.castShadow = !0, m.receiveShadow = !0, grp.add(m), m);
+			const H = qb(x, z + 24);
+			const hall = new ca(new Vo(26, 9, 15), concrete); hall.position.set(x, H + 3.2, z + 26), hall.castShadow = hall.receiveShadow = !0, grp.add(hall);
+			const roof = new ca(new Vo(27.4, .6, 16.4), steel); roof.position.set(x, H + 8, z + 26), grp.add(roof);
+			for (const sx of [-1, 1]) { const rib = new ca(new Vo(.5, 9.4, 15.4), steel); rib.position.set(x + sx * 13.2, H + 3.2, z + 26), grp.add(rib); }
+			const door = new ca(new yc(9, 5.6), new Xi({ color: 394504 })); door.position.set(x, H + 2.9, z + 18.45), door.rotation.y = Math.PI, grp.add(door);
+			for (const [bw, bh, bx, by] of [[9.4, .25, 0, 5.75], [.25, 5.9, -4.6, 2.9], [.25, 5.9, 4.6, 2.9]]) { const bar = new ca(new Vo(bw, bh, .3), glowA); bar.position.set(x + bx, H + by, z + 18.3), grp.add(bar); }
+			const sign = new ca(new yc(15, 3.75), npLabel(`SCHWARZMARKT`, Q(`KEIN LICHT · KEINE FRAGEN`, `NO LIGHTS · NO QUESTIONS`), 1024, 256, `#f3b6ff`, `#b04dff`)); sign.position.set(x, H + 10.4, z + 18.2), sign.rotation.y = Math.PI, grp.add(sign);
+			const cols = [7612970, 2772858, 4021050, 9136671, 5909098, 8199979];
+			for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) {
+				const len = 12, cx = sx * (17.5 + (i % 2) * .3), cz = 4 + i * 3.2;
+				if (i % 3 === 2) continue;
+				const c = put(new ca(new Vo(2.6, 2.6, len * .5), new Hc({ color: cols[(i * 2 + (sx > 0 ? 1 : 0)) % cols.length], roughness: .6, metalness: .35 })), cx, cz, 1.3, 0);
+				if (i % 2 === 0) put(new ca(new Vo(2.6, 2.6, len * .5), new Hc({ color: cols[(i + 3) % cols.length], roughness: .6, metalness: .35 })), cx, cz, 3.9, .04 * sx);
+			}
+			for (const [px, pz] of [[-9, 2], [9, 2], [-9, 14], [9, 14]]) { put(new ca(new Wo(.14, .18, 6.4, 8), steel), px, pz, 3.2); put(new ca(new Cc(.45, 10, 8), warm), px, pz, 6.5); }
+			for (const sx of [-1, 1]) for (let k = 0; k < 8; k++) put(new ca(new Vo(.18, .08, 2.4), sx > 0 ? glowA : glowB), sx * 4.2, -34 + k * 4.8, .08);
+			for (let k = 0; k < 7; k++) put(new ca(new Wo(.45, .45, .95, 10), new Hc({ color: [2772858, 7612970, 3355443][k % 3], roughness: .5, metalness: .5 })), -8 + (k % 4) * .9, 8 + Math.floor(k / 4) * 1.1, .48);
+			for (let k = 0; k < 6; k++) put(new ca(new Vo(1.1, 1.1, 1.1), new Hc({ color: 6046747, roughness: .8 })), 7 + (k % 3) * 1.2, 7 + Math.floor(k / 3) * 1.2 + (k === 5 ? .1 : 0), .55 + (k === 5 ? 1.1 : 0), k * .4);
+			const beacon = new ca(new Wo(.35, .35, 70, 10, 1, !0), new Xi({ color: new npCol(.8, .2, 1.4), transparent: !0, opacity: .22, blending: 2, depthWrite: !1, toneMapped: !1 })); put(beacon, 0, 0, 35);
+			const rng = rb(Math.round(x + z));
+			for (let k = 0; k < 46; k++) {
+				const ang = rng() * 6.283, rad = 44 + rng() * 60, tx = Math.sin(ang) * rad, tz = Math.cos(ang) * rad, hh = 7 + rng() * 6;
+				if (Math.abs(tx) < 16 && tz < 10 && tz > -48) continue;
+				put(new ca(new Wo(.35, .5, 2.4, 6), new Hc({ color: 3159312, roughness: 1 })), tx, tz, 1.2), put(new ca(new Wo(0, 2.6 + rng() * 1.2, hh, 8), new Hc({ color: 1990942, roughness: .95 })), tx, tz, hh / 2 + 1.6);
+			}
+			return grp;
+		};
+		const npBuildVault = (x, z) => {
+			const grp = new tr(); r.add(grp);
+			const concrete = new Hc({ color: 5461073, roughness: .85 }), steel = new Hc({ color: 1842208, roughness: .4, metalness: .8 }), red = new Xi({ color: new npCol(3, .25, .25), toneMapped: !1 }), cyan = new Xi({ color: new npCol(.3, 2.2, 3), toneMapped: !1 });
+			const H = Math.max(qb(x - 8, z + 3), qb(x + 8, z + 3), qb(x, z + 3));
+			const put = (m, dx, dz, dy = 0, ry = 0) => (m.position.set(x + dx, qb(x + dx, z + dz) + dy, z + dz), m.rotation.y = ry, m.castShadow = !0, m.receiveShadow = !0, grp.add(m), m);
+			const wall = new ca(new Vo(36, 14, 9), concrete); wall.position.set(x, H + 5.4, z + 4.7), wall.castShadow = wall.receiveShadow = !0, grp.add(wall);
+			const mound = new ca(new Cc(26, 20, 12), new Hc({ color: 2442282, roughness: 1 })); mound.scale.set(1.3, .55, 1), mound.position.set(x, H + 6, z + 22), grp.add(mound);
+			const frame = new ca(new Vo(7.8, 5.8, .9), steel); frame.position.set(x, H + 2.9, z + .25), grp.add(frame);
+			const haz = document.createElement(`canvas`); haz.width = 512, haz.height = 48;
+			{ const c2 = haz.getContext(`2d`); c2.fillStyle = `#f2c200`, c2.fillRect(0, 0, 512, 48), c2.fillStyle = `#111`; for (let k = -2; k < 20; k++) { c2.beginPath(), c2.moveTo(k * 32, 48), c2.lineTo(k * 32 + 16, 48), c2.lineTo(k * 32 + 40, 0), c2.lineTo(k * 32 + 24, 0), c2.fill(); } }
+			const hazTex = new Io(haz); hazTex.colorSpace = `srgb`;
+			const stripe = new ca(new yc(7.8, .73), new Xi({ map: hazTex })); stripe.position.set(x, H + 6.2, z - .22), stripe.rotation.y = Math.PI, grp.add(stripe);
+			const sign = new ca(new yc(14, 3.5), npLabel(`HELIX`, Q(`GEHEIMLABOR · ZUTRITT VERBOTEN`, `SECRET LAB · NO ENTRY`), 1024, 256, `#d6fbff`, `#31d7ff`)); sign.position.set(x, H + 9.4, z - .2), sign.rotation.y = Math.PI, grp.add(sign);
+			for (const sx of [-1, 1]) {
+				put(new ca(new Vo(1.4, 12, 1.6), steel), sx * 10.5, 0, 6);
+				const strip = new ca(new Vo(.22, 9, .16), red); strip.position.set(x + sx * 10.5, H + 5.6, z - .9), grp.add(strip);
+				const wing = put(new ca(new Vo(9, 5, 1.1), concrete), sx * 17, -4.5, 2.5, sx * -.45);
+				const lamp = new ca(new Vo(.6, .2, .6), cyan); lamp.position.set(x + sx * 4.6, H + 6.3, z - .2), grp.add(lamp);
+			}
+			for (let k = 0; k < 9; k++) for (const sx of [-1, 1]) put(new ca(new Vo(.16, .08, 1.6), k % 2 ? red : cyan), sx * 3.4, -3.5 - k * 4.2, .07);
+			const mast = put(new ca(new Wo(.14, .22, 26, 8), steel), 0, 12, 21); const tip = put(new ca(new Cc(.5, 10, 8), red), 0, 12, 34.6);
+			for (const sx of [-1, 1]) { const beam = new ca(new Wo(.2, 1.6, 24, 10, 1, !0), new Xi({ color: new npCol(.5, 1.6, 2), transparent: !0, opacity: .12, blending: 2, depthWrite: !1, toneMapped: !1 })); put(beam, sx * 14, -8, 12, 0), beam.rotation.z = sx * -.32; }
+			const rng = rb(Math.round(x * 3 + z));
+			for (let k = 0; k < 30; k++) { const ang = rng() * 6.283, rad = 40 + rng() * 55, tx = Math.sin(ang) * rad, tz = Math.cos(ang) * rad; if (Math.abs(tx) < 14 && tz < 12) continue; const hh = 8 + rng() * 7; put(new ca(new Wo(0, 3 + rng(), hh, 8), new Hc({ color: 1990942, roughness: .95 })), tx, tz, hh / 2 + 1.2); }
+			return grp;
+		};
 		const shadowSite = {
-			x: 1320,
-			z: -180
+			x: npSites.market.x,
+			z: npSites.market.z
 		}, shadowName = () => Q(`Schwarzmarkt · Schwarzwald`, `Black market · Black Forest`);
 		const shadowOwned = () => de.save.owned.includes(`shadow`), shadowUltra = () => M.spec.id === `shadowUltra`, shadowActive = () => M.spec.id === `shadow` || shadowUltra(), shadowInvisible = () => shadowUltra() && shadowCloak && N.on === `car` && !N.over, shadowNear = () => {
 			let p = P();
@@ -41662,9 +41768,10 @@ void main() {
 			})));
 		}
 		const vaultDoor = {
-			x: 1320,
-			z: 174
+			x: npSites.vault.x,
+			z: npSites.vault.z
 		};
+		npBuildMarket(shadowSite.x, shadowSite.z), npBuildVault(vaultDoor.x, vaultDoor.z), db.push({ x: shadowSite.x, z: shadowSite.z, de: `Schwarzmarkt`, en: `Black market` }, { x: vaultDoor.x, z: vaultDoor.z, de: `Helix-Labor`, en: `Helix lab` });
 		{
 			const door = new ca(new yc(5.2, 3.8), new Xi({
 				color: 2504261,
@@ -42022,6 +42129,11 @@ void main() {
 			} else if (!waterHere && shadowWater && floor > .12) {
 				shadowWaterMode(false);
 			}
+			if (!shadowFlight && !shadowWater && !waterHere && height < 1.7 && Math.hypot(vel.x, vel.z) < (shadowUltra() ? 70 : 85) && Ab(pos.x, pos.z) > 4) {
+				if (vaultApproach(pos, M.yaw, { x: vel.x, z: vel.z }, ctrl, dt)) return;
+				state.engine = 1, state.tyres = M.spec.grip, M.vehicle.step(ctrl, dt);
+				return;
+			}
 			const flying = !shadowWater && (shadowFlight || height > 2.2 && Ab(pos.x, pos.z) < 0 || height > 3);
 			let yaw = M.yaw;
 			let speed = Math.hypot(vel.x, vel.z), fwd = vel.x * Math.sin(yaw) + vel.z * Math.cos(yaw);
@@ -42152,7 +42264,7 @@ void main() {
 			if (!Number.isFinite(restoreScroll)) content.scrollTop = 0;
 			let card = document.createElement(`div`);
 			card.className = `tile`;
-			card.innerHTML = `<div class="shadow-title">${Q(`GEHEIMPROJEKT · Specter S-1000`, `CLASSIFIED · Specter S-1000`)}</div><h3>Specter S-1000</h3><p>${Q(`Magnet-Grip, ausfahrbare Flügel, automatisches Schlauchboot, unbegrenzte EMP-Raketen und zwei Geschwindigkeitsbereiche. 600 km/h ab Werk, mit drei Motorstufen bis 1.000 km/h.`, `Magnetic grip, retractable wings, automatic inflatable boat, unlimited EMP charges and dual speed ranges. 600 km/h stock; three engine upgrades reach 1,000 km/h.`)}</p><p class="price">${shadowOwned() ? Q(`In deinem Besitz`, `Owned`) : BC(1e6)}</p>`;
+			card.className = `tile np-hero-card`, card.innerHTML = npHero(`market`) + `<div class="shadow-title">${Q(`GEHEIMPROJEKT · Specter S-1000`, `CLASSIFIED · Specter S-1000`)}</div><h3>Specter S-1000</h3><p>${Q(`Magnet-Grip, ausfahrbare Flügel, automatisches Schlauchboot, unbegrenzte EMP-Raketen und zwei Geschwindigkeitsbereiche. 600 km/h ab Werk, mit drei Motorstufen bis 1.000 km/h.`, `Magnetic grip, retractable wings, automatic inflatable boat, unlimited EMP charges and dual speed ranges. 600 km/h stock; three engine upgrades reach 1,000 km/h.`)}</p><p class="price">${shadowOwned() ? Q(`In deinem Besitz`, `Owned`) : BC(1e6)}</p>`;
 			content.append(card);
 			const button = (parent, label, fn, disabled = false) => {
 				let b = document.createElement(`button`);
@@ -42180,7 +42292,7 @@ void main() {
 			if (shadowOwned()) {
 				let tuning = document.createElement(`div`);
 				tuning.className = `tile`;
-				tuning.innerHTML = `<h3>${Q(`Prototyp-Tuning`, `Prototype tuning`)}</h3>`;
+				tuning.className = `tile np-tune`, tuning.innerHTML = `<h3>${Q(`Prototyp-Tuning`, `Prototype tuning`)}</h3>`;
 				content.append(tuning);
 				for (let [key, label, price] of [
 					[
@@ -42205,7 +42317,7 @@ void main() {
 					]
 				]) {
 					let lv = de.save.upgrades.shadow?.[key] || 0, cost = price * (lv + 1);
-					button(tuning, `${label} ${lv}/3 ${key === `engine` ? `· ${Math.round(600 + 400 * lv / 3)} km/h` : ``}${lv < 3 ? ` · ${BC(cost)}` : ``}`, () => {
+					npTuneRow(tuning, label + (key === `engine` ? ` · ${Math.round(600 + 400 * lv / 3)} km/h` : ``), lv, lv < 3 ? BC(cost) : `MAX`, () => {
 						if (lv >= 3 || de.save.cash < cost) return;
 						de.earn(-cost);
 						(de.save.upgrades.shadow ??= {})[key] = lv + 1;
@@ -42263,7 +42375,7 @@ void main() {
 			if (!Number.isFinite(restoreScroll)) content.scrollTop = 0;
 			const card = document.createElement(`div`);
 			card.className = `tile`;
-			card.innerHTML = `<div class="shadow-title">${Q(`STRENG GEHEIM · PROJEKT Shadow X`, `CLASSIFIED · PROJECT Shadow X`)}</div><h3>Shadow X</h3><p>${Q(`10.000 km/h auf Land und in der Luft · 1.000 km/h auf Wasser · fünf Geschwindigkeitsleisten · Koenigsegg-inspiriertes Design · Tarnmodus · Flügel · Selbstreparatur`, `10,000 km/h land and air · 1,000 km/h water · five speed bars · Koenigsegg-inspired design · cloak · wings · self-repair`)}</p><p class="price">${de.save.owned.includes(`shadowUltra`) ? Q(`In deinem Besitz`, `Owned`) : BC(5e6)}</p>`;
+			card.className = `tile np-hero-card`, card.innerHTML = npHero(`vault`) + `<div class="shadow-title">${Q(`STRENG GEHEIM · PROJEKT Shadow X`, `CLASSIFIED · PROJECT Shadow X`)}</div><h3>Shadow X</h3><p>${Q(`10.000 km/h auf Land und in der Luft · 1.000 km/h auf Wasser · fünf Geschwindigkeitsleisten · Koenigsegg-inspiriertes Design · Tarnmodus · Flügel · Selbstreparatur`, `10,000 km/h land and air · 1,000 km/h water · five speed bars · Koenigsegg-inspired design · cloak · wings · self-repair`)}</p><p class="price">${de.save.owned.includes(`shadowUltra`) ? Q(`In deinem Besitz`, `Owned`) : BC(5e6)}</p>`;
 			content.append(card);
 			const button = (parent, label, fn, disabled = false) => {
 				const b = document.createElement(`button`);
@@ -42291,7 +42403,7 @@ void main() {
 			}, !de.save.owned.includes(`shadowUltra`) && de.save.cash < 5e6);
 			if (de.save.owned.includes(`shadowUltra`)) {
 				const tuning = document.createElement(`div`);
-				tuning.className = `tile`;
+				tuning.className = `tile np-tune`;
 				const keys = [
 					[`engine`, Q(`Motor`, `Engine`)],
 					[`tyres`, Q(`Magnet-Grip`, `Magnetic grip`)],
@@ -42307,7 +42419,7 @@ void main() {
 				content.append(tuning);
 				for (const [key, label] of keys) {
 					let lv = de.save.upgrades.shadowUltra?.[key] || 0, cost = npUltraUpgradeCost(lv);
-					button(tuning, `${label} ${lv}/3 ${lv < 3 ? `· ${BC(cost)}` : `· MAX`}`, () => {
+					npTuneRow(tuning, label, lv, lv < 3 ? BC(cost) : `MAX`, () => {
 						const current = de.save.upgrades.shadowUltra?.[key] || 0;
 						if (current !== lv || lv >= 3 || de.save.cash < cost) return;
 						de.earn(-cost);
@@ -42925,11 +43037,13 @@ void main() {
 				x: 0,
 				y: s.turn,
 				z: 0
-			}, !0), e.last = {
-				x: Math.sin(e.yaw) * s.speed,
-				y: i.y,
-				z: Math.cos(e.yaw) * s.speed
-			}, e.body.setLinvel(e.last, !0), e.now = s.speed;
+			}, !0);
+			const sl = (qb(r.x + Math.sin(e.yaw) * 6, r.z + Math.cos(e.yaw) * 6) - qb(r.x, r.z)) / 6, spd = s.speed * (sl < -.08 ? Math.max(.55, 1 + sl * 3) : 1);
+			e.last = {
+				x: Math.sin(e.yaw) * spd,
+				y: Math.abs(sl) > .02 ? Math.max(-14, Math.min(14, sl * spd)) - .5 : i.y,
+				z: Math.cos(e.yaw) * spd
+			}, e.body.setLinvel(e.last, !0), e.now = spd;
 		}
 		let xt = (e, t) => xe.find((n) => n.kind !== `hangar` && Math.abs(e - n.x) < n.w / 2 + .35 && Math.abs(t - n.z) < n.d / 2 + .35);
 		function St(e, t) {
