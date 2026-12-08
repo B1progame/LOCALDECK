@@ -25,7 +25,7 @@ import { createWorld } from './world.js';
 import { createCarModel } from './car.js';
 import { createVehicle, turn, WHEELS } from './vehicle.js';
 import { think, dispatch, newBrain, createSight, streetSpot, ahead } from './police.js';
-import { createHelicopter, createTracers } from './air.js';
+import { createHelicopter, createSearchlight, createTracers } from './air.js';
 import { createSound, STATIONS } from './sound.js';
 import { drawIsland, drawMini, drawBig, drawDash, drawCar } from './radar.js';
 import { freshWanted, collectLoot, advanceWanted, lootTarget, objectiveColor, bankLoot, STAR_SECONDS } from './wantedObjective.js';
@@ -115,7 +115,7 @@ async function boot() {
   smoke.points.material.opacity = 0.34;
   scene.add(smoke.points, dust.points, sparks.points, flames.points);
   const tracers = createTracers(scene);
-  const helis = [createHelicopter(scene), createHelicopter(scene)];
+  const searchlight = createSearchlight(scene), helis = [createHelicopter(scene, searchlight), createHelicopter(scene, searchlight)];
   const headlight = new THREE.SpotLight(0xfff0d6, 420, 60, 0.52, 0.55, 1.5);
   scene.add(headlight, headlight.target);
   const flashers = [0, 1].map(() => { const l = new THREE.PointLight(0xff2010, 0, 30, 1.7); scene.add(l); return l; });
@@ -888,7 +888,7 @@ async function boot() {
     const inCar = game.on === 'car';
     if (level >= 2 && inCar) { game.block -= dt; if (game.block <= 0 && speed > 12 && game.seen) { roadblock(); game.block = 42 - level * 4; } }
     if (level >= 3 && inCar) { game.spike -= dt; if (game.spike <= 0 && speed > 12 && game.seen) { layStrip(); game.spike = 38 - level * 4; } }
-    for (let i = spikes.length - 1; i >= 0; i--) { spikes[i].life -= dt; if (spikes[i].life <= 0) { scene.remove(spikes[i].group); spikes.splice(i, 1); } }
+    for (let i = spikes.length - 1; i >= 0; i--) { spikes[i].life -= dt; if (spikes[i].life <= 0) { scene.remove(spikes[i].group); spikes[i].group.traverse(o => { if (o.isMesh && o.geometry !== thorn) o.geometry.dispose(); }); spikes.splice(i, 1); } }
     game.heliGone = Math.max(0, game.heliGone - dt);
     helis[0].show(level >= 3 && !game.heliGone, here);
     helis[1].show(level >= 5 && !game.heliGone, { x: here.x + 320, z: here.z + 300 });
@@ -1378,7 +1378,7 @@ async function boot() {
   function clearUp() {
     for (const cop of cops.splice(0)) removeCar(cop);
     while (debris.length) removeDebris(0);
-    for (const strip of spikes.splice(0)) scene.remove(strip.group);
+    for (const strip of spikes.splice(0)) { scene.remove(strip.group); strip.group.traverse(o => { if (o.isMesh && o.geometry !== thorn) o.geometry.dispose(); }); }
     for (const h of hazards.splice(0)) scene.remove(h.mesh);
     tracers.clear();
   }
@@ -1597,6 +1597,19 @@ async function boot() {
     }
     requestAnimationFrame(frame);
   }
+  // Compile every police model and its shaders now, so the first patrol after a heist does not stall the frame.
+  try {
+    const warm = [];
+    for (const tier of TIERS) {
+      if (!tier || warm.some(w => w.key === tier.kind + tier.color)) continue;
+      const model = createCarModel(tier.kind, tier.color, { police: true });
+      model.root.position.set(0, -500, 0);
+      scene.add(model.root);
+      warm.push({ key: tier.kind + tier.color, model });
+    }
+    renderer.compile(scene, camera);
+    for (const w of warm) { scene.remove(w.model.root); w.model.dispose(); }
+  } catch (error) { console.warn('[Night Pursuit] police warm-up skipped', error); }
   requestAnimationFrame(frame);
 
   // for tests: run the game without the clock, so that a hidden tab shows the right place

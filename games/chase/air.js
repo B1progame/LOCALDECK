@@ -74,9 +74,15 @@ export function heliModel() {
   return { root: heli.root, rotor: heli.rotor, tail: heli.tail };
 }
 
-export function createHelicopter(scene) {
+/** One searchlight for both helicopters. It stays in the scene (dark when unused), because adding or removing a light makes every material recompile and the game freezes for a moment. */
+export function createSearchlight(scene) {
+  const lamp = new THREE.SpotLight(0xe8f1ff, 0, 90, 0.15, 0.45, 1.4);
+  scene.add(lamp, lamp.target);
+  return { lamp, owner: null };
+}
+export function createHelicopter(scene, shared = createSearchlight(scene)) {
   const heli = model();
-  const lamp = new THREE.SpotLight(0xe8f1ff, 800, 90, 0.15, 0.45, 1.4);
+  const lamp = shared.lamp, self = {};
   const cone = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 28, 1, true).translate(0, -0.5, 0), new THREE.MeshBasicMaterial({ color: 0xbcd4ff, transparent: true, opacity: 0.018, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   const state = { x: 0, y: 40, z: 0, vx: 0, vz: 0, yaw: 0, angle: Math.random() * 6, burst: 0, wait: 4, shot: 0, active: false, aimX: 0, aimZ: 0 };
   const down = new THREE.Vector3(0, -1, 0), beam = new THREE.Vector3();
@@ -88,8 +94,12 @@ export function createHelicopter(scene) {
       state.active = on;
       if (on) {
         Object.assign(state, { x: near.x - 160, y: 60, z: near.z - 140, aimX: near.x, aimZ: near.z, wait: 5 });
-        scene.add(heli.root, lamp, lamp.target, cone);
-      } else scene.remove(heli.root, lamp, lamp.target, cone);
+        scene.add(heli.root, cone);
+        if (!shared.owner) { shared.owner = self; lamp.intensity = 800; }
+      } else {
+        scene.remove(heli.root, cone);
+        if (shared.owner === self) { shared.owner = null; lamp.intensity = 0; }
+      }
     },
     /** target: where it thinks you are. Returns the gun position when a shot goes off this frame. */
     update(dt, target, { sees, gun, ground }) {
@@ -118,11 +128,14 @@ export function createHelicopter(scene) {
       const follow = sees ? 3.2 : 0.8;
       state.aimX = damp(state.aimX, sees ? target.x + target.vx * 0.2 : target.x + Math.sin(time * 0.8) * 30, follow, dt);
       state.aimZ = damp(state.aimZ, sees ? target.z + target.vz * 0.2 : target.z + Math.cos(time * 0.6) * 30, follow, dt);
-      lamp.position.set(state.x, state.y - 1.2, state.z);
-      lamp.target.position.set(state.aimX, target.y, state.aimZ);
+      if (!shared.owner) { shared.owner = self; lamp.intensity = 800; }
+      const lit = shared.owner === self;
+      const lampPos = lit ? lamp.position : cone.position;
+      lampPos.set(state.x, state.y - 1.2, state.z);
+      if (lit) lamp.target.position.set(state.aimX, target.y, state.aimZ);
       beam.set(state.aimX - state.x, target.y - state.y + 1.2, state.aimZ - state.z);
       const length = beam.length();
-      cone.position.copy(lamp.position);
+      cone.position.set(state.x, state.y - 1.2, state.z);
       cone.quaternion.setFromUnitVectors(down, beam.normalize());
       cone.scale.set(length * 0.15, length, length * 0.15);
 
