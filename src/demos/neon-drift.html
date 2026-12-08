@@ -32,6 +32,7 @@
   <h1>NEON<br>DRIFT</h1>
   <p id="msg">Change lanes with ← → or A D, tap or swipe. Collect the orbs, then press ↑ to boost through traffic.</p>
   <button id="start">Start driving</button>
+  <button id="aib" style="margin-top:8px;opacity:.85">Autopilot: off (I)</button>
 </div>
 <script>
 const $ = id => document.getElementById(id), c = $('c'), g = c.getContext('2d');
@@ -254,6 +255,17 @@ addEventListener('keydown', e => { if (['ArrowUp', 'w', 'W'].includes(e.key)) ig
 let sx = null;
 addEventListener('pointerdown', e => { sx = e.clientX; ac?.resume(); });
 addEventListener('pointerup', e => { if (sx === null) return; const dx = e.clientX - sx; if (Math.abs(dx) > 24) move(Math.sign(dx)); else move(e.clientX < innerWidth / 2 ? -1 : 1); sx = null; });
+let auto = false, autoT = 0;
+function setAuto(v) { auto = v; $('aib').textContent = 'Autopilot: ' + (auto ? 'on' : 'off') + ' (I)'; }
+$('aib').onclick = e => { e.stopPropagation(); setAuto(!auto); if (!running) start(); };
+addEventListener('keydown', e => { if (e.key === 'i' || e.key === 'I') setAuto(!auto); });
+setInterval(() => { // autopilot: pick the lane with the most free road ahead and the most orbs
+  if (!auto || !running) return;
+  const cost = l => { let c = Math.abs(l - lane) * 0.4; for (const k of cars) if (Math.abs(k.lane - l) < .7 && k.depth > 1.0 && k.depth < 9) c += 40 / (k.depth - .9); for (const o of orbs) if (Math.abs(o.lane - l) < .7 && o.depth > 1.0 && o.depth < 10) c -= 3; return c; };
+  const ls = [-1, 0, 1].sort((a, b) => cost(a) - cost(b)); const best = ls[0];
+  if (best !== lane) move(Math.sign(best - lane));
+  if (charge >= 1 && cost(lane) < 1) ignite();
+}, 90);
 requestAnimationFrame(frame);
 </script>
 </body>

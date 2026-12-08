@@ -30,7 +30,7 @@
   <div id="sliders"></div>
   <div class="tools" id="tools"></div>
   <div class="tools">
-    <button id="reset">Reset</button><button id="pause">Pause</button><button id="trail" aria-pressed="true">Trails</button><button id="debug">Vision</button>
+    <button id="reset">Reset</button><button id="pause">Pause</button><button id="trail" aria-pressed="true">Trails</button><button id="debug">Vision</button><button id="shot">Save PNG</button>
   </div>
   <div class="stat" id="stat"></div>
   <div class="stat">Tap = use the tool. Drag to paint. The flock avoids red predators and walls and flies to food.</div>
@@ -42,8 +42,8 @@
   let W = 0, H = 0, DPR = 1;
   const resize = () => { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = '#050b14'; g.fillRect(0, 0, W, H); };
   addEventListener('resize', resize); resize();
-  const P = { sep: 1.5, ali: 1, coh: 0.9, vision: 62, speed: 2.6, count: 380, fear: 3 };
-  const SL = [['sep', 'Separation', 0, 4, .1], ['ali', 'Alignment', 0, 4, .1], ['coh', 'Cohesion', 0, 4, .1], ['vision', 'Vision', 20, 140, 1], ['speed', 'Speed', 1, 6, .1], ['count', 'Birds', 40, 900, 10]];
+  const P = { sep: 1.5, ali: 1, coh: 0.9, vision: 62, speed: 2.6, count: 380, fear: 3, wander: 0.05, wind: 0, grav: 0 };
+  const SL = [['sep', 'Separation', 0, 4, .1], ['ali', 'Alignment', 0, 4, .1], ['coh', 'Cohesion', 0, 4, .1], ['vision', 'Vision', 20, 140, 1], ['speed', 'Speed', 1, 6, .1], ['count', 'Birds', 40, 1500, 10], ['wander', 'Wander', 0, 0.4, .01], ['fear', 'Fear of predators', 0, 8, .1], ['wind', 'Wind', -1, 1, .05], ['grav', 'Gravity', -0.1, 0.1, .005]];
   const sliders = document.getElementById('sliders');
   SL.forEach(([k, label, min, max, step]) => {
     const row = document.createElement('div'); row.className = 'row';
@@ -107,7 +107,7 @@
       if (mouse && (tool === 'attract' || tool === 'repel')) { const dx = mouse.x - b.x, dy = mouse.y - b.y, d = Math.hypot(dx, dy) + 1, s = tool === 'attract' ? 1 : -1.6; if (d < 320) { fx += dx / d * 0.18 * s; fy += dy / d * 0.18 * s; } }
       // soft edges
       const m = 50; if (b.x < m) fx += 0.12; if (b.x > W - m) fx -= 0.12; if (b.y < m) fy += 0.12; if (b.y > H - m) fy -= 0.12;
-      b.vx += fx; b.vy += fy;
+      fx += (Math.random() - 0.5) * P.wander + P.wind * 0.04; fy += (Math.random() - 0.5) * P.wander + P.grav; b.vx += fx; b.vy += fy;
       const s = Math.hypot(b.vx, b.vy), max = P.speed, min = max * 0.5;
       if (s > max) { b.vx *= max / s; b.vy *= max / s; } else if (s < min) { b.vx *= min / (s + 0.001); b.vy *= min / (s + 0.001); }
       b.x += b.vx; b.y += b.vy;
@@ -144,6 +144,7 @@
     if (mouse && (tool === 'attract' || tool === 'repel')) { g.strokeStyle = tool === 'attract' ? '#38bdf8' : '#f472b6'; g.lineWidth = 2; g.beginPath(); g.arc(mouse.x, mouse.y, 30 + Math.sin(performance.now() / 120) * 4, 0, 6.283); g.stroke(); }
     if (debug && boids[0]) { g.strokeStyle = '#ffffff40'; g.beginPath(); g.arc(boids[0].x, boids[0].y, P.vision, 0, 6.283); g.stroke(); }
   }
+  document.getElementById('shot').onclick = () => { const a = document.createElement('a'); a.download = 'flock.png'; a.href = cv.toDataURL('image/png'); a.click(); };
   const stat = document.getElementById('stat'); let last = performance.now(), fps = 60, frame = 0;
   function loop(t) {
     fps += (1000 / Math.max(1, t - last) - fps) * 0.05; last = t;

@@ -22,7 +22,9 @@
     <select id="algo"><option value="astar">A*</option><option value="dijkstra">Dijkstra</option><option value="bfs">Breadth first</option><option value="dfs">Depth first</option><option value="greedy">Greedy best-first</option><option value="all">Race all five</option></select>
     <button data-t="wall" aria-pressed="true">Wall</button><button data-t="mud" aria-pressed="false">Mud (cost 5)</button><button data-t="erase" aria-pressed="false">Erase</button>
     <button id="diag" aria-pressed="false">Diagonals</button><button id="run">Run</button><button id="maze">Random maze</button><button id="clear">Clear</button>
-    <label>Speed<input type="range" id="speed" min="1" max="60" value="12"></label>
+    <button id="pmaze">Perfect maze</button><button id="terrain">Mud terrain</button><button id="save">Save map</button><button id="load">Load map</button>
+    <label>Heuristic ×<span id="vhw">1.0</span><input type="range" id="hw" min="0" max="4" step="0.1" value="1"></label>
+    <label>Speed<input type="range" id="speed" min="1" max="200" value="12"></label>
   </div>
   <div class="stage" id="stage"></div>
   <div class="stats" id="stats">Draw walls with the mouse. Drag the green start and red goal. Press Run.</div>
@@ -35,7 +37,7 @@
   const ALGOS = { astar: 'A*', dijkstra: 'Dijkstra', bfs: 'Breadth first', dfs: 'Depth first', greedy: 'Greedy' };
   const cost = i => grid[i] === 2 ? 5 : 1;
   const nbrs = (x, y) => { const r = [[1, 0], [-1, 0], [0, 1], [0, -1]]; if (diag) r.push([1, 1], [1, -1], [-1, 1], [-1, -1]); return r.map(([dx, dy]) => [x + dx, y + dy, dx && dy ? 1.41 : 1]).filter(([a, b, c]) => a >= 0 && b >= 0 && a < C && b < R && grid[b * C + a] !== 1 && (!(c > 1) || (grid[y * C + a] !== 1 && grid[b * C + x] !== 1))); };
-  const h = (x, y) => { const dx = Math.abs(x - goal[0]), dy = Math.abs(y - goal[1]); return diag ? Math.max(dx, dy) + 0.41 * Math.min(dx, dy) : dx + dy; };
+  let hw = 1; const h = (x, y) => { const dx = Math.abs(x - goal[0]), dy = Math.abs(y - goal[1]); return hw * (diag ? Math.max(dx, dy) + 0.41 * Math.min(dx, dy) : dx + dy); };
   // returns a generator that yields after each expansion
   function* search(kind) {
     const s = start[1] * C + start[0], t = goal[1] * C + goal[0], dist = new Float64Array(C * R).fill(Infinity), prev = new Int32Array(C * R).fill(-1), seen = new Uint8Array(C * R); dist[s] = 0;
@@ -67,6 +69,14 @@
   function up() { drag = null; painting = null; }
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tool = b.dataset.t; document.querySelectorAll('[data-t]').forEach(o => o.setAttribute('aria-pressed', o === b)); });
   $('algo').onchange = build; $('diag').onclick = e => { diag = !diag; e.target.setAttribute('aria-pressed', diag); reset(); };
+  $('hw').oninput = e => { hw = +e.target.value; $('vhw').textContent = hw.toFixed(1); };
+  $('pmaze').onclick = () => { // perfect maze: carve corridors with a depth-first walk on odd cells
+    grid.fill(1); const w = (C - 1) / 2 | 0, h2 = (R - 1) / 2 | 0, seen = new Uint8Array(w * h2), st = [[0, 0]]; seen[0] = 1; grid[1 * C + 1] = 0;
+    while (st.length) { const [cx, cy] = st[st.length - 1], opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [cx + dx, cy + dy, dx, dy]).filter(([x, y]) => x >= 0 && y >= 0 && x < w && y < h2 && !seen[y * w + x]); if (!opts.length) { st.pop(); continue; } const [nx, ny, dx, dy] = opts[Math.random() * opts.length | 0]; seen[ny * w + nx] = 1; grid[(2 * cy + 1 + dy) * C + 2 * cx + 1 + dx] = 0; grid[(2 * ny + 1) * C + 2 * nx + 1] = 0; st.push([nx, ny]); }
+    start = [1, 1]; goal = [2 * w - 1, 2 * h2 - 1]; grid[start[1] * C + start[0]] = grid[goal[1] * C + goal[0]] = 0; reset(); };
+  $('terrain').onclick = () => { grid.fill(0); const bl = []; for (let i = 0; i < 9; i++) bl.push([Math.random() * C, Math.random() * R, 3 + Math.random() * 5]); for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) if (bl.some(([bx, by, r]) => Math.hypot(bx - x, (by - y) * 1.6) < r)) grid[y * C + x] = 2; reset(); };
+  $('save').onclick = () => { try { localStorage.setItem('pathlab-map', JSON.stringify({ g: Array.from(grid), start, goal })); $('stats').textContent = 'Map saved in this browser.'; } catch { } };
+  $('load').onclick = () => { try { const m = JSON.parse(localStorage.getItem('pathlab-map')); if (m && m.g.length === C * R) { grid = Uint8Array.from(m.g); start = m.start; goal = m.goal; reset(); } else $('stats').textContent = 'No saved map yet.'; } catch { } };
   $('clear').onclick = () => { grid.fill(0); reset(); };
   $('run').onclick = () => { reset(); boards.forEach(b => { b.gen = search(b.kind); b.t0 = performance.now(); }); };
   $('maze').onclick = () => { grid.fill(0); for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) if (Math.random() < 0.26) grid[y * C + x] = 1; else if (Math.random() < 0.07) grid[y * C + x] = 2; grid[start[1] * C + start[0]] = grid[goal[1] * C + goal[0]] = 0; reset(); };

@@ -28,11 +28,11 @@
 <div class="top"><b>Life Studio</b><span id="info"></span><canvas id="graph" width="180" height="44" style="position:static;height:44px;cursor:default"></canvas></div>
 <div class="lib" id="lib"></div>
 <div class="bar">
-  <button id="play">Pause</button><button id="step">Step</button>
+  <button id="play">Pause</button><button id="back">◂ Back</button><button id="step">Step ▸</button>
   <label>Speed<input type="range" id="speed" min="1" max="60" value="14"></label>
   <select id="rule"></select>
   <select id="color"><option value="age">Age colours</option><option value="mono">Mono</option><option value="heat">Heat</option><option value="neon">Neon</option></select>
-  <button id="random">Random</button><button id="clear">Clear</button>
+  <input id="custom" placeholder="B3/S23" size="9" style="padding:7px 10px;border-radius:99px;border:1px solid #ffffff26;background:#1a2536;color:#dfe7f3"><button id="save">Save</button><button id="load">Load</button><button id="png">PNG</button><button id="random">Random</button><button id="clear">Clear</button>
   <button id="wrap" aria-pressed="true">Wrap</button><button id="grid" aria-pressed="true">Grid</button><button id="erase">Draw</button>
 </div>
 <script>
@@ -62,7 +62,9 @@
   const resize = () => { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; };
   addEventListener('resize', resize); resize();
   const idx = (x, y) => ((y + N) % N) * N + ((x + N) % N);
+  const hist = [];
   function next() {
+    hist.push([cur.slice(), age.slice(), gen]); if (hist.length > 60) hist.shift();
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       let n = 0;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -76,6 +78,12 @@
     [cur, nxt] = [nxt, cur]; gen++;
     let c = 0; for (let i = 0; i < cur.length; i++) c += cur[i]; pop.push(c); if (pop.length > 180) pop.shift();
   }
+  const back = () => { const h = hist.pop(); if (!h) return; cur = h[0]; age = h[1]; gen = h[2]; pop.pop(); };
+  document.getElementById('back').onclick = () => { playing = false; document.getElementById('play').textContent = 'Play'; back(); };
+  document.getElementById('custom').onchange = e => { const m = e.target.value.toUpperCase().match(/^B(\d*)\/S(\d*)$/); if (!m) { e.target.style.outline = '2px solid #f87171'; return; } e.target.style.outline = ''; born.fill(0); keep.fill(0); [...m[1]].forEach(n => born[+n] = 1); [...m[2]].forEach(n => keep[+n] = 1); };
+  document.getElementById('save').onclick = () => { try { localStorage.setItem('life-save', JSON.stringify({ c: Array.from(cur), n: N })); } catch { } };
+  document.getElementById('load').onclick = () => { try { const d = JSON.parse(localStorage.getItem('life-save')); if (d && d.n === N) { cur = Uint8Array.from(d.c); age = new Uint16Array(N * N).map((_, i) => cur[i]); hist.length = 0; } } catch { } };
+  document.getElementById('png').onclick = () => { const a = document.createElement('a'); a.download = 'life.png'; a.href = cv.toDataURL('image/png'); a.click(); };
   const toWorld = (px, py) => ({ x: (px - W / 2) / cam.z + cam.x, y: (py - H / 2) / cam.z + cam.y });
   function paint(color, x, y) {
     const xs = Math.floor(x), ys = Math.floor(y); if (xs < 0 || ys < 0 || xs >= N || ys >= N) return;

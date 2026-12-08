@@ -77,7 +77,7 @@
 
   <h2>Endlos-Training</h2>
   <div class="card trainer">
-    <div class="levels" id="levels" role="group" aria-label="Schwierigkeit"><button type="button" data-l="1" class="on">Leicht</button><button type="button" data-l="2">Mittel</button><button type="button" data-l="3">Produktregel</button></div>
+    <div class="levels" id="levels" role="group" aria-label="Schwierigkeit"><button type="button" data-l="1" class="on">Leicht</button><button type="button" data-l="2">Mittel</button><button type="button" data-l="3">Produktregel</button><button type="button" data-l="4">Mehr Terme</button><button type="button" data-l="5">Produkt, schwer</button></div>
     <div class="question" id="question"></div>
     <form id="answer"><input id="guess" placeholder="f′(x) = …" aria-label="Deine Ableitung" autocomplete="off"><button>Prüfen</button><button type="button" id="solve" class="quiet">Lösung</button></form>
     <div class="feedback" id="feedback" role="status"></div>
@@ -167,6 +167,8 @@ const poly = list => list.filter(([c]) => c).map(([c, n]) => term(c, n)).join(' 
 function task(level) {
   if (level === 1) { const c = dice(2, 9), n = dice(2, 5); return [poly([[c, n]]), poly([[c * n, n - 1]])]; }
   if (level === 2) { const n = dice(3, 5), a = dice(2, 6), b = dice(1, 7) * (Math.random() < .5 ? -1 : 1), c = dice(1, 9); return [poly([[a, n], [b, 2], [c, 1]]), poly([[a * n, n - 1], [2 * b, 1], [c, 0]])]; }
+  if (level === 4) { const n = dice(4, 6), a = dice(2, 5), b = dice(1, 6) * (Math.random() < .5 ? -1 : 1), c = dice(1, 7), d = dice(2, 9) * (Math.random() < .5 ? -1 : 1); return [poly([[a, n], [b, 3], [c, 2], [d, 0]]), poly([[a * n, n - 1], [3 * b, 2], [2 * c, 1]])]; }
+  if (level === 5) { const a = dice(2, 4), b = dice(1, 5), c = dice(1, 6); return [`(${poly([[1, 2], [b, 0]])})·(${poly([[a, 2], [c, 0]])})`, poly([[4 * a, 3], [2 * (c + a * b), 1]])]; }
   const a = dice(2, 5), b = dice(1, 7), c = dice(1, 7);
   // (a x + b)(x^2 + c) = a x^3 + b x^2 + a c x + b c
   return [`(${poly([[a, 1], [b, 0]])})·(${poly([[1, 2], [c, 0]])})`, poly([[3 * a, 2], [2 * b, 1], [a * c, 0]])];

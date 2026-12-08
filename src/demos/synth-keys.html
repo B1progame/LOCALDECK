@@ -23,6 +23,8 @@
 <div class="wrap">
   <h1>Synth Keys</h1>
   <div class="panel">
+    <div class="grp"><small>Preset</small><select id="preset"><option value="">Custom</option><option value="lead">Bright lead</option><option value="pad">Soft pad</option><option value="bass">Deep bass</option><option value="pluck">Pluck</option><option value="organ">Organ</option><option value="wob">Wobble</option></select></div>
+    <div class="grp"><small>Unison detune</small><input type="range" id="det" min="0" max="40" value="8"></div>
     <div class="grp"><small>Wave</small><select id="wave"><option>sawtooth</option><option>square</option><option>triangle</option><option>sine</option></select></div>
     <div class="grp"><small>Filter</small><input type="range" id="cut" min="200" max="8000" value="3200"></div>
     <div class="grp"><small>Resonance</small><input type="range" id="res" min="0.5" max="14" step="0.1" value="3"></div>
@@ -63,10 +65,12 @@
   }
   function sync() { if (!ac) return; filterNode.frequency.value = +$('cut').value; filterNode.Q.value = +$('res').value; master.gain.value = +$('vol').value * 0.5; delay.delayTime.value = 0.3; fb.gain.value = +$('dly').value; }
   document.querySelectorAll('input[type=range]').forEach(i => i.addEventListener('input', sync));
+  const PRESETS = { lead: ['sawtooth', 4200, 4, 0.01, 0.25, 6, 0.3, 10], pad: ['triangle', 1800, 1.5, 0.6, 1.4, 4, 0.5, 14], bass: ['square', 700, 6, 0.005, 0.2, 0, 0.05, 4], pluck: ['sawtooth', 2600, 8, 0.003, 0.18, 0, 0.35, 6], organ: ['sine', 6000, 0.7, 0.02, 0.15, 3, 0.1, 2], wob: ['sawtooth', 900, 12, 0.01, 0.3, 28, 0.2, 18] };
+  $('preset').onchange = e => { const p = PRESETS[e.target.value]; if (!p) return; ['wave', 'cut', 'res', 'att', 'rel', 'vib', 'dly', 'det'].forEach((id, i) => $(id).value = p[i]); sync(); };
   const CH = { maj: [0, 4, 7], min: [0, 3, 7], 7: [0, 4, 7, 10], sus: [0, 5, 7] };
   function on(m, quiet) {
     ensure(); if (voices.has(m)) return; const mm = m + (+$('oct').value) * 12; const o = ac.createOscillator(), o2 = ac.createOscillator(), gn = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
-    o.type = o2.type = $('wave').value; o.frequency.value = midiFreq(mm); o2.frequency.value = midiFreq(mm); o2.detune.value = 8; o.detune.value = -8;
+    o.type = o2.type = $('wave').value; o.frequency.value = midiFreq(mm); o2.frequency.value = midiFreq(mm); o2.detune.value = +$('det').value; o.detune.value = -$('det').value;
     lfo.frequency.value = 5.5; lg.gain.value = +$('vib').value; lfo.connect(lg); lg.connect(o.detune); lg.connect(o2.detune);
     const t = ac.currentTime, a = +$('att').value; gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(quiet ? 0.18 : 0.3, t + a);
     o.connect(gn); o2.connect(gn); gn.connect(filterNode); o.start(); o2.start(); lfo.start(); voices.set(m, { o, o2, lfo, gn }); light(m, true);

@@ -32,7 +32,7 @@
 </style>
 </head>
 <body>
-<header><h1>WAVE LAB</h1><select id="preset" aria-label="Preset"><option value="">Presets</option><option value="beats">Beats</option><option value="octave">Octave</option><option value="fifth">Perfect fifth</option><option value="square">Square from sines</option><option value="stand">Standing wave</option><option value="saw">Sawtooth</option></select><button id="play" class="primary" type="button">Play sound</button><button id="freeze" type="button" aria-pressed="false">Freeze</button></header>
+<header><h1>WAVE LAB</h1><button type="button" id="snap">Save PNG</button><select id="preset" aria-label="Preset"><option value="">Presets</option><option value="beats">Beats</option><option value="octave">Octave</option><option value="fifth">Perfect fifth</option><option value="square">Square from sines</option><option value="stand">Standing wave</option><option value="saw">Sawtooth</option></select><button id="play" class="primary" type="button">Play sound</button><button id="freeze" type="button" aria-pressed="false">Freeze</button></header>
 <nav id="tabs"><button type="button" data-v="mix" aria-pressed="true">Mixer</button><button type="button" data-v="tank" aria-pressed="false">Ripple tank</button><button type="button" data-v="dop" aria-pressed="false">Doppler</button><button type="button" data-v="lis" aria-pressed="false">Lissajous</button></nav>
 <main>
 <div class="panel">
@@ -145,6 +145,7 @@ function frame(now) {
 sync(); fitAll(); requestAnimationFrame(frame);
 window.__wave = { P, sync, setTab, get view() { return view; }, H };
 })();
+document.getElementById('snap').onclick = () => { const v = document.querySelector('.v.on canvas'); if (!v) return; const a = document.createElement('a'); a.download = 'wave-lab.png'; a.href = v.toDataURL('image/png'); a.click(); };
 </script>
 </body>
 </html>
