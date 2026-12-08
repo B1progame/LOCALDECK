@@ -33863,7 +33863,7 @@ void main() {
 				break;
 			}
 		}
-		e.waiting = s < .4 && !m ? e.waiting + r : 0, e.waiting > 5 + e.cruise % 1 * 4 && (e.ignore = 2.5, e.waiting = 0), e.ignore > 0 && (d = Math.min(d, 3));
+		e.waiting = s < .4 && !m ? e.waiting + r : 0, e.waiting > 2.5 + e.cruise % 1 * 2.5 && (e.ignore = 4.5, e.waiting = 0), e.ignore > 0 && (d = Math.min(d, 3));
 		let g = ix(Math.atan2(u[0] - e.x, u[1] - e.z), e.yaw), _ = s + rx(d - s, -9 * r, 3.5 * r);
 		return {
 			speed: _,
@@ -43476,6 +43476,15 @@ void main() {
 				e.prevPos.set(t.x, t.y, t.z), e.prevRot.set(n.x, n.y, n.z, n.w);
 			}
 			At = `physics: Rapier world.step`, t.step(), At = `physics: collision processing`;
+			for (let [car] of Ve) {
+				if (oe.has(car)) continue;
+				const cb = car.vehicle.body, cp = cb.translation(), fl = qb(cp.x, cp.z);
+				if (Number.isFinite(fl) && Ab(cp.x, cp.z) > 2 && cp.y < fl - .45) {
+					const cv = cb.linvel();
+					cb.setTranslation({ x: cp.x, y: fl + .9, z: cp.z }, true);
+					cb.setLinvel({ x: cv.x, y: Math.max(0, cv.y), z: cv.z }, true);
+				}
+			}
 			for (let [t, n] of Ve) {
 				if (oe.has(t)) continue;
 				let r = t.vehicle.body.linvel();
@@ -43669,6 +43678,7 @@ void main() {
 			} else r || (N.atHome = !1);
 		}
 		function Nt() {
+			try { const rb = M.vehicle.body, rq = rb.rotation(), tilt = 1 - 2 * (rq.x * rq.x + rq.z * rq.z); if (tilt < .94) { const yw = Math.atan2(2 * (rq.w * rq.y + rq.x * rq.z), 1 - 2 * (rq.y * rq.y + rq.x * rq.x)); rb.setRotation({ x: 0, y: Math.sin(yw / 2), z: 0, w: Math.cos(yw / 2) }, true); } rb.setAngvel({ x: 0, y: 0, z: 0 }, true); } catch (err) {}
 			M.health = 100, M.vehicle.state.flat = [
 				!1,
 				!1,
