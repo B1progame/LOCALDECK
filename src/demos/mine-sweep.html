@@ -26,30 +26,32 @@
 <body>
 <div class="wrap">
   <div class="head">
-    <select id="level"><option value="9,9,10">Beginner 9×9</option><option value="16,16,40" selected>Intermediate 16×16</option><option value="24,16,70">Expert 24×16</option><option value="12,12,30">Custom 12×12</option></select>
+    <select id="level"><option value="9,9,10">Beginner 9×9</option><option value="16,16,40" selected>Intermediate 16×16</option><option value="24,16,70">Expert 24×16</option><option value="30,20,120">Huge 30×20</option><option value="40,24,220">Giant 40×24</option><option value="custom">Custom…</option></select>
     <div class="lcd" id="mines">010</div><button class="face" id="face">🙂</button><div class="lcd" id="time">000</div>
-    <button id="flagmode" aria-pressed="false">⚑ Flag mode</button><button id="hint">Hint</button><button id="ai" aria-pressed="false">AI solve</button>
+    <button id="flagmode" aria-pressed="false">⚑ Flag mode</button><button id="hint">Hint</button><button id="ai" aria-pressed="false">AI solve</button><select id="aispd" title="AI speed"><option value="240">AI slow</option><option value="90" selected>AI normal</option><option value="25">AI fast</option><option value="1">AI turbo</option></select>
   </div>
   <div class="scroll"><div id="board"></div></div>
   <div class="msg" id="msg">Left click: open · Right click or flag mode: flag · Click a number to chord</div>
-  <div class="best" id="best"></div>
+  <div class="best" id="best"></div><div class="best" id="stats"></div>
 </div>
 <script>
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  let W, H, M, cells, started, dead, won, flags, opened, timer, secs, flagMode = false;
+  let cur = '16,16,40', W, H, M, cells, started, dead, won, flags, opened, timer, secs, flagMode = false;
   const store = { get(k) { try { return +localStorage.getItem(k) || 0; } catch { return 0; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { } } };
   const around = (x, y) => { const r = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if ((dx || dy) && x + dx >= 0 && y + dy >= 0 && x + dx < W && y + dy < H) r.push(cells[(y + dy) * W + x + dx]); } return r; };
   function reset() {
-    [W, H, M] = $('level').value.split(',').map(Number); clearInterval(timer); secs = 0; started = dead = won = false; flags = opened = 0;
+    let lv = $('level').value;
+    if (lv === 'custom') { const t = prompt('Width, height, mines (e.g. 20,15,60)', localStorage.getItem('minesweep-custom') || '20,15,60'); const a = (t || '').split(',').map(Number); if (a.length === 3 && a.every(n => n > 1)) { a[0] = Math.min(a[0], 60); a[1] = Math.min(a[1], 40); a[2] = Math.min(a[2], a[0] * a[1] - 10); lv = a.join(','); try { localStorage.setItem('minesweep-custom', lv); } catch { } } else lv = localStorage.getItem('minesweep-custom') || '20,15,60'; }
+    cur = lv; [W, H, M] = lv.split(',').map(Number); clearInterval(timer); secs = 0; started = dead = won = false; flags = opened = 0;
     cells = Array.from({ length: W * H }, (_, i) => ({ x: i % W, y: i / W | 0, mine: false, open: false, flag: false, n: 0, el: null }));
     const b = $('board'); b.innerHTML = ''; const s = Math.max(22, Math.min(38, Math.floor(Math.min(innerWidth - 40, 900) / W) - 2, Math.floor((innerHeight - 190) / H) - 2));
     b.style.gridTemplateColumns = `repeat(${W}, var(--s))`; b.style.setProperty('--s', s + 'px');
     for (const c of cells) { const el = document.createElement('div'); el.className = 'c'; c.el = el; b.append(el); }
-    $('face').textContent = '🙂'; $('msg').textContent = 'Left click: open · Right click or flag mode: flag · Click a number to chord'; update(); showBest();
+    $('face').textContent = '🙂'; $('msg').textContent = 'Left click: open · Right click or flag mode: flag · Click a number to chord'; update(); showBest(); showStats();
   }
-  const showBest = () => { const b = store.get('minesweep-' + $('level').value); $('best').textContent = b ? `Best time: ${b} s` : 'No best time yet'; };
+  const showBest = () => { const b = store.get('minesweep-' + cur); $('best').textContent = b ? `Best time: ${b} s` : 'No best time yet'; };
   function plant(sx, sy) { const safe = new Set([sy * W + sx, ...around(sx, sy).map(c => c.y * W + c.x)]); let n = 0; while (n < M) { const i = Math.random() * W * H | 0; if (safe.has(i) || cells[i].mine) continue; cells[i].mine = true; n++; } for (const c of cells) c.n = around(c.x, c.y).filter(o => o.mine).length; }
   function update() { for (const c of cells) { c.el.className = 'c' + (c.open ? ' open' : '') + (c.open && c.n && !c.mine ? ' n' + c.n : ''); c.el.textContent = c.open ? (c.mine ? '💣' : c.n || '') : c.flag ? '🚩' : ''; } $('mines').textContent = String(Math.max(-99, M - flags)).padStart(3, '0'); $('time').textContent = String(Math.min(999, secs)).padStart(3, '0'); }
   function open(c) {
@@ -59,8 +61,10 @@
     while (stack.length) { const k = stack.pop(); if (k.open || k.flag) continue; k.open = true; opened++; if (k.mine) return lose(k); if (!k.n) stack.push(...around(k.x, k.y).filter(o => !o.open)); }
     if (opened === W * H - M) win();
   }
-  function lose(hit) { dead = true; clearInterval(timer); $('face').textContent = '😵'; for (const c of cells) { if (c.mine && !c.flag) c.open = true; else if (c.flag && !c.mine) c.wrong = true; } update(); hit.el.classList.add('boom'); cells.filter(c => c.wrong).forEach(c => { c.el.classList.add('wrong'); c.el.textContent = '❌'; }); $('msg').textContent = 'Boom. Try again with the face button.'; }
-  function win() { won = dead = true; clearInterval(timer); $('face').textContent = '😎'; flags = M; cells.forEach(c => { if (c.mine) c.flag = true; }); const k = 'minesweep-' + $('level').value, b = store.get(k); if (!b || secs < b) { store.set(k, secs); $('msg').textContent = `Cleared in ${secs} s — new best!`; } else $('msg').textContent = `Cleared in ${secs} s.`; update(); showBest(); }
+  function tally(w) { const k = 'minesweep-stats-' + cur, a = (localStorage.getItem(k) || '0,0').split(',').map(Number); a[w ? 0 : 1]++; try { localStorage.setItem(k, a.join(',')); } catch { } showStats(); }
+  function showStats() { const a = (localStorage.getItem('minesweep-stats-' + cur) || '0,0').split(',').map(Number), t = a[0] + a[1]; $('stats').textContent = t ? `Won ${a[0]} of ${t} games (${Math.round(a[0] / t * 100)}%) on ${W}×${H}` : ''; }
+  function lose(hit) { tally(false); dead = true; clearInterval(timer); $('face').textContent = '😵'; for (const c of cells) { if (c.mine && !c.flag) c.open = true; else if (c.flag && !c.mine) c.wrong = true; } update(); hit.el.classList.add('boom'); cells.filter(c => c.wrong).forEach(c => { c.el.classList.add('wrong'); c.el.textContent = '❌'; }); $('msg').textContent = 'Boom. Try again with the face button.'; }
+  function win() { tally(true); won = dead = true; clearInterval(timer); $('face').textContent = '😎'; flags = M; cells.forEach(c => { if (c.mine) c.flag = true; }); const k = 'minesweep-' + cur, b = store.get(k); if (!b || secs < b) { store.set(k, secs); $('msg').textContent = `Cleared in ${secs} s — new best!`; } else $('msg').textContent = `Cleared in ${secs} s.`; update(); showBest(); }
   function toggle(c) { if (c.open || dead) return; c.flag = !c.flag; flags += c.flag ? 1 : -1; update(); }
   function chord(c) { if (!c.open || !c.n) return; const nb = around(c.x, c.y); if (nb.filter(o => o.flag).length === c.n) { nb.forEach(open); update(); } }
   $('board').addEventListener('click', e => { const i = [...$('board').children].indexOf(e.target.closest('.c')); if (i < 0) return; const c = cells[i]; clearHints(); if (flagMode) toggle(c); else if (c.open) chord(c); else { open(c); update(); if (dead && !won) cells.find(k => k.el.classList.contains('boom')); } });
@@ -91,9 +95,9 @@
     if (dead) return stopAi(); clearHints();
     if (!started) { open(cells[(H / 2 | 0) * W + (W / 2 | 0)]); update(); return; }
     const m = findMove(); if (!m) return stopAi();
-    if (m.kind === 'mine') toggle(m.cell); else { open(m.cell); update(); if (m.kind === 'guess') $('msg').textContent = m.why; }
+    if (m.kind === 'mine') toggle(m.cell); else { open(m.cell); update(); if (+$('aispd').value < 5) { for (let k = 0; k < 40 && !dead; k++) { const q = findMove(); if (!q || q.kind === 'guess') break; if (q.kind === 'mine') toggle(q.cell); else { open(q.cell); } } update(); } if (m.kind === 'guess') $('msg').textContent = m.why; }
     if (dead) stopAi();
-  }, 90); };
+  }, +$('aispd').value); };
   $('hint').onclick = hint;
   reset();
   window.__mines = { get cells() { return cells; }, open, hint, reset, get dead() { return dead; }, get won() { return won; } };
