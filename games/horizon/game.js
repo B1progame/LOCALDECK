@@ -35288,9 +35288,22 @@ void main() {
 				if (g += e, !r) return o.spin = tb(o.spin, 0, .8, e), t === `boat` && (o.y = Math.sin(g * 1.4 + o.x) * .06), i.rotor && (i.rotor.rotation.y += e * 31 * o.spin, i.tail.rotation.x += e * 47 * o.spin), u(), null;
 				t === `plane` ? p(e, n) : t === `heli` ? m(e, n) : h(e, n, g);
 				let a = o.x + o.vx * e, s = o.z + o.vz * e, l = o.y + o.vy * e, d = null;
+				const dtBoat = e;
 				if (t === `boat`) {
 					let e = Math.sign(o.v) * 3;
-					a < lb.x0 + 8 || a > lb.x1 - 8 || s < lb.z0 + 8 || s > lb.z1 - 8 || Ab(a + Math.sin(o.yaw) * e, s + Math.cos(o.yaw) * e) > -1.5 ? (o.v = 0, o.vx = 0, o.vz = 0) : (o.x = a, o.z = s), o.y = Math.sin(g * 2.2 + o.x * .2) * .09;
+					{
+						const hy = Math.sin(o.yaw) * e, hz = Math.cos(o.yaw) * e;
+						const blocked = (px, pz) => px < lb.x0 + 8 || px > lb.x1 - 8 || pz < lb.z0 + 8 || pz > lb.z1 - 8 || Ab(px + hy, pz + hz) > -1.5;
+						if (!blocked(a, s)) o.x = a, o.z = s, o.scrape = 0;
+						else if (!blocked(a, o.z) && Math.abs(o.vx) > .3) o.x = a, o.v *= 1 - Math.min(1, 1.6 * dtBoat), o.scrape = 1;
+						else if (!blocked(o.x, s) && Math.abs(o.vz) > .3) o.z = s, o.v *= 1 - Math.min(1, 1.6 * dtBoat), o.scrape = 1;
+						else {
+							const hit = Math.abs(o.v);
+							o.v = -Math.sign(o.v) * Math.min(hit * .25, 3), o.vx = Math.sin(o.yaw) * o.v, o.vz = Math.cos(o.yaw) * o.v, o.scrape = 1, hit > 6 && (o.bump = Math.min(1, hit / 20));
+						}
+						o.bump = Math.max(0, (o.bump || 0) - dtBoat * 2.2);
+						o.y = Math.sin(g * 2.2 + o.x * .2) * .09 - o.bump * .12, o.roll += Math.sin(g * 1.7 + o.z * .15) * .004 + Math.sin(g * 40) * o.bump * .03, o.pitch += Math.sin(g * 1.3 + o.x * .12) * .003;
+					}
 				} else {
 					let e = c(a, s), n = Ab(a, s) < -3 && qb(a, s) < .3;
 					f(a, l, s) ? d = `crash` : l <= e ? (n ? d = `splash` : !o.ground && (o.vy < (t === `heli` ? -7 : -8.5) || Math.abs(o.roll) > .45 || o.pitch < -.28 || t === `heli` && o.v > 11) && (d = `crash`), l = e, o.vy = Math.max(0, o.vy), o.ground = !0) : t === `plane` && o.ground && l - e > .8 && (o.ground = !1), t === `plane` && o.ground && (l = e, n && (d = `splash`)), o.x = Qy(a, lb.x0 - 100, lb.x1 + 100), o.z = Qy(s, lb.z0 - 100, lb.z1 + 100), o.y = Math.min(l, 420);
